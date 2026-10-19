@@ -1,5 +1,5 @@
 // Seeds Postgres with the three plans and the sample catalog: npm run db:seed
-// Run `npm run db:push` first so the tables exist.
+// Run `npm run db:migrate` first so the tables exist.
 import { db } from "../src/db";
 import { discs, plans as plansTable, titles as titlesTable } from "../src/db/schema";
 import { titles } from "../src/lib/catalog";

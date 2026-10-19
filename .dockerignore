@@ -1,0 +1,16 @@
+# Keep the build context small, and keep secrets out of images.
+.git
+.forgejo
+.next
+node_modules
+out
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+.env
+.env.*
+!.env.example
+Dockerfile
+.dockerignore
+compose*.yaml
+README.md

@@ -1,0 +1,125 @@
+# Choovie Rentals on Docker Compose. Settings come from .env (copy .env.example).
+#
+#   Workstation:  docker compose up -d postgres typesense      then npm run dev
+#   Whole stack:  docker compose up -d --build --wait          (this is also how staging runs)
+#   One-off jobs: docker compose run --rm tools npm run db:seed
+#
+# These are the services this scaffold uses today. The team can swap the database or search engine; keep the
+# app reading its settings from the environment, and give each service a healthcheck so the app waits for it.
+
+name: choovie-rentals
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+# Inside Compose the app reaches the other services by name, so these replace the localhost values in .env.
+x-app-env: &app-env
+  DATABASE_URL: postgres://${POSTGRES_USER:-choovie}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-choovie}
+  TYPESENSE_HOST: typesense
+  TYPESENSE_PORT: "8108"
+  TYPESENSE_PROTOCOL: http
+  TYPESENSE_API_KEY: ${TYPESENSE_API_KEY:?Set TYPESENSE_API_KEY in .env}
+
+x-tools: &tools
+  build:
+    context: .
+    target: tools
+  image: choovie-rentals-tools
+  env_file: .env
+  environment: *app-env
+  logging: *logging
+
+services:
+  app:
+    build:
+      context: .
+      target: runner
+      args:
+        NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}
+    image: choovie-rentals
+    env_file: .env
+    environment:
+      <<: *app-env
+      NODE_ENV: production
+      # Auth.js runs behind our reverse proxy, so it trusts the forwarded host.
+      AUTH_TRUST_HOST: "true"
+    ports:
+      # 127.0.0.1 by default. On the staging VM set APP_BIND to the address the reverse proxy reaches.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      typesense:
+        condition: service_healthy
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging: *logging
+
+  # Applies the migrations in drizzle/, then exits. The app starts only after it succeeds.
+  migrate:
+    <<: *tools
+    command: ["npm", "run", "db:migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # Seeding and search indexing: docker compose run --rm tools npm run <script>
+  tools:
+    <<: *tools
+    profiles: [tools]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      typesense:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-choovie}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-choovie}
+    ports:
+      # Only this machine can reach it. Nothing outside the VM should talk to the database.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Postgres 18 keeps its data under a versioned folder inside /var/lib/postgresql.
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    logging: *logging
+
+  typesense:
+    image: typesense/typesense:30.2
+    environment:
+      TYPESENSE_API_KEY: ${TYPESENSE_API_KEY:?Set TYPESENSE_API_KEY in .env}
+      TYPESENSE_DATA_DIR: /data
+    ports:
+      - "127.0.0.1:${TYPESENSE_PORT:-8108}:8108"
+    volumes:
+      - typesense:/data
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8108 && printf 'GET /health HTTP/1.0\r\n\r\n' >&3 && grep -q '\"ok\":true' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  postgres:
+  typesense:

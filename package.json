@@ -3,15 +3,18 @@
   "private": true,
   "version": "0.1.0",
   "description": "Choovie Rentals: 4K Blu-ray and DVD rentals by mail. Rebuilt by TalaSora Prime.",
+  "engines": {
+    "node": ">=22.9"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "db:push": "drizzle-kit push",
-    "db:seed": "tsx scripts/seed.ts",
-    "search:index": "tsx scripts/index-search.ts"
+    "db:migrate": "node --env-file-if-exists=.env --import tsx scripts/migrate.ts",
+    "db:seed": "node --env-file-if-exists=.env --import tsx scripts/seed.ts",
+    "search:index": "node --env-file-if-exists=.env --import tsx scripts/index-search.ts"
   },
   "dependencies": {
     "@fontsource/poppins": "^5.3.0",
