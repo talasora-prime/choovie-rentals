@@ -1,0 +1,24 @@
+# Local services for your workstation. Staging runs the same two on Xam's server.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: choovie
+      POSTGRES_PASSWORD: choovie
+      POSTGRES_DB: choovie
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+
+  typesense:
+    image: typesense/typesense:27.1
+    command: --data-dir /data --api-key=choovie-local-key --enable-cors
+    ports:
+      - "8108:8108"
+    volumes:
+      - typesense:/data
+
+volumes:
+  postgres:
+  typesense:
