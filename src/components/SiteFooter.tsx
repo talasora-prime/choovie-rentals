@@ -7,9 +7,7 @@ export function SiteFooter() {
     <footer className="mt-20 border-t border-line">
       <div className="shell grid gap-8 py-10 sm:grid-cols-3">
         <div>
-          <p className="text-lg font-bold">
-            <span className="text-gold">Choovie</span> Rentals
-          </p>
+          <img src="/choovie-logo.svg" alt="Choovie Rentals" width={708} height={136} className="h-8 w-auto" />
           <p className="mt-2 text-sm text-muted">4K Blu-ray and DVD rentals by mail. Shipping included both ways.</p>
         </div>
         <ul className="grid grid-cols-2 gap-2 text-sm">

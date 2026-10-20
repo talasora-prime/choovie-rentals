@@ -6,8 +6,8 @@ export function SiteHeader() {
   return (
     <header id="top" className="border-b border-line bg-night/95">
       <div className="shell flex flex-wrap items-center gap-x-6 gap-y-3 py-4">
-        <Link href="/" className="text-xl font-bold tracking-tight">
-          <span className="text-gold">Choovie</span> Rentals
+        <Link href="/" className="inline-flex shrink-0 items-center">
+          <img src="/choovie-logo.svg" alt="Choovie Rentals" width={708} height={136} className="h-9 w-auto" />
         </Link>
 
         <nav aria-label="Main" className="order-3 w-full overflow-x-auto lg:order-none lg:w-auto">
