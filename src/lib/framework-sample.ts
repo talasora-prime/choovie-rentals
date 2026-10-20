@@ -15,13 +15,14 @@ export type FrameworkSample =
   | { status: "unavailable"; reason: string };
 
 /** Read plan rows from Postgres. Static catalog data is never substituted. */
-export async function readFrameworkSample(database: Database = db()): Promise<FrameworkSample> {
+export async function readFrameworkSample(database?: Database): Promise<FrameworkSample> {
   try {
-    const identity = await database.execute<{ name: string }>(sql`select current_database() as name`);
+    const source = database ?? db();
+    const identity = await source.execute<{ name: string }>(sql`select current_database() as name`);
     const databaseName = identity[0]?.name;
     if (!databaseName) return { status: "unavailable", reason: "The database name could not be read." };
 
-    const rows = await database
+    const rows = await source
       .select({ slug: plans.slug, name: plans.name })
       .from(plans)
       .orderBy(asc(plans.slug));

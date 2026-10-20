@@ -59,6 +59,21 @@ test("framework view renders ready, empty, and unavailable states", () => {
   assert.doesNotMatch(unavailable, /Cinematic Gold/);
 });
 
+test("a missing DATABASE_URL is reported without throwing", async () => {
+  const previous = process.env.DATABASE_URL;
+  delete process.env.DATABASE_URL;
+  try {
+    const sample = await readFrameworkSample();
+    assert.equal(sample.status, "unavailable");
+    if (sample.status !== "unavailable") return;
+    assert.equal(sample.reason, "DATABASE_URL is not set.");
+    assert.equal(sample.reason.includes("postgres://"), false);
+  } finally {
+    if (previous === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previous;
+  }
+});
+
 test("a closed database port is reported without the connection string", async () => {
   const url = "postgres://choovie:super-secret-test@127.0.0.1:1/choovie_framework_test";
   const sql = postgres(url, { max: 1, connect_timeout: 2 });
