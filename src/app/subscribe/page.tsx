@@ -8,12 +8,12 @@ export const metadata: Metadata = { title: "Subscribe" };
 // Subscribe plans card. Get This Plan starts a Stripe Billing checkout in test mode (demo payments).
 export default function Subscribe() {
   return (
-    <section className="shell py-14">
+    <section className="shell py-12 sm:py-14">
       <h1 className="text-3xl font-bold">Choose your plan</h1>
       <p className="mt-2 text-muted">Shipping is included both ways. A month ships in batches.</p>
-      <div className="mt-10 grid gap-6 md:grid-cols-3">
+      <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {plans.map((p) => (
-          <article key={p.slug} className={`relative grid gap-4 rounded-lg border bg-panel p-6 ${p.popular ? "border-gold" : "border-line"}`}>
+          <article key={p.slug} className={`relative grid min-w-0 gap-4 rounded-lg border bg-panel p-6 ${p.popular ? "mt-3 border-gold md:mt-0" : "border-line"}`}>
             {p.popular && <span className="absolute -top-3 left-6 rounded-[var(--radius-btn)] bg-gold px-2 py-0.5 text-xs font-bold text-black">Popular</span>}
             <h2 className="text-lg font-semibold">{p.name}</h2>
             <p className="text-3xl font-bold">

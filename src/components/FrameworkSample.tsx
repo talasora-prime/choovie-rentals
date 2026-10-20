@@ -4,7 +4,7 @@ export function FrameworkSampleView({ sample }: { sample: FrameworkSample }) {
   return (
     <section className="shell py-16">
       <p className="text-sm font-semibold text-gold">Choovie Rentals</p>
-      <h1 className="mt-3 text-4xl font-bold">Framework</h1>
+      <h1 className="mt-3 text-3xl font-bold sm:text-4xl">Framework</h1>
       <p className="mt-4 max-w-2xl text-muted">
         This page reads the plans table through the Postgres connection. An empty table stays empty, and a connection
         problem is reported here instead of being replaced with the in-memory catalog.
