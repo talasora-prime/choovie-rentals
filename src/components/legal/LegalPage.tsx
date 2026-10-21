@@ -37,7 +37,7 @@ export function LegalPage({
         {intro}
       </p>
 
-      <div className="mt-12 grid gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+      <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
         <aside className="grid min-w-0 gap-4 lg:sticky lg:top-12">
             <LegalToc items={toc} />
             <div className="rounded-xl border border-line bg-panel/60 p-4 lg:p-5">
@@ -56,7 +56,7 @@ export function LegalPage({
             </div>
         </aside>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {children}
           <section
             id="contact"
@@ -66,12 +66,16 @@ export function LegalPage({
             <h2 id="contact-heading" className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold">
               <Mail size={16} aria-hidden="true" /> Subscriber Agreement &amp; Inquiries
             </h2>
-            <p className="mt-4 leading-7 text-white/90">{closing}</p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <a href={`mailto:${SUPPORT_EMAIL}`} className="btn uppercase tracking-wide">
+            
+            <p className="mt-4 leading-7 text-white/90 [overflow-wrap:anywhere]">{closing}</p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <a
+                href={`mailto:${SUPPORT_EMAIL}`}
+                className="btn w-full items-center !justify-center text-center uppercase tracking-wide sm:w-auto"
+              >
                 <Mail size={16} aria-hidden="true" /> Contact support team
               </a>
-              <a href="#top" className="btn-outline">
+              <a href="#top" className="btn-outline w-full !justify-center text-center sm:w-auto">
                 <ArrowUp size={16} aria-hidden="true" /> Back to top
               </a>
             </div>

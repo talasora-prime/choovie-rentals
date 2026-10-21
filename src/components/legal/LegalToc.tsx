@@ -28,8 +28,7 @@ export function LegalToc({ items }: { items: TocItem[] }) {
   }, [items]);
 
   return (
-    <nav aria-label="Table of contents" className="rounded-xl border border-line bg-panel/90 p-4 lg:p-5">
-      <div className="mb-3 flex items-center justify-between">
+   <nav aria-label="Table of contents" className="max-w-full min-w-0 rounded-xl border border-line bg-panel/90 p-4 lg:p-5">      <div className="mb-3 flex items-center justify-between">
         <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gold">
           <List size={14} aria-hidden="true" /> Table of contents
         </p>
