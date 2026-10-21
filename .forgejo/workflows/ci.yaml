@@ -2,7 +2,7 @@ name: Choovie CI
 
 on:
   push:
-    branches: [main, staging]
+    branches: [dev, staging, main]
   pull_request:
   workflow_dispatch:
 
@@ -31,13 +31,13 @@ jobs:
         run: npm run build
 
   deploy-vm1000:
-    name: Deploy main to VM 1000
+    name: Deploy staging to VM 1000
     needs: check
-    if: forgejo.event_name == 'push' && forgejo.ref == 'refs/heads/main'
+    if: forgejo.event_name == 'push' && forgejo.ref == 'refs/heads/staging'
     runs-on: choovie-runner
     timeout-minutes: 25
     steps:
-      - name: Deploy tested main commit and verify health
+      - name: Deploy tested staging commit and verify health
         env:
           DEPLOY_SHA: ${{ forgejo.sha }}
           DEPLOY_API_TOKEN: ${{ forgejo.token }}
