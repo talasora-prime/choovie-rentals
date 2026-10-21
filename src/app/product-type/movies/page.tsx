@@ -7,35 +7,41 @@ export const metadata: Metadata = { title: "Movies" };
 
 const formats = ["4K UHD", "Blu-Ray", "Blu-Ray + Blu-Ray 3D", "DVD"];
 
+function chip(active: boolean) {
+  return active
+    ? "rounded-[var(--radius-btn)] border border-gold px-3 py-1.5 text-white"
+    : "rounded-[var(--radius-btn)] border border-line px-3 py-1.5 text-muted hover:text-white";
+}
+
 // Movies catalog and filters card. Reads the sample catalog for now; the card moves search and
 // filters to Typesense so the 167-page catalog never loads at once.
 export default async function Movies({ searchParams }: { searchParams: Promise<{ s?: string; format?: string }> }) {
   const { s = "", format } = await searchParams;
   const results = searchTitles(s, format);
   return (
-    <section className="shell grid gap-10 py-12 lg:grid-cols-[220px_1fr]">
-      <aside className="grid content-start gap-3 text-sm">
-        <h2 className="font-semibold text-gold">Format</h2>
-        <Link href={{ query: s ? { s } : {} }} className={!format ? "text-white" : "text-muted hover:text-white"}>
+    <section className="shell grid gap-8 py-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10 lg:py-12">
+      <aside className="flex flex-wrap items-center gap-2 text-sm lg:grid lg:content-start lg:gap-3">
+        <h2 className="w-full font-semibold text-gold">Format</h2>
+        <Link href={{ query: s ? { s } : {} }} className={chip(!format)}>
           All formats
         </Link>
         {formats.map((f) => (
           <Link
             key={f}
             href={{ query: { ...(s ? { s } : {}), format: f } }}
-            className={format === f ? "text-white" : "text-muted hover:text-white"}
+            className={chip(format === f)}
           >
             {f}
           </Link>
         ))}
       </aside>
-      <div>
+      <div className="min-w-0">
         <h1 className="text-3xl font-bold">Movies</h1>
         <p className="mt-2 text-sm text-muted">
           {results.length} {results.length === 1 ? "title" : "titles"}
           {s && ` for "${s}"`}
         </p>
-        <div className="mt-6 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4">
           {results.map((t) => (
             <TitleCard key={t.slug} title={t} />
           ))}

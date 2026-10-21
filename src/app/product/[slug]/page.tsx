@@ -19,10 +19,10 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
   const title = findTitle(slug);
   if (!title) notFound();
   return (
-    <section className="shell grid gap-10 py-12 md:grid-cols-[280px_1fr]">
-      <Poster title={title} className="text-lg" />
-      <div className="grid content-start gap-4">
-        <h1 className="text-4xl font-bold">{title.name}</h1>
+    <section className="shell grid gap-8 py-10 md:grid-cols-[240px_minmax(0,1fr)] md:gap-10 md:py-12">
+      <Poster title={title} className="mx-auto w-full max-w-xs text-lg md:max-w-none" />
+      <div className="grid min-w-0 content-start gap-4">
+        <h1 className="break-words text-3xl font-bold sm:text-4xl">{title.name}</h1>
         <p className="text-sm text-muted">
           {title.genres.join(", ")} · {title.year} · {title.runtime} · {title.rating}
         </p>
@@ -38,7 +38,7 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
             ))}
           </div>
         </fieldset>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <button type="button" className="btn" disabled>
             Add to cart
           </button>
