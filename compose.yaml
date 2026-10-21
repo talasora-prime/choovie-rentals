@@ -17,7 +17,7 @@ x-logging: &logging
 
 # Inside Compose the app reaches the other services by name, so these replace the localhost values in .env.
 x-app-env: &app-env
-  DATABASE_URL: postgres://${POSTGRES_USER:-choovie}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-choovie}
+  DATABASE_URL: postgres://${POSTGRES_USER:-choovie}:${POSTGRES_PASSWORD_URLENCODED:-${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}}@postgres:5432/${POSTGRES_DB:-choovie}
   TYPESENSE_HOST: typesense
   TYPESENSE_PORT: "8108"
   TYPESENSE_PROTOCOL: http
