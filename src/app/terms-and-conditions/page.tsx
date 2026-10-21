@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/LegalPage";
-import { LegalSection } from "@/components/legal/LegalSection";
+import { LegalSection, LegalText } from "@/components/legal/LegalSection";
 
 export const metadata: Metadata = { title: "Terms and Conditions – Choovie Rentals" };
 const sections = [
@@ -28,6 +28,21 @@ const toc = [
   { id: "contact", label: "Direct Inquiries & Support" },
 ];
 
+const GOLD_PHRASES = ["6x6x2 cardboard box"];
+
+function withHighlights(text: string) {
+  const pattern = new RegExp(`(${GOLD_PHRASES.join("|")})`);
+  return text.split(pattern).map((part, i) =>
+    GOLD_PHRASES.includes(part) ? (
+      <span key={i} className="font-medium text-gold">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
+
 export default function TermsPage() {
   return (
     <LegalPage
@@ -39,9 +54,11 @@ export default function TermsPage() {
     >
       {sections.map((s, i) => (
         <LegalSection key={s.id} id={s.id} n={i + 1} title={s.title}>
-          {s.body.map((p) => (
-            <p key={p.slice(0, 40)}>{p}</p>
-          ))}
+          <LegalText mobileOnly>
+            {s.body.map((p) => (
+              <p key={p.slice(0, 40)}>{withHighlights(p)}</p>
+            ))}
+          </LegalText>
         </LegalSection>
       ))}
     </LegalPage>
