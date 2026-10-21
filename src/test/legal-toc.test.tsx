@@ -1,7 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LegalToc } from "../components/legal/LegalToc";
-import { MockIntersectionObserver } from "./intersection-observer";
 
 const items = [
   { id: "one", label: "1. One" },
@@ -9,15 +8,28 @@ const items = [
   { id: "three", label: "3. Three" },
 ];
 
-function renderTocAndSections() {
-  return render(
-    <>
-      <LegalToc items={items} />
-      <section id="one" aria-label="One" />
-      <section id="two" aria-label="Two" />
-      <section id="three" aria-label="Three" />
-    </>,
-  );
+// jsdom has no layout, so every section reports top: 0 unless we say otherwise.
+// Set each section's distance from the top of the window.
+function setTops(tops: Record<string, number>) {
+  for (const [id, top] of Object.entries(tops)) {
+    const el = document.getElementById(id)!;
+    el.getBoundingClientRect = () =>
+      ({ top, bottom: top + 300, left: 0, right: 0, width: 0, height: 300, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+  }
+}
+
+function renderTocAndSections(initialTops = { one: 300, two: 700, three: 1100 }) {
+  // Position the sections before LegalToc mounts, because it measures once on mount.
+  const sections = items.map((i) => {
+    const el = document.createElement("section");
+    el.id = i.id;
+    el.setAttribute("aria-label", i.label);
+    document.body.appendChild(el);
+    return el;
+  });
+  setTops(initialTops);
+  const view = render(<LegalToc items={items} />);
+  return { ...view, sections };
 }
 
 function tocNav() {
@@ -31,8 +43,27 @@ function currentTarget(): string | null {
   return active?.textContent ?? null;
 }
 
+async function scrollNow() {
+  await act(async () => {
+    window.dispatchEvent(new Event("scroll"));
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+  });
+}
+
+function setScroll(y: number) {
+  Object.defineProperty(window, "scrollY", { value: y, configurable: true });
+}
+
 beforeEach(() => {
-  MockIntersectionObserver.instances.length = 0;
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  Object.defineProperty(window, "innerHeight", { value: 800, configurable: true });
+  Object.defineProperty(document.documentElement, "scrollHeight", { value: 3000, configurable: true });
+  setScroll(0);
+});
+
+afterEach(() => {
+  document.body.innerHTML = "";
+  vi.restoreAllMocks();
 });
 
 describe("LegalToc", () => {
@@ -46,41 +77,41 @@ describe("LegalToc", () => {
     expect(currentTarget()).toBe("1. One");
   });
 
-  it("observes the section elements", () => {
+  it("moves aria-current to the section that reaches the top of the page", async () => {
     renderTocAndSections();
-    const observer = MockIntersectionObserver.instances.at(-1);
-    expect(observer).toBeTruthy();
-    expect(observer!.observed.size).toBe(items.length);
-  });
-
-  it("moves aria-current to the section that enters the viewport", () => {
-    renderTocAndSections();
-    act(() => {
-      MockIntersectionObserver.instances.at(-1)!.trigger([
-        { target: document.getElementById("two")!, isIntersecting: true, boundingClientRect: { top: 40 } },
-      ]);
-    });
+    setTops({ one: -400, two: 40, three: 500 });
+    await scrollNow();
     expect(currentTarget()).toBe("2. Two");
   });
 
-  it("picks the topmost section when several are visible", () => {
+  it("picks the last section whose top has passed the line, never skipping one", async () => {
     renderTocAndSections();
-    act(() => {
-      MockIntersectionObserver.instances.at(-1)!.trigger([
-        { target: document.getElementById("three")!, isIntersecting: true, boundingClientRect: { top: 500 } },
-        { target: document.getElementById("two")!, isIntersecting: true, boundingClientRect: { top: 40 } },
-      ]);
-    });
+    // Sections 1 and 2 are both above the line and 3 is still below it.
+    setTops({ one: -900, two: -100, three: 600 });
+    await scrollNow();
     expect(currentTarget()).toBe("2. Two");
   });
 
-  it("keeps the current section when nothing intersects", () => {
+  it("keeps the first section when nothing has passed the line", async () => {
     renderTocAndSections();
-    act(() => {
-      MockIntersectionObserver.instances.at(-1)!.trigger([
-        { target: document.getElementById("one")!, isIntersecting: false, boundingClientRect: { top: -200 } },
-      ]);
-    });
+    setTops({ one: 500, two: 900, three: 1300 });
+    await scrollNow();
     expect(currentTarget()).toBe("1. One");
+  });
+
+  it("selects the last item when the page is scrolled to the bottom", async () => {
+    renderTocAndSections();
+    setTops({ one: -2000, two: -1500, three: 400 });
+    setScroll(2200); // 800 window + 2200 scroll reaches the 3000 page height
+    await scrollNow();
+    expect(currentTarget()).toBe("3. Three");
+  });
+
+  it("highlights a clicked item immediately", async () => {
+    renderTocAndSections();
+    await act(async () => {
+      within(tocNav()).getByRole("link", { name: "3. Three" }).click();
+    });
+    expect(currentTarget()).toBe("3. Three");
   });
 });
