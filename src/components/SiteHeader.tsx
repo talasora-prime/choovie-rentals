@@ -19,7 +19,13 @@ function SearchForm({ className }: { className: string }) {
   );
 }
 
-export function SiteHeader() {
+export function SiteHeader({
+  accountLabel = "Login",
+  cartCount = 0,
+}: {
+  accountLabel?: "Login" | "Account";
+  cartCount?: number;
+}) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
 
@@ -57,16 +63,16 @@ export function SiteHeader() {
         <div className="ml-auto flex items-center gap-1 sm:gap-3">
           {/* Live suggestions as you type come with the Header, search, and footer card. */}
           <SearchForm className="hidden w-40 items-center gap-2 rounded-[var(--radius-btn)] border border-line px-3 py-1.5 sm:flex md:w-52 lg:w-64" />
-          <Link href="/my-account" className="grid h-11 w-11 place-items-center hover:text-gold sm:hidden" aria-label="Login">
+          <Link href="/my-account" className="grid h-11 w-11 place-items-center hover:text-gold sm:hidden" aria-label={accountLabel}>
             <UserRound size={18} aria-hidden="true" />
           </Link>
           <Link href="/my-account" className="hidden items-center gap-1.5 px-1 text-sm hover:text-gold sm:flex">
-            <UserRound size={18} aria-hidden="true" /> Login
+            <UserRound size={18} aria-hidden="true" /> {accountLabel}
           </Link>
-          <Link href="/cart" className="relative grid h-11 w-11 place-items-center hover:text-gold" aria-label="Cart, 0 items">
+          <Link href="/cart" className="relative grid h-11 w-11 place-items-center hover:text-gold" aria-label={`Cart, ${cartCount} items`}>
             <ShoppingCart size={20} aria-hidden="true" />
             <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold text-black">
-              0
+              {cartCount}
             </span>
           </Link>
           <button

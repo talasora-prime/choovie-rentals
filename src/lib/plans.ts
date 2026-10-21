@@ -48,3 +48,18 @@ export const plans: Plan[] = [
 ];
 
 export const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+export type PlanSlug = Plan["slug"];
+
+const slugs = new Set<string>(plans.map((plan) => plan.slug));
+
+/** True when the value is one of the three plan slugs in this contract. */
+export function isPlanSlug(value: unknown): value is PlanSlug {
+  return typeof value === "string" && slugs.has(value);
+}
+
+/** The plan contract for a slug, or null when the browser sent something else. */
+export function planBySlug(value: unknown): Plan | null {
+  if (!isPlanSlug(value)) return null;
+  return plans.find((plan) => plan.slug === value) ?? null;
+}
