@@ -66,7 +66,7 @@ export function LegalPage({
             <h2 id="contact-heading" className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold">
               <Mail size={16} aria-hidden="true" /> Subscriber Agreement &amp; Inquiries
             </h2>
-            
+
             <p className="mt-4 leading-7 text-white/90 [overflow-wrap:anywhere]">{closing}</p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <a

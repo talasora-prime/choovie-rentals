@@ -11,9 +11,21 @@ jobs:
     name: Typecheck, tests and build
     runs-on: choovie-runner
     timeout-minutes: 20
+    services:
+      framework-postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: framework_test
+          POSTGRES_PASSWORD: framework_test
+          POSTGRES_DB: choovie_framework_test
+          PGPORT: "55432"
+        options: >-
+          --health-cmd "pg_isready -U framework_test -d choovie_framework_test -p 55432"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       CI: "true"
       NEXT_TELEMETRY_DISABLED: "1"
+      FRAMEWORK_TEST_DATABASE_URL: postgres://framework_test:framework_test@framework-postgres:55432/choovie_framework_test
     steps:
       - name: Checkout
         uses: https://data.forgejo.org/actions/checkout@v4

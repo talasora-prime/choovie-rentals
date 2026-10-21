@@ -15,8 +15,12 @@ const testUrl = process.env.FRAMEWORK_TEST_DATABASE_URL;
 function assertDisposableLocalUrl(url: string) {
   const parsed = new URL(url);
   const database = parsed.pathname.replace(/^\//, "");
-  if (parsed.hostname !== "127.0.0.1" && parsed.hostname !== "localhost") {
-    throw new Error("FRAMEWORK_TEST_DATABASE_URL must point at this machine.");
+  const ciService = process.env.CI === "true"
+    && parsed.hostname === "framework-postgres"
+    && parsed.port === "55432"
+    && database === "choovie_framework_test";
+  if (parsed.hostname !== "127.0.0.1" && parsed.hostname !== "localhost" && !ciService) {
+    throw new Error("FRAMEWORK_TEST_DATABASE_URL must point at this machine or the disposable CI service.");
   }
   if (parsed.port === "" || parsed.port === "5432") {
     throw new Error("Refusing to test against the default Postgres port.");
@@ -121,4 +125,3 @@ test("postgres read returns an inserted fixture and an empty table", async () =>
     await sql.end({ timeout: 1 });
   }
 });
-
