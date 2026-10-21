@@ -26,6 +26,11 @@ ARG NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
 ENV NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}
 RUN npm run build
 
+FROM builder AS test
+ENV NODE_ENV=test
+# Runs your test suite. If tests fail, docker build stops here.
+RUN npm test
+
 FROM base AS runner
 ENV NODE_ENV=production \
     PORT=3000 \

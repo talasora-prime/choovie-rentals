@@ -93,6 +93,15 @@ services:
     volumes:
       # Postgres 18 keeps its data under a versioned folder inside /var/lib/postgresql.
       - postgres:/var/lib/postgresql
+      - /backup/archive:/archive
+    command:
+      - "postgres"
+      - "-c"
+      - "wal_level=logical"
+      - "-c"
+      - "archive_mode=on"
+      - "-c"
+      - "archive_command=wal-g wal-push %p"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
