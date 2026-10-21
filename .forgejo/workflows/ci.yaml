@@ -29,3 +29,29 @@ jobs:
         run: npm run test --if-present
       - name: Production build
         run: npm run build
+
+  deploy-vm1000:
+    name: Deploy main to VM 1000
+    needs: check
+    if: forgejo.event_name == 'push' && forgejo.ref == 'refs/heads/main'
+    runs-on: choovie-runner
+    timeout-minutes: 25
+    steps:
+      - name: Deploy tested main commit and verify health
+        env:
+          DEPLOY_SHA: ${{ forgejo.sha }}
+          DEPLOY_API_TOKEN: ${{ forgejo.token }}
+          DEPLOY_SSH_KEY: ${{ secrets.VM1000_DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.VM1000_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf "$ssh_dir"' EXIT
+          chmod 700 "$ssh_dir"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 600 "$ssh_dir/key" "$ssh_dir/known_hosts"
+          node -e 'process.stdout.write(JSON.stringify({sha:process.env.DEPLOY_SHA,token:process.env.DEPLOY_API_TOKEN}))' |
+            ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+              -i "$ssh_dir/key" choovie-deploy@192.168.211.146 deploy
