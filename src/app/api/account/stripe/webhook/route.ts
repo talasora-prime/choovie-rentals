@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { stripeNotConfiguredMessage } from "@/lib/account/stripe-billing";
-import { applyStripeSubscriptionEvent } from "@/lib/account/subscription";
+import { receiveAccountWebhook } from "@/lib/account/stripe-events";
 import { stripe, stripeTestConfigured } from "@/lib/stripe";
 
 export async function POST(request: Request) {
@@ -18,11 +18,12 @@ export async function POST(request: Request) {
   const payload = await request.text();
   try {
     const event = stripe().webhooks.constructEvent(payload, signature, secret);
-    // Priority payment settlement arrives with the cart slice.
+    // Priority payment settlement arrives with the cart slice. Do not mark it handled.
     if (event.type.startsWith("payment_intent.")) {
-      return NextResponse.json({ updated: false });
+      return NextResponse.json({ updated: false, duplicate: false });
     }
-    const result = await applyStripeSubscriptionEvent({
+    const result = await receiveAccountWebhook({
+      id: event.id,
       type: event.type,
       data: { object: event.data.object as unknown as Record<string, unknown> },
     });
