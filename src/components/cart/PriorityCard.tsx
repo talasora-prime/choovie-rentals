@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { CardElement, Elements, useElements, useStripe } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
 import type { PostalAddress, RentalOrder } from "@/lib/checkout/types";
@@ -22,8 +22,10 @@ export function PriorityCard({
   paymentIntentId,
   billing,
   delivery,
+  agreed,
   onOrder,
   onMessage,
+  children,
 }: {
   publishableKey: string;
   clientSecret: string;
@@ -31,8 +33,10 @@ export function PriorityCard({
   paymentIntentId: string;
   billing: PostalAddress;
   delivery: PostalAddress;
+  agreed: boolean;
   onOrder: (order: RentalOrder) => void;
   onMessage: (message: string) => void;
+  children?: ReactNode;
 }) {
   const stripePromise = useMemo(() => (publishableKey ? loadStripe(publishableKey) : null), [publishableKey]);
   if (!publishableKey || !stripePromise) {
@@ -46,9 +50,12 @@ export function PriorityCard({
         paymentIntentId={paymentIntentId}
         billing={billing}
         delivery={delivery}
+        agreed={agreed}
         onOrder={onOrder}
         onMessage={onMessage}
-      />
+      >
+        {children}
+      </CardFields>
     </Elements>
   );
 }
@@ -59,22 +66,30 @@ function CardFields({
   paymentIntentId,
   billing,
   delivery,
+  agreed,
   onOrder,
   onMessage,
+  children,
 }: {
   clientSecret: string;
   idempotencyKey: string;
   paymentIntentId: string;
   billing: PostalAddress;
   delivery: PostalAddress;
+  agreed: boolean;
   onOrder: (order: RentalOrder) => void;
   onMessage: (message: string) => void;
+  children?: ReactNode;
 }) {
   const stripe = useStripe();
   const elements = useElements();
   const [pending, setPending] = useState(false);
 
   async function pay() {
+    if (!agreed) {
+      onMessage("Agree to the terms and conditions to place the order.");
+      return;
+    }
     if (!stripe || !elements || pending) return;
     setPending(true);
     onMessage("");
@@ -104,7 +119,7 @@ function CardFields({
       const response = await fetch("/api/checkout/confirm", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ idempotencyKey, paymentIntentId, billing, delivery }),
+        body: JSON.stringify({ idempotencyKey, paymentIntentId, billing, delivery, termsAccepted: true }),
       });
       const body = (await response.json().catch(() => null)) as { error?: string; order?: RentalOrder } | null;
       if (!response.ok || !body?.order) {
@@ -135,6 +150,7 @@ function CardFields({
         />
       </div>
       <p className="text-sm text-muted">Use a Stripe test card. This sandbox does not charge a real card. The test charge is $4.99.</p>
+      {children}
       <button type="button" className="btn min-h-11 w-full justify-center" onClick={() => void pay()} disabled={!stripe || !elements || pending} aria-busy={pending}>
         {pending ? "Confirming payment…" : "Pay $4.99"}
       </button>

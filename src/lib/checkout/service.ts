@@ -85,12 +85,17 @@ function fail(code: string, error: string): { ok: false; code: string; error: st
 function readAddress(
   value: unknown,
   label: string,
+  phoneRequired: boolean,
 ): { ok: true; address: PostalAddress } | { ok: false; code: string; error: string } {
   if (!value || typeof value !== "object") return fail("address_invalid", `Enter a ${label.toLowerCase()} address.`);
   const source = value as Record<string, unknown>;
   const read = (key: keyof PostalAddress) => (typeof source[key] === "string" ? source[key].trim() : "");
+  const firstName = typeof source.firstName === "string" ? source.firstName.trim() : "";
+  const lastName = typeof source.lastName === "string" ? source.lastName.trim() : "";
+  const split = "firstName" in source || "lastName" in source;
+  const joined = [firstName, lastName].filter(Boolean).join(" ");
   const address: PostalAddress = {
-    fullName: read("fullName"),
+    fullName: split ? joined : read("fullName"),
     email: read("email"),
     line1: read("line1"),
     line2: read("line2"),
@@ -98,9 +103,12 @@ function readAddress(
     region: read("region"),
     postalCode: read("postalCode"),
     country: read("country"),
+    phone: read("phone"),
   };
   const noun = label.toLowerCase();
+  if (split && (!firstName || !lastName)) return fail("address_invalid", `Enter a ${noun} first and last name.`);
   if (!address.fullName) return fail("address_invalid", `Enter a ${noun} full name.`);
+  if (address.fullName.length > 120 || address.phone.length > 120) return fail("address_invalid", `Enter a shorter ${noun} name and phone.`);
   if (!address.email) return fail("address_invalid", `Enter a ${noun} email.`);
   if (!EMAIL.test(address.email)) return fail("address_invalid", `Enter a valid ${noun} email.`);
   if (!address.line1) return fail("address_invalid", `Enter a ${noun} address.`);
@@ -108,7 +116,16 @@ function readAddress(
   if (!address.region) return fail("address_invalid", `Enter a ${noun} state.`);
   if (!address.postalCode) return fail("address_invalid", `Enter a ${noun} ZIP code.`);
   if (!address.country) return fail("address_invalid", `Enter a ${noun} country.`);
+  if (phoneRequired && !address.phone) return fail("address_invalid", `Enter a ${noun} phone.`);
   return { ok: true, address };
+}
+
+function readNotes(value: unknown): { ok: true; notes: string } | { ok: false; code: string; error: string } {
+  if (value == null || value === "") return { ok: true, notes: "" };
+  if (typeof value !== "string") return fail("notes_invalid", "Order notes must be text.");
+  const notes = value.trim();
+  if (notes.length > 500) return fail("notes_invalid", "Order notes must be 500 characters or fewer.");
+  return { ok: true, notes };
 }
 
 /**
@@ -127,14 +144,19 @@ export async function placeOrder(input: PlaceOrderInput, store?: RentalStore): P
   const rental = store ?? getRentalStore();
   const existing = await rental.findOrder(input.memberId, idempotencyKey);
   if (existing) return { ok: true, order: existing, replayed: true };
+  if (input.termsAccepted !== true) {
+    return fail("terms_required", "Agree to the terms and conditions to place the order.");
+  }
+  const notes = readNotes(input.notes);
+  if (!notes.ok) return notes;
 
   if (input.shippingMethod !== "ground" && input.shippingMethod !== "priority") {
     return fail("shipping_rejected", "Choose ground or priority shipping.");
   }
 
-  const billing = readAddress(input.billing, "Billing");
+  const billing = readAddress(input.billing, "Billing", true);
   if (!billing.ok) return billing;
-  const delivery = readAddress(input.delivery, "Delivery");
+  const delivery = readAddress(input.delivery, "Delivery", false);
   if (!delivery.ok) return delivery;
 
   const cart = await getCart(input.memberId, rental);
@@ -144,7 +166,7 @@ export async function placeOrder(input: PlaceOrderInput, store?: RentalStore): P
   }
 
   if (input.shippingMethod === "priority") {
-    return startPriorityPayment(input.memberId, idempotencyKey, billing.address, delivery.address, cart.lines, rental);
+    return startPriorityPayment(input.memberId, idempotencyKey, billing.address, delivery.address, cart.lines, notes.notes, rental);
   }
 
   const pending = await rental.findPayment(input.memberId, idempotencyKey);
@@ -175,6 +197,7 @@ export async function placeOrder(input: PlaceOrderInput, store?: RentalStore): P
     emailSent: false,
     billing: billing.address,
     delivery: delivery.address,
+    notes: notes.notes || undefined,
     createdAt: new Date().toISOString(),
   };
 
@@ -189,6 +212,7 @@ async function startPriorityPayment(
   billingAddress: PostalAddress,
   deliveryAddress: PostalAddress,
   lines: RentalOrder["lines"],
+  notes: string,
   rental: RentalStore,
 ): Promise<PlaceOrderResult> {
   const gateway = await priorityGateway();
@@ -198,7 +222,7 @@ async function startPriorityPayment(
     const intent = await gateway.retrieve(existingPayment.paymentIntentId);
     if (intent.status === "succeeded") {
       return confirmPriorityPayment(
-        { memberId, idempotencyKey, paymentIntentId: existingPayment.paymentIntentId, shippingMethod: "priority", billing: billingAddress, delivery: deliveryAddress },
+        { memberId, idempotencyKey, paymentIntentId: existingPayment.paymentIntentId, shippingMethod: "priority", billing: billingAddress, delivery: deliveryAddress, termsAccepted: true },
         rental,
       );
     }
@@ -221,6 +245,7 @@ async function startPriorityPayment(
     billing: billingAddress,
     delivery: deliveryAddress,
     lines: lines.map((line) => ({ ...line, priceCents: 0 })),
+    notes: notes || undefined,
     createdAt: new Date().toISOString(),
   };
   const saved = await rental.savePayment(payment);
@@ -279,8 +304,8 @@ export async function confirmPriorityPayment(
     (!intent.metadata.purpose || intent.metadata.purpose === "priority-shipping");
   if (!metadataMatches) return fail("payment_rejected", "The payment does not match this member's priority shipping.");
   if (intent.status !== "succeeded") return paymentFailure(intent.status, intent.declineCode);
-  const nextBilling = readAddress(input.billing, "Billing");
-  const nextDelivery = readAddress(input.delivery, "Delivery");
+  const nextBilling = readAddress(input.billing, "Billing", true);
+  const nextDelivery = readAddress(input.delivery, "Delivery", false);
   const billingAddress = nextBilling.ok ? nextBilling.address : payment.billing;
   const deliveryAddress = nextDelivery.ok ? nextDelivery.address : payment.delivery;
   if (nextBilling.ok && nextDelivery.ok) {
@@ -302,6 +327,7 @@ export async function confirmPriorityPayment(
     stripePaymentIntentId: intent.id,
     billing: billingAddress,
     delivery: deliveryAddress,
+    notes: payment.notes,
     createdAt: new Date().toISOString(),
   };
   const saved = await rental.saveOrder(order);

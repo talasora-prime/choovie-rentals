@@ -23,7 +23,7 @@ async function rememberAddress(memberId: string, kind: "billing" | "shipping", a
     region: address.region,
     postalCode: address.postalCode,
     country: address.country || "US",
-    phone: "",
+    phone: address.phone,
   });
 }
 
@@ -51,6 +51,8 @@ export async function POST(request: Request) {
       shippingMethod: typeof body.shippingMethod === "string" ? body.shippingMethod : "",
       billing: body.billing,
       delivery: body.delivery,
+      termsAccepted: body.termsAccepted === true,
+      notes: body.notes,
     },
     getRentalStore(),
   );

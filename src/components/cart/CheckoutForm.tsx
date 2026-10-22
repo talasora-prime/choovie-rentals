@@ -31,10 +31,35 @@ function blankAddress(): Draft {
     region: "",
     postalCode: "",
     country: "United States",
+    phone: "",
   };
 }
 
-const BILLING_FIELDS: { key: keyof Draft; label: string; autoComplete: string; type?: string; required?: boolean }[] = [
+function splitName(fullName: string) {
+  const trimmed = fullName.trim();
+  const index = trimmed.indexOf(" ");
+  if (index === -1) return { firstName: trimmed, lastName: "" };
+  return { firstName: trimmed.slice(0, index), lastName: trimmed.slice(index + 1) };
+}
+
+function joinName(firstName: string, lastName: string) {
+  return [firstName.trim(), lastName.trim()].filter(Boolean).join(" ");
+}
+
+function sameShipment(left: Draft, right: Draft) {
+  return (
+    left.fullName === right.fullName &&
+    left.email === right.email &&
+    left.line1 === right.line1 &&
+    left.line2 === right.line2 &&
+    left.city === right.city &&
+    left.region === right.region &&
+    left.postalCode === right.postalCode &&
+    left.country === right.country
+  );
+}
+
+const BILLING_FIELDS: { key: keyof Draft; label: string; autoComplete: string; type?: string; required?: boolean; placeholder?: string }[] = [
   { key: "fullName", label: "Billing full name", autoComplete: "name" },
   { key: "email", label: "Billing email", autoComplete: "email", type: "email" },
   { key: "line1", label: "Billing address", autoComplete: "address-line1" },
@@ -42,6 +67,7 @@ const BILLING_FIELDS: { key: keyof Draft; label: string; autoComplete: string; t
   { key: "city", label: "Billing city", autoComplete: "address-level2" },
   { key: "region", label: "Billing state", autoComplete: "address-level1" },
   { key: "postalCode", label: "Billing ZIP code", autoComplete: "postal-code" },
+  { key: "phone", label: "Phone", autoComplete: "tel", type: "tel", placeholder: "(608) 555-0192" },
   { key: "country", label: "Billing country", autoComplete: "country-name" },
 ];
 
@@ -57,6 +83,108 @@ const DELIVERY_FIELDS: { key: keyof Draft; label: string; autoComplete: string; 
 ];
 
 const WIDE_FIELDS = new Set<keyof Draft>(["fullName", "email", "line1", "line2"]);
+
+function SplitNameFields({
+  id,
+  legend,
+  fullName,
+  onChange,
+}: {
+  id: string;
+  legend: string;
+  fullName: string;
+  onChange: (fullName: string) => void;
+}) {
+  const initial = splitName(fullName);
+  const [firstName, setFirstName] = useState(initial.firstName);
+  const [lastName, setLastName] = useState(initial.lastName);
+  return (
+    <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+      <div className="grid gap-1">
+        <div className="flex items-baseline gap-1">
+          <label htmlFor={`${id}-first`} className="text-sm font-semibold">
+            {legend} first name
+          </label>
+          <span aria-hidden="true" className="text-gold">*</span>
+        </div>
+        <input
+          id={`${id}-first`}
+          name={`${id}-first`}
+          value={firstName}
+          required
+          autoComplete="given-name"
+          onChange={(event) => {
+            const next = event.target.value;
+            setFirstName(next);
+            onChange(joinName(next, lastName));
+          }}
+          className={fieldClass}
+        />
+      </div>
+      <div className="grid gap-1">
+        <div className="flex items-baseline gap-1">
+          <label htmlFor={`${id}-last`} className="text-sm font-semibold">
+            {legend} last name
+          </label>
+          <span aria-hidden="true" className="text-gold">*</span>
+        </div>
+        <input
+          id={`${id}-last`}
+          name={`${id}-last`}
+          value={lastName}
+          required
+          autoComplete="family-name"
+          onChange={(event) => {
+            const next = event.target.value;
+            setLastName(next);
+            onChange(joinName(firstName, next));
+          }}
+          className={fieldClass}
+        />
+      </div>
+    </div>
+  );
+}
+
+function TermsAgreement({
+  id,
+  agreed,
+  onChange,
+}: {
+  id: string;
+  agreed: boolean;
+  onChange: (agreed: boolean) => void;
+}) {
+  return (
+    <div className="grid gap-3 border-t border-line pt-4">
+      <p className="text-[11px] leading-5 text-muted">
+        Your personal data will be used to process your order, support your experience throughout this website, and for other purposes described in our{" "}
+        <Link href="/privacy-policy" className="text-gold underline hover:text-gold-soft">
+          privacy policy
+        </Link>
+        .
+      </p>
+      <div className="flex items-start gap-2">
+        <input
+          id={id}
+          name={id}
+          type="checkbox"
+          checked={agreed}
+          required
+          onChange={(event) => onChange(event.target.checked)}
+          className="mt-0.5 size-4 accent-[#d99a38]"
+        />
+        <label htmlFor={id} className="text-xs leading-5 text-[#e2e8f0]">
+          I have read and agree to the website{" "}
+          <Link href="/terms-and-conditions" className="text-gold underline hover:text-gold-soft">
+            terms and conditions
+          </Link>
+          <span aria-hidden="true" className="text-[#f87171]"> *</span>
+        </label>
+      </div>
+    </div>
+  );
+}
 
 function AddressFields({
   legend,
@@ -77,6 +205,17 @@ function AddressFields({
       </legend>
       {fields.map((field) => {
         const id = `${labelId}-${field.key}`;
+        if (field.key === "fullName") {
+          return (
+            <SplitNameFields
+              key={field.key}
+              id={id}
+              legend={legend}
+              fullName={value.fullName}
+              onChange={(fullName) => onChange("fullName", fullName)}
+            />
+          );
+        }
         return (
           <div key={field.key} className={`grid gap-1 ${WIDE_FIELDS.has(field.key) ? "sm:col-span-2" : ""}`}>
             <div className="flex items-baseline gap-1">
@@ -97,6 +236,7 @@ function AddressFields({
               type={field.type ?? "text"}
               value={value[field.key]}
               required={field.required !== false}
+              placeholder={field.placeholder}
               autoComplete={field.autoComplete}
               onChange={(event) => onChange(field.key, event.target.value)}
               className={fieldClass}
@@ -126,8 +266,14 @@ export function CheckoutForm({
   const alertRef = useRef<HTMLParagraphElement>(null);
   const submitting = useRef(false);
   const [idempotencyKey] = useState(() => resume?.idempotencyKey ?? crypto.randomUUID());
-  const [billing, setBilling] = useState<Draft>(initialBilling ?? blankAddress);
-  const [delivery, setDelivery] = useState<Draft>(initialDelivery ?? blankAddress);
+  const [billing, setBilling] = useState<Draft>(initialBilling ?? blankAddress());
+  const [delivery, setDelivery] = useState<Draft>(initialDelivery ?? blankAddress());
+  const [differentAddress, setDifferentAddress] = useState(() => {
+    if (!initialBilling || !initialDelivery) return false;
+    return !sameShipment(initialBilling, initialDelivery);
+  });
+  const [notes, setNotes] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>(resume ? "priority" : "ground");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -143,14 +289,19 @@ export function CheckoutForm({
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
+    if (!agreed) {
+      setError("Agree to the terms and conditions to place the order.");
+      return;
+    }
     submitting.current = true;
     setPending(true);
     setError("");
+    const shipment = differentAddress ? delivery : billing;
     try {
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ idempotencyKey, shippingMethod, billing, delivery }),
+        body: JSON.stringify({ idempotencyKey, shippingMethod, billing, delivery: shipment, notes, termsAccepted: true }),
       });
       const body = (await response.json().catch(() => null)) as {
         error?: string;
@@ -179,6 +330,7 @@ export function CheckoutForm({
   }
 
   const shippingCents = shippingMethod === "priority" ? PRIORITY_SHIPPING_CENTS : 0;
+  const shipment = differentAddress ? delivery : billing;
   const rentalLabel = `${lines.length}x Included ${lines.length === 1 ? "Rental" : "Rentals"}`;
   const showCard = shippingMethod === "priority" && card;
 
@@ -250,11 +402,37 @@ export function CheckoutForm({
                 value={billing}
                 onChange={(key, next) => setBilling((current) => ({ ...current, [key]: next }))}
               />
-              <AddressFields
-                legend="Delivery"
-                fields={DELIVERY_FIELDS}
-                value={delivery}
-                onChange={(key, next) => setDelivery((current) => ({ ...current, [key]: next }))}
+              <label className="flex items-start gap-2 border-t border-line pt-4 text-sm text-[#cbd5e1]">
+                <input
+                  type="checkbox"
+                  checked={differentAddress}
+                  onChange={(event) => setDifferentAddress(event.target.checked)}
+                  className="mt-0.5 size-4 accent-[#c9953a]"
+                />
+                Ship to a different address?
+              </label>
+              {differentAddress ? (
+                <AddressFields
+                  legend="Delivery"
+                  fields={DELIVERY_FIELDS}
+                  value={delivery}
+                  onChange={(key, next) => setDelivery((current) => ({ ...current, [key]: next }))}
+                />
+              ) : null}
+            </div>
+            <div className="mt-8 grid gap-1">
+              <label htmlFor={`${formId}-notes`} className="text-sm font-semibold">
+                Order notes (optional)
+              </label>
+              <textarea
+                id={`${formId}-notes`}
+                name={`${formId}-notes`}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                maxLength={500}
+                rows={3}
+                placeholder="Notes about your order, e.g. gate code or special notes for delivery."
+                className={fieldClass}
               />
             </div>
           </div>
@@ -315,7 +493,8 @@ export function CheckoutForm({
                   idempotencyKey={idempotencyKey}
                   paymentIntentId={card.paymentIntentId}
                   billing={billing}
-                  delivery={delivery}
+                  delivery={shipment}
+                  agreed={agreed}
                   onOrder={(placed) => {
                     setOrder(placed);
                     setCard(null);
@@ -323,7 +502,9 @@ export function CheckoutForm({
                     router.refresh();
                   }}
                   onMessage={setError}
-                />
+                >
+                  <TermsAgreement id={`${formId}-terms`} agreed={agreed} onChange={setAgreed} />
+                </PriorityCard>
               </div>
             ) : (
               <div className="mt-4 grid gap-4">
@@ -336,17 +517,7 @@ export function CheckoutForm({
                     ? "Place the order to open the Stripe test card field. Rental lines stay $0.00."
                     : "Ground shipping does not charge a card. Disc rentals stay $0.00."}
                 </p>
-                <p className="text-sm text-muted">
-                  By placing this order you agree to the{" "}
-                  <Link href="/terms-and-conditions" className="text-gold hover:text-gold-soft">
-                    terms and conditions
-                  </Link>{" "}
-                  and{" "}
-                  <Link href="/privacy-policy" className="text-gold hover:text-gold-soft">
-                    privacy policy
-                  </Link>
-                  .
-                </p>
+                <TermsAgreement id={`${formId}-terms`} agreed={agreed} onChange={setAgreed} />
                 <button
                   type="submit"
                   className="btn min-h-11 w-full justify-center"
