@@ -1,40 +1,99 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { List } from "lucide-react";
 
 export type TocItem = { id: string; label: string };
 
+// A section is "current" once its top edge passes this line (px from the top of
+// the window). Keep it a bit larger than the sections' scroll-mt-24 (96px) so a
+// section you just jumped to always counts as current.
+const OFFSET = 120;
+
 export function LegalToc({ items }: { items: TocItem[] }) {
   const [active, setActive] = useState(items[0]?.id);
+  const listRef = useRef<HTMLUListElement>(null);
+  // Set when a link is clicked. Keeps the clicked item highlighted, even when the
+  // page is too short to scroll that section all the way to the top.
+  const lock = useRef<{ settledY: number | null } | null>(null);
+  const settleTimer = useRef<number | undefined>(undefined);
+
+  const armSettle = () => {
+    window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(() => {
+      if (lock.current) lock.current.settledY = window.scrollY;
+    }, 150);
+  };
 
   useEffect(() => {
-    const els = items
-      .map((i) => document.getElementById(i.id))
-      .filter((el): el is HTMLElement => el !== null);
+    const ids = items.map((i) => i.id);
+    let frame = 0;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) setActive(visible[0].target.id);
-      },
-      { rootMargin: "-96px 0px -60% 0px" },
-    );
+    const update = () => {
+      frame = 0;
 
-    els.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+      if (lock.current) {
+        if (lock.current.settledY === null) {
+          armSettle(); // still animating to the clicked section
+          return;
+        }
+        if (Math.abs(window.scrollY - lock.current.settledY) < 4) return;
+        lock.current = null; // the reader scrolled away: back to automatic
+      }
+
+      const atBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      if (atBottom) {
+        setActive(ids[ids.length - 1]);
+        return;
+      }
+
+      let current = ids[0];
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= OFFSET) current = id;
+      }
+      setActive(current);
+    };
+
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+
+    update();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      cancelAnimationFrame(frame);
+      window.clearTimeout(settleTimer.current);
+    };
   }, [items]);
 
+  // On mobile, slide the pill row so the active pill stays in view.
+  useEffect(() => {
+    const list = listRef.current;
+    const link = list?.querySelector<HTMLElement>("[aria-current]");
+    if (!list || !link || list.scrollWidth <= list.clientWidth) return;
+    list.scrollTo({
+      left: link.offsetLeft - (list.clientWidth - link.offsetWidth) / 2,
+      behavior: "smooth",
+    });
+  }, [active]);
+
   return (
-   <nav aria-label="Table of contents" className="max-w-full min-w-0 rounded-xl border border-line bg-panel/90 p-4 lg:p-5">      <div className="mb-3 flex items-center justify-between">
+      <nav aria-label="Table of contents" className="min-w-0 rounded-xl border border-line bg-panel/90 p-4 lg:p-5">      
+      <div className="mb-3 flex items-center justify-between max-lg:flex-col max-lg:gap-1">        
         <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gold">
           <List size={14} aria-hidden="true" /> Table of contents
         </p>
         <span className="text-[11px] text-muted lg:hidden">Scroll horizontally →</span>
       </div>
-      <ul className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
+      <ul
+        ref={listRef}
+          className="relative flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-col lg:gap-1 lg:overflow-visible"
+          >
         {items.map((item) => {
           const isActive = active === item.id;
           return (
@@ -42,6 +101,11 @@ export function LegalToc({ items }: { items: TocItem[] }) {
               <a
                 href={`#${item.id}`}
                 aria-current={isActive ? "location" : undefined}
+                onClick={() => {
+                  lock.current = { settledY: null };
+                  setActive(item.id);
+                  armSettle();
+                }}
                 className={`block rounded-md border-l-2 px-3 py-1.5 text-sm leading-5 transition max-lg:whitespace-nowrap max-lg:rounded-full max-lg:border max-lg:border-l ${
                   isActive
                     ? "border-gold bg-white/5 text-white max-lg:border-gold"

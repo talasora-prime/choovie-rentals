@@ -23,7 +23,7 @@ export function LegalPage({
   return (
     <div className="shell py-10 sm:py-14">
       <nav aria-label="Breadcrumb" className="text-xs text-muted">
-        <ol className="flex items-center gap-2">
+        <ol className="flex items-center justify-center gap-2 lg:justify-start">
           <li>
             <Link href="/" className="hover:text-gold">Home</Link>
           </li>
@@ -38,10 +38,10 @@ export function LegalPage({
       </p>
 
       <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
-        <aside className="grid min-w-0 gap-4 lg:sticky lg:top-12">
+        <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:sticky lg:top-12">
             <LegalToc items={toc} />
-            <div className="rounded-xl border border-line bg-panel/60 p-4 lg:p-5">
-                <p className="flex items-center gap-2 text-sm font-semibold">
+            <div className="rounded-xl border border-line bg-panel/60 p-4 max-lg:text-center lg:p-5">
+              <p className="flex items-center gap-2 text-sm font-semibold max-lg:justify-center">
                 <Scale size={16} className="text-gold" aria-hidden="true" /> Legal Department
                 </p>
                 <p className="mt-2 text-xs leading-5 text-muted">

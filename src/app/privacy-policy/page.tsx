@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/LegalPage";
-import { LegalSection, LegalList, LegalRow } from "@/components/legal/LegalSection";
+import { LegalSection, LegalList, LegalRow, LegalText } from "@/components/legal/LegalSection";
 
 export const metadata: Metadata = { title: "Privacy Policy – Choovie Rentals" };
 
@@ -62,11 +62,15 @@ export default function PrivacyPolicyPage() {
       </LegalSection>
 
       <LegalSection id="childrens-privacy" n={6} title="Children’s Privacy">
-        <p>Choovie, LLC. is intended for a general audience and is not directed towards anyone under the age of 18. We do not knowingly collect personal information from children.</p>
+        <LegalText>
+          <p>Choovie, LLC. is intended for a general audience and is not directed towards anyone under the age of 18. We do not knowingly collect personal information from children.</p>
+        </LegalText>
       </LegalSection>
 
       <LegalSection id="policy-changes" n={7} title="Policy Changes">
-        <p>We may update this Privacy Policy to reflect changes in our practices. We encourage you to review this policy periodically for any updates.</p>
+        <LegalText>
+          <p>We may update this Privacy Policy to reflect changes in our practices. We encourage you to review this policy periodically for any updates.</p>
+        </LegalText>
       </LegalSection>
     </LegalPage>
   );
