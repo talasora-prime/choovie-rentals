@@ -25,4 +25,22 @@ describe("SiteFooter", () => {
       "/terms-and-conditions",
     );
   });
+
+  it("groups browse, choovie, and legal links under bold headings", () => {
+    render(<SiteFooter />);
+    for (const title of ["Browse", "Choovie", "Legal"]) {
+      expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
+    }
+    expect(screen.getByRole("link", { name: "Movies" })).toHaveAttribute("href", "/product-type/movies");
+    expect(screen.getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "/faq");
+  });
+
+  it("puts the social links under the wordmark and the studio credit beside back to top", () => {
+    render(<SiteFooter />);
+    expect(screen.getByRole("link", { name: "Facebook" })).toHaveAttribute("href", "https://www.facebook.com/choovierentals/");
+    expect(screen.getByRole("link", { name: "Instagram" })).toHaveAttribute("href", "https://www.instagram.com/choovie_rentals/");
+    expect(screen.getByRole("link", { name: "X" })).toHaveAttribute("href", "https://x.com/ChoovieRentals");
+    expect(screen.getByText("Developed by DarkDev Studio")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to top" })).toHaveAttribute("href", "#top");
+  });
 });

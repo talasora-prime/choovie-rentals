@@ -5,6 +5,7 @@
    --font-sora and --font-libre are set by next/font on the document element. */
 @theme {
   --color-night: #020017;
+  --color-navy: #0c0828;
   --color-panel: #0b0826;
   --color-line: #2a2552;
   --color-muted: #a9a5c8;
@@ -16,12 +17,27 @@
 @theme inline {
   --font-sans: var(--font-libre), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-heading);
 }
 
 html {
   background: var(--color-night);
   color: #fff;
   scroll-behavior: smooth;
+}
+
+@keyframes back-to-top-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.back-to-top {
+  animation: back-to-top-bob 1.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -32,6 +48,10 @@ html {
   .btn,
   .btn-outline {
     transition: none;
+  }
+
+  .back-to-top {
+    animation: none;
   }
 }
 
