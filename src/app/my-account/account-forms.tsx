@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useActionState } from "react";
 import type { AddressRecord } from "@/lib/account/addresses";
-import type { FormState } from "@/lib/account/form-state";
+import type { FormFieldName, FormState } from "@/lib/account/form-state";
 import { idleForm } from "@/lib/account/form-state";
 import type { SessionMember } from "@/lib/account/member";
+import { emailError, passwordError, usernameError } from "@/lib/auth/identifiers";
 import { AccountIcon } from "./account-icon";
+import { useRetainOnError } from "./retain-form";
 import { accountFieldClass, accountLabelClass, accountPanelClass } from "./ui";
 
 const countries = ["United States", "Canada", "United Kingdom", "Australia"];
@@ -45,6 +47,7 @@ function Field({
   required,
   autoComplete,
   type = "text",
+  error,
 }: {
   id: string;
   name: string;
@@ -54,21 +57,31 @@ function Field({
   required?: boolean;
   autoComplete?: string;
   type?: string;
+  error?: string;
 }) {
   return (
-    <label className={accountLabelClass} htmlFor={id}>
-      {label}
-      <input
-        id={id}
-        name={name}
-        type={type}
-        defaultValue={defaultValue}
-        placeholder={placeholder}
-        required={required}
-        autoComplete={autoComplete}
-        className={accountFieldClass}
-      />
-    </label>
+    <div className="grid gap-2">
+      <label className={accountLabelClass} htmlFor={id}>
+        {label}
+        <input
+          id={id}
+          name={name}
+          type={type}
+          defaultValue={defaultValue}
+          placeholder={placeholder}
+          required={required}
+          autoComplete={autoComplete}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className={accountFieldClass}
+        />
+      </label>
+      {error ? (
+        <p id={`${id}-error`} role="alert" className="text-xs text-[#c50d0d]">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -79,6 +92,7 @@ function PasswordField({
   placeholder,
   autoComplete,
   required,
+  error,
 }: {
   id: string;
   name: string;
@@ -86,6 +100,7 @@ function PasswordField({
   placeholder: string;
   autoComplete: string;
   required?: boolean;
+  error?: string;
 }) {
   const [visible, setVisible] = useState(false);
   const spoken = label.replace(" *", "").toLowerCase();
@@ -101,6 +116,8 @@ function PasswordField({
           autoComplete={autoComplete}
           required={required}
           minLength={name === "newPassword" ? 8 : undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           className={accountFieldClass}
         />
         <button
@@ -113,6 +130,11 @@ function PasswordField({
           <AccountIcon name="eye" className="size-4" />
         </button>
       </span>
+      {error ? (
+        <p id={`${id}-error`} role="alert" className="text-xs text-[#c50d0d]">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -149,12 +171,13 @@ export function AddressForm({
   action: (state: FormState, formData: FormData) => Promise<FormState>;
 }) {
   const [state, formAction, pending] = useActionState(action, idleForm);
+  const { formRef, capture } = useRetainOnError(state);
   const billing = kind === "billing";
   const names = splitName(address?.fullName ?? "");
   const savedCountry = address?.country ?? "United States";
   const countryOptions = countries.includes(savedCountry) ? countries : [savedCountry, ...countries];
   return (
-    <form action={formAction} className="grid min-w-0 gap-6">
+    <form ref={formRef} action={formAction} onSubmit={capture} className="grid min-w-0 gap-6">
       <input type="hidden" name="kind" value={kind} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-2">
@@ -217,8 +240,35 @@ export function DetailsForm({
   action: (state: FormState, formData: FormData) => Promise<FormState>;
 }) {
   const [state, formAction, pending] = useActionState(action, idleForm);
+  const { formRef, capture } = useRetainOnError(state);
+  const [localFields, setLocalFields] = useState<Partial<Record<FormFieldName, string>>>({});
+  const fields = { ...state.fields, ...localFields };
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    capture(event);
+    const data = new FormData(event.currentTarget);
+    const text = (name: string) => (typeof data.get(name) === "string" ? String(data.get(name)) : "");
+    const next: Partial<Record<FormFieldName, string>> = {};
+    const emailProblem = emailError(text("email"));
+    if (emailProblem) next.email = emailProblem;
+    const usernameProblem = usernameError(text("username"));
+    if (usernameProblem) next.username = usernameProblem;
+    if (!text("currentPassword")) next.currentPassword = "Enter your current password.";
+    const newPassword = text("newPassword");
+    const confirm = text("confirmPassword");
+    if (newPassword || confirm) {
+      if (newPassword !== confirm) next.confirmPassword = "Enter the same new password in both fields.";
+      else {
+        const passwordProblem = passwordError(newPassword);
+        if (passwordProblem) next.newPassword = passwordProblem;
+      }
+    }
+    setLocalFields(next);
+    if (Object.keys(next).length > 0) event.preventDefault();
+  }
+
   return (
-    <form action={formAction} className="grid min-w-0 gap-6">
+    <form ref={formRef} action={formAction} noValidate onSubmit={onSubmit} className="grid min-w-0 gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-2">
           <h2 className="text-[22px] font-semibold leading-[30px]">Account details</h2>
@@ -234,8 +284,8 @@ export function DetailsForm({
         <div className="h-px bg-[#302c42]" />
         <Field id="details-display" name="displayName" label="Display name" defaultValue={member.name ?? ""} placeholder="Enter your display name" autoComplete="nickname" />
         <p className="-mt-4 text-xs leading-[18px] text-muted">The display name is not your login.</p>
-        <Field id="details-username" name="username" label="Username *" defaultValue={member.username} autoComplete="username" required />
-        <Field id="details-email" name="email" label="Email address *" defaultValue={member.email} autoComplete="email" type="email" required />
+        <Field id="details-username" name="username" label="Username *" defaultValue={member.username} autoComplete="username" required error={fields.username} />
+        <Field id="details-email" name="email" label="Email address *" defaultValue={member.email} autoComplete="email" type="email" required error={fields.email} />
       </section>
       <section className={accountPanelClass}>
         <div className="flex items-center justify-between gap-3">
@@ -254,9 +304,9 @@ export function DetailsForm({
             Use the eye icon to show or hide your password.
           </p>
         </div>
-        <PasswordField id="details-current" name="currentPassword" label="Current password *" placeholder="Enter current password" autoComplete="current-password" required />
-        <PasswordField id="details-new" name="newPassword" label="New password" placeholder="Enter new password" autoComplete="new-password" />
-        <PasswordField id="details-confirm" name="confirmPassword" label="Confirm new password" placeholder="Re-enter new password" autoComplete="new-password" />
+        <PasswordField id="details-current" name="currentPassword" label="Current password *" placeholder="Enter current password" autoComplete="current-password" required error={fields.currentPassword} />
+        <PasswordField id="details-new" name="newPassword" label="New password" placeholder="Enter new password" autoComplete="new-password" error={fields.newPassword} />
+        <PasswordField id="details-confirm" name="confirmPassword" label="Confirm new password" placeholder="Re-enter new password" autoComplete="new-password" error={fields.confirmPassword} />
         <p className="text-xs text-muted">Use at least 8 characters for a new password.</p>
       </section>
       <FormActions state={state} pending={pending} pendingText="Saving account details…" cancelHref="/my-account" />

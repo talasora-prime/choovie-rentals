@@ -8,7 +8,7 @@ import { requestResetAction } from "../actions";
 import { CompactAuth } from "../compact-auth";
 import { ResetRequestForm } from "../reset-forms";
 
-export const metadata: Metadata = { title: "Lost password" };
+export const metadata: Metadata = { title: "Forgot Password" };
 
 export default async function LostPasswordPage({ searchParams }: { searchParams: Promise<{ plan?: string; next?: string }> }) {
   const query = await searchParams;
@@ -20,7 +20,7 @@ export default async function LostPasswordPage({ searchParams }: { searchParams:
       mode="lost"
       plan={plan}
       nextPath={nextPath}
-      heading="Lost Password"
+      heading="Forgot Password"
       lede={
         <span className="font-normal text-white/66">
           Enter your username or email. If an account matches, a reset link is stored for local testing. No email is sent.
