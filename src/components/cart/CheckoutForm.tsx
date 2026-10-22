@@ -566,10 +566,14 @@ export function CheckoutForm({
               <dd className="text-2xl font-bold text-gold">{dollars(shippingCents)}</dd>
             </div>
           </dl>
-          <p className="mt-1 text-xs text-muted">Billed monthly until canceled</p>
+          <p className="mt-1 text-xs text-muted">
+            {shippingMethod === "priority"
+              ? `Priority shipping is a one-time ${dollars(PRIORITY_SHIPPING_CENTS)} Stripe test charge. Rental lines stay $0.00.`
+              : "Ground shipping is free. Disc rentals stay $0.00."}
+          </p>
           <p className="mt-3 flex items-center gap-2 text-xs text-muted">
             <Lock size={12} aria-hidden="true" className="text-[#3DDC97]" />
-            256-bit Encrypted · Cancel anytime
+            256-bit Encrypted
           </p>
           <div className="mt-4 flex items-start gap-2 rounded-lg border border-line bg-night px-3 py-3 text-sm">
             <ShieldCheck size={16} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" />
