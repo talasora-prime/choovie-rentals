@@ -97,6 +97,10 @@ describe("cart page", () => {
     expect(screen.getByText("Blu-Ray + Blu-Ray 3D")).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "All Items" })).toHaveTextContent("2");
     expect(screen.getAllByText("$0.00").length).toBeGreaterThan(0);
+    expect(screen.getByText("Ground shipping is free. Disc rentals stay $0.00.")).toBeInTheDocument();
+    expect(screen.getByText("256-bit Encrypted")).toBeInTheDocument();
+    expect(screen.queryByText("Billed monthly until canceled")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cancel anytime/)).not.toBeInTheDocument();
     expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
     expect(container.innerHTML).toContain("sm:grid-cols-[4.5rem_minmax(0,1fr)_5.5rem_auto]");
     expect(container.innerHTML).not.toMatch(/animate-|@keyframes/);
@@ -143,6 +147,10 @@ describe("checkout page", () => {
     expect(screen.getByText("+$4.99")).toBeInTheDocument();
     expect(screen.queryByText("$4.99")).not.toBeInTheDocument();
     expect(screen.getAllByText("$0.00").length).toBeGreaterThan(0);
+    expect(screen.getByText("Ground shipping is free. Disc rentals stay $0.00.")).toBeInTheDocument();
+    expect(screen.getByText("256-bit Encrypted")).toBeInTheDocument();
+    expect(screen.queryByText("Billed monthly until canceled")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cancel anytime/)).not.toBeInTheDocument();
     expect(container.innerHTML).not.toMatch(/animate-|@keyframes/);
     const focusable = container.querySelectorAll("input, button, a, select, textarea");
     expect(focusable.length).toBeGreaterThan(10);
@@ -182,6 +190,11 @@ describe("checkout page", () => {
     fillCheckout();
     fireEvent.click(screen.getByRole("radio", { name: /USPS Priority Mail/ }));
     expect(screen.getByText(/\$4\.99 in Stripe test mode/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Priority shipping is a one-time $4.99 Stripe test charge. Rental lines stay $0.00."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Billed monthly until canceled")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cancel anytime/)).not.toBeInTheDocument();
     expect(screen.getByText("$4.99")).toBeInTheDocument();
     expect(screen.getAllByText("$0.00").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Place order" }));

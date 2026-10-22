@@ -187,14 +187,14 @@ export function CartReview({ lines, count }: { lines: CartLine[]; count: number 
               <dd className="text-2xl font-bold text-gold">$0.00</dd>
             </div>
           </dl>
-          <p className="mt-1 text-xs text-muted">Billed monthly until canceled</p>
+          <p className="mt-1 text-xs text-muted">Ground shipping is free. Disc rentals stay $0.00.</p>
           <Link href="/checkout" className="btn mt-5 w-full justify-center">
             Proceed to checkout
             <ArrowRight size={16} aria-hidden="true" />
           </Link>
           <p className="mt-3 flex items-center justify-center gap-2 text-center text-xs text-muted">
             <Lock size={12} aria-hidden="true" className="text-[#3DDC97]" />
-            256-bit Encrypted · Cancel anytime
+            256-bit Encrypted
           </p>
         </aside>
       </div>
