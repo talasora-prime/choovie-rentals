@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionMember } from "@/lib/account/member";
-import { listPaymentMethods, rejectRawCard } from "@/lib/account/payment-methods";
+import { confirmMemberCard } from "@/lib/account/card-setup";
+import { listPaymentMethods, rejectUntrustedCard } from "@/lib/account/payment-methods";
 import { stripeNotConfiguredMessage } from "@/lib/account/stripe-billing";
 import { stripeTestConfigured } from "@/lib/stripe";
 
@@ -19,13 +20,13 @@ export async function POST(request: Request) {
   } catch {
     body = null;
   }
-  const rejected = rejectRawCard(body);
+  const rejected = rejectUntrustedCard(body);
   if (rejected) return NextResponse.json({ error: rejected }, { status: 400 });
   if (!stripeTestConfigured()) {
     return NextResponse.json({ error: stripeNotConfiguredMessage() }, { status: 503 });
   }
-  return NextResponse.json(
-    { error: "Saving a card needs Stripe.js on the checkout card. No card was sent." },
-    { status: 501 },
-  );
+  const setupIntentId = (body as { setupIntentId: string }).setupIntentId;
+  const result = await confirmMemberCard(member.id, setupIntentId);
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  return NextResponse.json({ paymentMethod: result.record });
 }

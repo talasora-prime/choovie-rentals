@@ -183,6 +183,13 @@ export const paymentMethods = pgTable(
   ],
 );
 
+/** Stripe event ids already applied. Retries of the same id do not run again. */
+export const stripeEvents = pgTable("stripe_events", {
+  id: text("id").primaryKey(),
+  type: text("type").notNull(),
+  processedAt: timestamp("processed_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
+
 /** Private local reset delivery. Not returned by a public route. */
 export const passwordResetOutbox = pgTable(
   "password_reset_outbox",

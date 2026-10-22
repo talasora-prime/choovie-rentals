@@ -215,6 +215,9 @@ export async function applyStripeSubscriptionEvent(event: {
   const stripeStatus = typeof object.status === "string" ? object.status : "";
   const paused = Boolean(object.pause_collection);
   const cancelAtPeriodEnd = object.cancel_at_period_end === true;
+  // The account stores active, paused, or cancelled only. past_due, incomplete, and
+  // trialing stay active. cancel_at_period_end is stored as cancelled immediately.
+  // A failed invoice does not change this row; access after nonpayment is undecided.
   let status: "active" | "paused" | "cancelled" = "active";
   if (event.type === "customer.subscription.deleted" || stripeStatus === "canceled" || stripeStatus === "unpaid" || stripeStatus === "incomplete_expired" || cancelAtPeriodEnd) {
     status = "cancelled";
