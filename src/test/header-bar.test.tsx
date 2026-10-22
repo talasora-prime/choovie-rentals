@@ -51,9 +51,9 @@ describe("HeaderBar", () => {
     expect(screen.getByRole("button", { name: "Cart, 0 movies" })).toHaveTextContent("0");
   });
 
-  it("shows the signed-in cart count", () => {
-    render(<HeaderBar accountLabel="Account" cartCount={2} />);
-    expect(screen.getByRole("link", { name: "Account" })).toBeInTheDocument();
+  it("shows the signed-in name and cart count", () => {
+    render(<SiteHeader accountLabel="u9d9fbe6f6772cf76" signedIn cartCount={2} />);
+    expect(screen.getByRole("link", { name: "u9d9fbe6f6772cf76" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cart, 2 movies" }));
     expect(screen.getByRole("dialog", { name: "Cart" })).toHaveTextContent("Cart · 2 movies");
   });

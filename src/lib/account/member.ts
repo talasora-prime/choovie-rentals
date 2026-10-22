@@ -45,10 +45,21 @@ export async function requireMember(): Promise<SessionMember> {
 }
 
 /**
- * Proposed header hook for the Header card. SiteHeader is not changed here.
- * Jian can read this and keep the link pointed at /my-account.
+ * Header account control. Guests see Login. A signed-in member sees the same
+ * name as My Account: display name, or username when the display name is blank.
  */
-export async function readHeaderAccountLink(): Promise<{ href: "/my-account"; label: "Login" | "Account" }> {
-  const session = await auth();
-  return { href: "/my-account", label: session?.user?.id ? "Account" : "Login" };
+export async function readHeaderAccountLink(): Promise<{ href: "/my-account"; label: string; signedIn: boolean }> {
+  try {
+    const member = await getSessionMember();
+    if (!member) return { href: "/my-account", label: "Login", signedIn: false };
+    return { href: "/my-account", label: member.name?.trim() || member.username, signedIn: true };
+  } catch {
+    const session = await auth();
+    if (!session?.user?.id) return { href: "/my-account", label: "Login", signedIn: false };
+    return {
+      href: "/my-account",
+      label: session.user.name?.trim() || session.user.username?.trim() || "Account",
+      signedIn: true,
+    };
+  }
 }

@@ -185,7 +185,7 @@ export function HeaderBar({
   accountLabel,
   cartCount,
 }: {
-  accountLabel: "Login" | "Account";
+  accountLabel: string;
   cartCount: number;
 }) {
   const pathname = usePathname();
