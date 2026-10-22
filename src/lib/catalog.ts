@@ -7,6 +7,7 @@ export type Title = {
   slug: string;
   name: string;
   kind: "movie" | "show";
+  /** Film year. This is not the catalog date. */
   year: number;
   synopsis: string;
   rating: string;
@@ -15,6 +16,15 @@ export type Title = {
   formats: Format[];
   /** Poster stand-in: two colours for a gradient until real posters are stored. */
   poster: [string, string];
+  /** Supplied demo catalog date, YYYY-MM-DD. Not the film's release date. */
+  catalogDate?: string;
+  sound?: string;
+  director?: string;
+  cast?: string[];
+  /** Official trailer. Absent when this sample has no verified link. */
+  trailerUrl?: string;
+  posterSrc?: string;
+  related?: string[];
 };
 
 export const titles: Title[] = [
@@ -22,13 +32,21 @@ export const titles: Title[] = [
     slug: "made",
     name: "Made",
     kind: "movie",
-    year: 2026,
-    synopsis: "Sample synopsis. Replace with the title's real synopsis from the catalog import.",
-    rating: "PG-13",
-    runtime: "1h 52m",
-    genres: ["Drama"],
-    formats: ["4K UHD", "Blu-Ray", "DVD"],
+    year: 2001,
+    synopsis:
+      "Two aspiring boxers and lifelong friends get involved in a money-laundering scheme through a low-level organized crime group.",
+    rating: "R",
+    runtime: "1h 35m",
+    genres: ["Comedy", "Crime", "Drama"],
+    formats: ["4K UHD", "Blu-Ray"],
     poster: ["#6b3fa0", "#1b0f3a"],
+    catalogDate: "2026-09-15",
+    sound: "TBA",
+    director: "Jon Favreau",
+    cast: ["Vince Vaughn", "Jon Favreau", "Sean Combs"],
+    trailerUrl: "https://www.youtube.com/watch?v=b5WMY-nVAg0",
+    posterSrc: "/titles/made.jpg",
+    related: ["johnny-handsome", "undisputed", "eddington", "a-bridge-too-far", "night-of-the-juggler", "toy-story-5"],
   },
   {
     slug: "night-harbor",
@@ -89,6 +107,84 @@ export const titles: Title[] = [
     genres: ["Mystery"],
     formats: ["Blu-Ray", "DVD"],
     poster: ["#9e7a2d", "#21180a"],
+  },
+  {
+    slug: "johnny-handsome",
+    name: "Johnny Handsome",
+    kind: "movie",
+    year: 1989,
+    synopsis: "Sample catalog entry. Facts beyond the title and year are not in this reference.",
+    rating: "Not in this sample",
+    runtime: "Not in this sample",
+    genres: [],
+    formats: [],
+    poster: ["#1b0f3a", "#6b3fa0"],
+    posterSrc: "/titles/johnny-handsome.jpg",
+  },
+  {
+    slug: "undisputed",
+    name: "Undisputed",
+    kind: "movie",
+    year: 2002,
+    synopsis: "Sample catalog entry. Facts beyond the title and year are not in this reference.",
+    rating: "Not in this sample",
+    runtime: "Not in this sample",
+    genres: [],
+    formats: [],
+    poster: ["#1b0f3a", "#6b3fa0"],
+    posterSrc: "/titles/undisputed.jpg",
+  },
+  {
+    slug: "eddington",
+    name: "Eddington",
+    kind: "movie",
+    year: 2025,
+    synopsis: "Sample catalog entry. Facts beyond the title and year are not in this reference.",
+    rating: "Not in this sample",
+    runtime: "Not in this sample",
+    genres: [],
+    formats: [],
+    poster: ["#1b0f3a", "#6b3fa0"],
+    posterSrc: "/titles/eddington.jpg",
+  },
+  {
+    slug: "a-bridge-too-far",
+    name: "A Bridge Too Far",
+    kind: "movie",
+    year: 1977,
+    synopsis: "Sample catalog entry. Facts beyond the title and year are not in this reference.",
+    rating: "Not in this sample",
+    runtime: "Not in this sample",
+    genres: [],
+    formats: [],
+    poster: ["#1b0f3a", "#6b3fa0"],
+    posterSrc: "/titles/a-bridge-too-far.jpg",
+  },
+  {
+    slug: "night-of-the-juggler",
+    name: "Night of the Juggler",
+    kind: "movie",
+    year: 1980,
+    synopsis: "Sample catalog entry. Facts beyond the title and year are not in this reference.",
+    rating: "Not in this sample",
+    runtime: "Not in this sample",
+    genres: [],
+    formats: [],
+    poster: ["#1b0f3a", "#6b3fa0"],
+    posterSrc: "/titles/night-of-the-juggler.jpg",
+  },
+  {
+    slug: "toy-story-5",
+    name: "Toy Story 5",
+    kind: "movie",
+    year: 2026,
+    synopsis: "Sample catalog entry. Facts beyond the title and year are not in this reference.",
+    rating: "Not in this sample",
+    runtime: "Not in this sample",
+    genres: [],
+    formats: [],
+    poster: ["#1b0f3a", "#6b3fa0"],
+    posterSrc: "/titles/toy-story-5.jpg",
   },
 ];
 
