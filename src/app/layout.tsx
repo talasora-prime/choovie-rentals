@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Libre_Franklin, Sora } from "next/font/google";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { readHeaderAccountLink } from "@/lib/account/member";
+import { readHeaderAccountLink, getSessionMember } from "@/lib/account/member";
+import { getHeaderCartCount } from "@/lib/cart/service";
 import "./globals.css";
 
 const libreFranklin = Libre_Franklin({
@@ -27,9 +28,8 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const link = await readHeaderAccountLink();
-  // The cart slice wires getHeaderCartCount. Until then the badge stays at zero.
-  const cartCount = 0;
+  const [link, member] = await Promise.all([readHeaderAccountLink(), getSessionMember()]);
+  const cartCount = member ? await getHeaderCartCount(member.id) : 0;
   return (
     <html lang="en" className={`${libreFranklin.variable} ${sora.variable}`}>
       <body className="flex min-h-dvh flex-col">
