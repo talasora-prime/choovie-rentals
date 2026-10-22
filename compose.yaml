@@ -52,6 +52,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      search-index:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       typesense:
@@ -68,6 +70,15 @@ services:
     command: ["npm", "run", "db:migrate"]
     depends_on:
       postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # Loads the sample catalog into Typesense when that collection is missing or empty.
+  search-index:
+    <<: *tools
+    command: ["npm", "run", "search:index"]
+    depends_on:
+      typesense:
         condition: service_healthy
     restart: "no"
 
