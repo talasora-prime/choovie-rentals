@@ -23,6 +23,8 @@ export type Title = {
   cast?: string[];
   /** Official trailer. Absent when this sample has no verified link. */
   trailerUrl?: string;
+  /** Public Choovie product page for this sample. Absent when no listing URL was supplied. */
+  listingUrl?: string;
   posterSrc?: string;
   related?: string[];
 };
@@ -45,6 +47,7 @@ export const titles: Title[] = [
     director: "Jon Favreau",
     cast: ["Vince Vaughn", "Jon Favreau", "Sean Combs"],
     trailerUrl: "https://www.youtube.com/watch?v=b5WMY-nVAg0",
+    listingUrl: "https://www.choovierentals.com/product/made/",
     posterSrc: "/titles/made.jpg",
     related: ["johnny-handsome", "undisputed", "eddington", "a-bridge-too-far", "night-of-the-juggler", "toy-story-5"],
   },

@@ -80,6 +80,23 @@ function formatFact(formats: Title["formats"]) {
   return formats.map((item) => (item === "4K UHD" ? "4k UHD" : item)).join(", ");
 }
 
+function OriginalListing({ title, layout }: { title: Title; layout: "mobile" | "desktop" }) {
+  if (!title.listingUrl) return null;
+  const label = layout === "desktop" ? "View original listing on Choovie" : "View original listing";
+  return (
+    <div className={`border-t pt-4 ${hairline}`}>
+      <a
+        href={title.listingUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="btn-outline inline-flex h-11 items-center justify-center rounded-[4px] border-[rgba(255,255,255,0.13)] bg-[#03002b] px-6 text-[14px] font-medium leading-5"
+      >
+        {label}
+      </a>
+    </div>
+  );
+}
+
 function Credits({ title, layout }: { title: Title; layout: "mobile" | "desktop" }) {
   return (
     <>
@@ -140,6 +157,7 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
               <div className={`flex flex-col gap-2 border-t pt-4 text-[14px] leading-5 ${hairline}`}>
                 <Credits title={title} layout="mobile" />
               </div>
+              <OriginalListing title={title} layout="mobile" />
             </div>
           </div>
 
@@ -163,6 +181,7 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
               <div className={`flex flex-col gap-2 border-t pt-4 text-[14px] font-medium leading-5 ${hairline}`}>
                 <Credits title={title} layout="desktop" />
               </div>
+              <OriginalListing title={title} layout="desktop" />
             </div>
           </div>
 

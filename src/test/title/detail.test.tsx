@@ -1,7 +1,17 @@
+import type { ReactNode } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import TitleDetail from "@/app/product/[slug]/page";
 import { TitleActions, TitleFormatProvider } from "@/components/title/TitleActions";
 import { findTitle } from "@/lib/catalog";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children?: ReactNode; className?: string }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
 
 const refresh = vi.fn();
 const push = vi.fn();
@@ -17,7 +27,22 @@ describe("Made sample", () => {
     expect(made?.catalogDate).toBe("2026-09-15");
     expect(made?.formats).toEqual(["4K UHD", "Blu-Ray"]);
     expect(made?.trailerUrl).toBe("https://www.youtube.com/watch?v=b5WMY-nVAg0");
+    expect(made?.listingUrl).toBe("https://www.choovierentals.com/product/made/");
+    expect(findTitle("paper-moons")?.listingUrl).toBeUndefined();
     expect(made?.related).toContain("johnny-handsome");
+  });
+
+  it("links the supplied Made listing with the desktop and mobile labels", async () => {
+    render(await TitleDetail({ params: Promise.resolve({ slug: "made" }) }));
+    const desktop = screen.getByRole("link", { name: "View original listing on Choovie" });
+    const mobile = screen.getByRole("link", { name: "View original listing" });
+    for (const link of [desktop, mobile]) {
+      expect(link).toHaveAttribute("href", "https://www.choovierentals.com/product/made/");
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noreferrer");
+    }
+    expect(screen.queryByText(/Native design preview/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/simulated/)).not.toBeInTheDocument();
   });
 });
 
