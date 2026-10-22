@@ -46,6 +46,19 @@ function joinName(firstName: string, lastName: string) {
   return [firstName.trim(), lastName.trim()].filter(Boolean).join(" ");
 }
 
+function sameShipment(left: Draft, right: Draft) {
+  return (
+    left.fullName === right.fullName &&
+    left.email === right.email &&
+    left.line1 === right.line1 &&
+    left.line2 === right.line2 &&
+    left.city === right.city &&
+    left.region === right.region &&
+    left.postalCode === right.postalCode &&
+    left.country === right.country
+  );
+}
+
 const BILLING_FIELDS: { key: keyof Draft; label: string; autoComplete: string; type?: string; required?: boolean; placeholder?: string }[] = [
   { key: "fullName", label: "Billing full name", autoComplete: "name" },
   { key: "email", label: "Billing email", autoComplete: "email", type: "email" },
@@ -255,6 +268,10 @@ export function CheckoutForm({
   const [idempotencyKey] = useState(() => resume?.idempotencyKey ?? crypto.randomUUID());
   const [billing, setBilling] = useState<Draft>(initialBilling ?? blankAddress());
   const [delivery, setDelivery] = useState<Draft>(initialDelivery ?? blankAddress());
+  const [differentAddress, setDifferentAddress] = useState(() => {
+    if (!initialBilling || !initialDelivery) return false;
+    return !sameShipment(initialBilling, initialDelivery);
+  });
   const [notes, setNotes] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>(resume ? "priority" : "ground");
@@ -279,11 +296,12 @@ export function CheckoutForm({
     submitting.current = true;
     setPending(true);
     setError("");
+    const shipment = differentAddress ? delivery : billing;
     try {
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ idempotencyKey, shippingMethod, billing, delivery, notes, termsAccepted: true }),
+        body: JSON.stringify({ idempotencyKey, shippingMethod, billing, delivery: shipment, notes, termsAccepted: true }),
       });
       const body = (await response.json().catch(() => null)) as {
         error?: string;
@@ -312,6 +330,7 @@ export function CheckoutForm({
   }
 
   const shippingCents = shippingMethod === "priority" ? PRIORITY_SHIPPING_CENTS : 0;
+  const shipment = differentAddress ? delivery : billing;
   const rentalLabel = `${lines.length}x Included ${lines.length === 1 ? "Rental" : "Rentals"}`;
   const showCard = shippingMethod === "priority" && card;
 
@@ -383,12 +402,23 @@ export function CheckoutForm({
                 value={billing}
                 onChange={(key, next) => setBilling((current) => ({ ...current, [key]: next }))}
               />
-              <AddressFields
-                legend="Delivery"
-                fields={DELIVERY_FIELDS}
-                value={delivery}
-                onChange={(key, next) => setDelivery((current) => ({ ...current, [key]: next }))}
-              />
+              <label className="flex items-start gap-2 border-t border-line pt-4 text-sm text-[#cbd5e1]">
+                <input
+                  type="checkbox"
+                  checked={differentAddress}
+                  onChange={(event) => setDifferentAddress(event.target.checked)}
+                  className="mt-0.5 size-4 accent-[#c9953a]"
+                />
+                Ship to a different address?
+              </label>
+              {differentAddress ? (
+                <AddressFields
+                  legend="Delivery"
+                  fields={DELIVERY_FIELDS}
+                  value={delivery}
+                  onChange={(key, next) => setDelivery((current) => ({ ...current, [key]: next }))}
+                />
+              ) : null}
             </div>
             <div className="mt-8 grid gap-1">
               <label htmlFor={`${formId}-notes`} className="text-sm font-semibold">
@@ -463,7 +493,7 @@ export function CheckoutForm({
                   idempotencyKey={idempotencyKey}
                   paymentIntentId={card.paymentIntentId}
                   billing={billing}
-                  delivery={delivery}
+                  delivery={shipment}
                   agreed={agreed}
                   onOrder={(placed) => {
                     setOrder(placed);

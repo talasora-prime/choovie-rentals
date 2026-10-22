@@ -60,8 +60,16 @@ const delivery = {
   "Delivery ZIP code": "53203",
 };
 
+function fillBilling() {
+  for (const [label, value] of Object.entries(billing)) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+}
+
 function fillCheckout() {
-  for (const [label, value] of [...Object.entries(billing), ...Object.entries(delivery)]) {
+  fillBilling();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Ship to a different address?" }));
+  for (const [label, value] of Object.entries(delivery)) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   }
   fireEvent.change(screen.getByLabelText("Order notes (optional)"), { target: { value: "Gate code 12" } });
@@ -226,6 +234,31 @@ describe("checkout page", () => {
     expect(groundPayload.delivery.fullName).toBe("Grace Hopper");
     expect(groundPayload.notes).toBe("Gate code 12");
     expect(groundPayload.termsAccepted).toBe(true);
+  });
+
+  it("ships to the billing address until a different delivery address is opened", async () => {
+    await addCartLine({ memberId: FIXTURE_MEMBER_ID, slug: "paper-moons", format: "DVD" }, rental);
+    const calls: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init: { body: string }) => {
+        calls.push(JSON.parse(init.body));
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ order: { id: "order-same", shipped: false, emailSent: false, totalCents: 0 } }),
+        });
+      }),
+    );
+    render(await CheckoutPage());
+    expect(screen.queryByLabelText("Delivery address")).not.toBeInTheDocument();
+    fillBilling();
+    fireEvent.click(screen.getByRole("checkbox", { name: /terms and conditions/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Place order" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Order placed.");
+    const payload = calls[0] as { billing: { fullName: string; line1: string; phone: string }; delivery: { fullName: string; line1: string; phone: string } };
+    expect(payload.delivery).toEqual(payload.billing);
+    expect(payload.billing.fullName).toBe("Ada Lovelace");
+    expect(payload.billing.phone).toBe("(608) 555-0192");
   });
 
   it("shows loading text and ignores a second submit while the first is in flight", async () => {
