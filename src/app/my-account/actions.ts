@@ -11,7 +11,7 @@ import { getSessionMember } from "@/lib/account/member";
 import { safeAccountPath, withPlan } from "@/lib/account/paths";
 import { stripeBilling } from "@/lib/account/stripe-billing";
 import { cancelMemberPlan, changeMemberPlan, pauseMemberPlan } from "@/lib/account/subscription";
-import { passwordError } from "@/lib/auth/identifiers";
+import { emailError, identifierError, passwordError, requiredPassword, usernameError } from "@/lib/auth/identifiers";
 import { completePasswordReset, requestPasswordReset, RESET_REQUEST_MESSAGE } from "@/lib/auth/reset";
 import { LOGIN_FAILURE, REMEMBER_MAX_AGE_SECONDS } from "@/lib/auth/session-duration";
 import { registerMember, saveSelectedPlan } from "@/lib/auth/users";
@@ -69,9 +69,10 @@ export async function loginAction(_state: FormState, formData: FormData): Promis
   const remember = field(formData, "remember") === "1";
   const plan = planBySlug(field(formData, "plan"))?.slug ?? null;
   const destination = withPlan(safeAccountPath(field(formData, "next")), plan);
-  if (!identifier || !password) {
-    return { status: "error", message: "Enter your username or email and your password." };
-  }
+  const identifierProblem = identifierError(identifier);
+  if (identifierProblem) return { status: "error", message: "", fields: { identifier: identifierProblem } };
+  const passwordProblem = requiredPassword(password);
+  if (passwordProblem) return { status: "error", message: "", fields: { password: passwordProblem } };
   const failure = await signInMember(identifier, password, remember, destination);
   if (failure) return failure;
   const session = await auth();
@@ -87,6 +88,10 @@ export async function registerAction(_state: FormState, formData: FormData): Pro
     return { status: "error", message: "Enter the same password in both fields." };
   }
   const email = field(formData, "email");
+  const emailProblem = emailError(email);
+  if (emailProblem) return { status: "error", message: "", fields: { email: emailProblem } };
+  const passwordProblem = requiredPassword(password);
+  if (passwordProblem) return { status: "error", message: "", fields: { password: passwordProblem } };
   const username = field(formData, "username").trim();
   const registered = await registerMember({
     email,
@@ -95,7 +100,14 @@ export async function registerAction(_state: FormState, formData: FormData): Pro
     displayName: field(formData, "displayName"),
     plan,
   });
-  if (!registered.ok) return { status: "error", message: registered.error };
+  if (!registered.ok) {
+    const duplicate = registered.error.includes("email or username");
+    return {
+      status: "error",
+      message: duplicate ? "" : registered.error,
+      ...(duplicate ? { fields: { email: registered.error } } : {}),
+    };
+  }
   const destination = withPlan(safeAccountPath(field(formData, "next")), plan);
   const failure = await signInMember(email.trim() || username, password, false, destination);
   if (failure) return failure;
@@ -104,7 +116,8 @@ export async function registerAction(_state: FormState, formData: FormData): Pro
 
 export async function requestResetAction(_state: FormState, formData: FormData): Promise<FormState> {
   const identifier = field(formData, "identifier").trim();
-  if (!identifier) return { status: "error", message: "Enter your username or email." };
+  const identifierProblem = identifierError(identifier);
+  if (identifierProblem) return { status: "error", message: "", fields: { identifier: identifierProblem } };
   await requestPasswordReset(identifier);
   return { status: "success", message: RESET_REQUEST_MESSAGE };
 }
@@ -145,10 +158,16 @@ export async function saveDetailsAction(_state: FormState, formData: FormData): 
   const newPassword = field(formData, "newPassword");
   const confirm = field(formData, "confirmPassword");
   if (newPassword || confirm) {
-    if (newPassword !== confirm) return { status: "error", message: "Enter the same new password in both fields." };
+    if (newPassword !== confirm) {
+      return { status: "error", message: "", fields: { confirmPassword: "Enter the same new password in both fields." } };
+    }
     const problem = passwordError(newPassword);
-    if (problem) return { status: "error", message: problem };
+    if (problem) return { status: "error", message: "", fields: { newPassword: problem } };
   }
+  const emailProblem = emailError(field(formData, "email"));
+  if (emailProblem) return { status: "error", message: "", fields: { email: emailProblem } };
+  const usernameProblem = usernameError(field(formData, "username"));
+  if (usernameProblem) return { status: "error", message: "", fields: { username: usernameProblem } };
   const result = await updateAccountDetails(member.id, {
     displayName: field(formData, "displayName"),
     username: field(formData, "username"),
@@ -156,7 +175,11 @@ export async function saveDetailsAction(_state: FormState, formData: FormData): 
     currentPassword: field(formData, "currentPassword"),
     newPassword,
   });
-  if (!result.ok) return { status: "error", message: result.error };
+  if (!result.ok) {
+    return result.field
+      ? { status: "error", message: "", fields: { [result.field]: result.error } }
+      : { status: "error", message: result.error };
+  }
   return { status: "success", message: result.message };
 }
 

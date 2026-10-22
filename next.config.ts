@@ -11,6 +11,14 @@ const nextConfig: NextConfig = {
       { source: "/product-type/regular", destination: "/product-type/movies", permanent: true },
     ];
   },
+  async headers() {
+    return [
+      {
+        source: "/auth/posters/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400" }],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

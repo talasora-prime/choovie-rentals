@@ -1,9 +1,8 @@
-import { randomBytes } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { planBySlug, type PlanSlug } from "@/lib/plans";
-import { emailError, isEmailIdentifier, normalizeEmail, normalizeUsername, passwordError, usernameError } from "./identifiers";
+import { emailError, isEmailIdentifier, normalizeEmail, normalizeUsername, passwordError, usernameError, usernameFromEmail, usernameWithSuffix } from "./identifiers";
 import { hashPassword, verifyPassword } from "./password";
 
 export type MemberRecord = typeof users.$inferSelect;
@@ -66,14 +65,6 @@ export type RegisterInput = {
 export type RegisterResult =
   | { ok: true; memberId: string }
   | { ok: false; error: string; status: 400 | 409 };
-
-/** A login name that passes usernameError. Not derived from the display name. */
-export function generatedUsername(token?: string): string {
-  const source = (token ?? randomBytes(8).toString("hex")).toLowerCase().replace(/[^a-z0-9]/g, "");
-  const username = `u${source}`.slice(0, 32);
-  if (!usernameError(username)) return username;
-  return `u${randomBytes(8).toString("hex")}`;
-}
 
 function uniqueConstraint(error: unknown): string {
   const seen = new Set<unknown>();
@@ -154,9 +145,10 @@ export async function registerMember(input: RegisterInput): Promise<RegisterResu
 
   if (await emailTaken(input.email)) return { ok: false, error: DUPLICATE, status: 409 };
   const supplied = input.usernameCandidates;
-  const attempts = supplied && supplied.length > 0 ? supplied.length : 8;
+  const base = usernameFromEmail(input.email);
+  const attempts = supplied && supplied.length > 0 ? supplied.length : 32;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const username = supplied ? supplied[attempt] : generatedUsername();
+    const username = supplied ? supplied[attempt] : usernameWithSuffix(base, attempt);
     if (!username || usernameError(username)) continue;
     const inserted = await insertMember({
       email: input.email,
