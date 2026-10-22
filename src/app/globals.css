@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
-/* Choovie's look, kept from the live site: Poppins, a deep night background, white text,
-   and gold buttons with black labels and a 5px corner. */
+/* Choovie's look: Sora for headings and public nav, Libre Franklin for body and labels,
+   a deep night background, white text, and gold buttons with black labels and a 5px corner.
+   --font-sora and --font-libre are set by next/font on the document element. */
 @theme {
   --color-night: #020017;
   --color-panel: #0b0826;
@@ -9,8 +10,12 @@
   --color-muted: #a9a5c8;
   --color-gold: #c9953a;
   --color-gold-soft: #e3b765;
-  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
   --radius-btn: 5px;
+}
+
+@theme inline {
+  --font-sans: var(--font-libre), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
 }
 
 html {
@@ -31,8 +36,18 @@ html {
 }
 
 body {
-  font-family: var(--font-sans);
+  font-family: var(--font-libre), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+header {
+  font-family: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
 }
 
 :focus-visible {

@@ -8,6 +8,20 @@
       "when": 1792436354506,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792576022608,
+      "tag": "0001_black_wrecker",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792580400000,
+      "tag": "0002_rental_orders",
+      "breakpoints": true
     }
   ]
 }
