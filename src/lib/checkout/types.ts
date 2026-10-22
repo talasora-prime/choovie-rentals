@@ -9,6 +9,8 @@ export type PostalAddress = {
   region: string;
   postalCode: string;
   country: string;
+  /** Billing phone is required at checkout. Delivery phone may be empty. */
+  phone: string;
 };
 
 export type CheckoutPayment = {
@@ -19,6 +21,8 @@ export type CheckoutPayment = {
   billing: PostalAddress;
   delivery: PostalAddress;
   lines: CartLine[];
+  /** Optional delivery note captured with the PaymentIntent. Not a coupon. */
+  notes?: string;
   createdAt: string;
 };
 
@@ -61,6 +65,8 @@ export type RentalOrder = {
   stripePaymentIntentId?: string;
   billing: PostalAddress;
   delivery: PostalAddress;
+  /** Optional delivery note. Stored with the billing snapshot so no new column is required. */
+  notes?: string;
   createdAt: string;
 };
 
@@ -70,6 +76,9 @@ export type PlaceOrderInput = {
   shippingMethod: string;
   billing: unknown;
   delivery: unknown;
+  /** Required when creating an order. A replay of an existing order does not ask again. */
+  termsAccepted?: boolean;
+  notes?: unknown;
 };
 
 export type PlaceOrderResult =

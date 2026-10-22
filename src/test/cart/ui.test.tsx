@@ -40,16 +40,19 @@ beforeEach(() => {
 });
 
 const billing = {
-  "Billing full name": "Ada Lovelace",
+  "Billing first name": "Ada",
+  "Billing last name": "Lovelace",
   "Billing email": "ada@example.com",
   "Billing address": "1 Analytical Engine",
   "Billing city": "Milwaukee",
   "Billing state": "WI",
   "Billing ZIP code": "53202",
+  Phone: "(608) 555-0192",
 };
 
 const delivery = {
-  "Delivery full name": "Grace Hopper",
+  "Delivery first name": "Grace",
+  "Delivery last name": "Hopper",
   "Delivery email": "grace@example.com",
   "Delivery address": "2 Compiler Way",
   "Delivery city": "Milwaukee",
@@ -61,6 +64,8 @@ function fillCheckout() {
   for (const [label, value] of [...Object.entries(billing), ...Object.entries(delivery)]) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   }
+  fireEvent.change(screen.getByLabelText("Order notes (optional)"), { target: { value: "Gate code 12" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: /terms and conditions/i }));
 }
 
 describe("cart page", () => {
@@ -175,8 +180,11 @@ describe("checkout page", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(STRIPE_TEST_NOT_CONFIGURED);
-    expect(screen.getByLabelText("Billing full name")).toHaveValue("Ada Lovelace");
-    expect(screen.getByLabelText("Delivery full name")).toHaveValue("Grace Hopper");
+    expect(screen.getByLabelText("Billing first name")).toHaveValue("Ada");
+    expect(screen.getByLabelText("Billing last name")).toHaveValue("Lovelace");
+    expect(screen.getByLabelText("Delivery first name")).toHaveValue("Grace");
+    expect(screen.getByLabelText("Delivery last name")).toHaveValue("Hopper");
+    expect(screen.getByLabelText("Phone")).toHaveValue("(608) 555-0192");
     expect(screen.getByLabelText("Billing address")).toHaveValue("1 Analytical Engine");
     expect(screen.getByLabelText("Delivery address")).toHaveValue("2 Compiler Way");
 
@@ -185,8 +193,10 @@ describe("checkout page", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Order placed.");
     expect(screen.getByRole("status")).toHaveTextContent("These discs have not been shipped.");
     expect(screen.getByRole("status")).toHaveTextContent("No email was sent.");
-    expect(screen.getByLabelText("Billing full name")).toHaveValue("Ada Lovelace");
+    expect(screen.getByLabelText("Billing first name")).toHaveValue("Ada");
+    expect(screen.getByLabelText("Billing last name")).toHaveValue("Lovelace");
     expect(screen.getByLabelText("Delivery ZIP code")).toHaveValue("53203");
+    expect(screen.getByLabelText("Order notes (optional)")).toHaveValue("Gate code 12");
 
     fireEvent.click(screen.getByRole("button", { name: "Place order" }));
     await screen.findByText(/order-1/);
@@ -205,9 +215,17 @@ describe("checkout page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Place order" }));
     expect(await screen.findByText("Test card")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Place order" })).not.toBeInTheDocument();
-    const groundPayload = calls[1] as { billing: { fullName: string }; delivery: { fullName: string } };
+    const groundPayload = calls[1] as {
+      billing: { fullName: string; phone: string };
+      delivery: { fullName: string };
+      notes: string;
+      termsAccepted: boolean;
+    };
     expect(groundPayload.billing.fullName).toBe("Ada Lovelace");
+    expect(groundPayload.billing.phone).toBe("(608) 555-0192");
     expect(groundPayload.delivery.fullName).toBe("Grace Hopper");
+    expect(groundPayload.notes).toBe("Gate code 12");
+    expect(groundPayload.termsAccepted).toBe(true);
   });
 
   it("shows loading text and ignores a second submit while the first is in flight", async () => {

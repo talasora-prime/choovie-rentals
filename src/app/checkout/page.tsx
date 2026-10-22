@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Checkout" };
 
 function draftFromSaved(
   email: string,
-  saved: { fullName: string; line1: string; line2: string | null; city: string; region: string; postalCode: string; country: string } | undefined,
+  saved: { fullName: string; line1: string; line2: string | null; city: string; region: string; postalCode: string; country: string; phone: string | null } | undefined,
 ): PostalAddress | undefined {
   if (!saved) return undefined;
   return {
@@ -24,6 +24,7 @@ function draftFromSaved(
     region: saved.region,
     postalCode: saved.postalCode,
     country: saved.country,
+    phone: saved.phone ?? "",
   };
 }
 
@@ -34,7 +35,7 @@ export default async function CheckoutPage() {
   const cart = await getCart(memberId, store);
   const resume = isTestRentalStore() ? null : await resumePriorityCheckout(memberId, store);
   if (cart.count === 0 && !resume) redirect("/cart");
-  let saved: { kind: "billing" | "shipping"; fullName: string; line1: string; line2: string | null; city: string; region: string; postalCode: string; country: string }[] = [];
+  let saved: { kind: "billing" | "shipping"; fullName: string; line1: string; line2: string | null; city: string; region: string; postalCode: string; country: string; phone: string | null }[] = [];
   let email = "";
   if (!isTestRentalStore()) {
     const { listAddresses } = await import("@/lib/account/addresses");

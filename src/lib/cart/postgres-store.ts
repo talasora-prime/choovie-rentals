@@ -29,7 +29,18 @@ function address(value: unknown): PostalAddress {
     region: text("region"),
     postalCode: text("postalCode"),
     country: text("country"),
+    phone: text("phone"),
   };
+}
+
+function snapshotNotes(value: unknown): string | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const notes = (value as { orderNotes?: unknown }).orderNotes;
+  return typeof notes === "string" && notes.trim() ? notes.trim() : undefined;
+}
+
+function billingSnapshot(billing: PostalAddress, notes?: string) {
+  return notes ? { ...billing, orderNotes: notes } : billing;
 }
 
 function lineFromRow(row: {
@@ -133,7 +144,7 @@ export class PostgresRentalStore implements RentalStore {
             status: "placed",
             shipped: false,
             emailSent: false,
-            billing: order.billing,
+            billing: billingSnapshot(order.billing, order.notes),
             delivery: order.delivery,
             createdAt: new Date(order.createdAt),
           })
@@ -196,7 +207,7 @@ export class PostgresRentalStore implements RentalStore {
         idempotencyKey: payment.idempotencyKey,
         paymentIntentId: payment.paymentIntentId,
         amountCents: payment.amountCents,
-        billing: payment.billing,
+        billing: billingSnapshot(payment.billing, payment.notes),
         delivery: payment.delivery,
         lines: payment.lines,
         createdAt: new Date(payment.createdAt),
@@ -217,9 +228,11 @@ export class PostgresRentalStore implements RentalStore {
     billing: PostalAddress,
     delivery: PostalAddress,
   ): Promise<CheckoutPayment | null> {
+    const existing = await this.findPayment(memberId, idempotencyKey);
+    if (!existing) return null;
     const [row] = await db()
       .update(checkoutPayments)
-      .set({ billing, delivery })
+      .set({ billing: billingSnapshot(billing, existing.notes), delivery })
       .where(and(eq(checkoutPayments.memberId, memberId), eq(checkoutPayments.idempotencyKey, idempotencyKey)))
       .returning();
     return row ? this.paymentFromRow(row) : null;
@@ -253,6 +266,7 @@ export class PostgresRentalStore implements RentalStore {
       amountCents: row.amountCents,
       billing: address(row.billing),
       delivery: address(row.delivery),
+      notes: snapshotNotes(row.billing),
       lines,
       createdAt: row.createdAt.toISOString(),
     };
@@ -293,6 +307,7 @@ export class PostgresRentalStore implements RentalStore {
       emailSent: false,
       billing: address(order.billing),
       delivery: address(order.delivery),
+      notes: snapshotNotes(order.billing),
       createdAt: order.createdAt.toISOString(),
     };
   }

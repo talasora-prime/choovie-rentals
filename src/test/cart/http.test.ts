@@ -31,6 +31,7 @@ const billing = {
   region: "WI",
   postalCode: "53202",
   country: "United States",
+  phone: "(608) 555-0192",
 };
 
 const delivery = {
@@ -133,6 +134,7 @@ describe("checkout HTTP", () => {
         shippingMethod: "priority",
         billing,
         delivery,
+        termsAccepted: true,
         totalCents: 0,
       }),
     );
@@ -146,6 +148,8 @@ describe("checkout HTTP", () => {
         shippingMethod: "ground",
         billing,
         delivery,
+        termsAccepted: true,
+        notes: "Gate code 12",
       }),
     );
     expect(created.status).toBe(201);
@@ -155,6 +159,8 @@ describe("checkout HTTP", () => {
     expect(createdBody.order.shipped).toBe(false);
     expect(createdBody.order.emailSent).toBe(false);
     expect(createdBody.order.billing.fullName).toBe("Ada Lovelace");
+    expect(createdBody.order.billing.phone).toBe("(608) 555-0192");
+    expect(createdBody.order.notes).toBe("Gate code 12");
     expect(createdBody.order.delivery.fullName).toBe("Grace Hopper");
     expect(createdBody.replayed).toBe(false);
 

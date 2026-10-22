@@ -18,6 +18,7 @@ const billing = {
   region: "WI",
   postalCode: "53202",
   country: "United States",
+  phone: "(608) 555-0192",
 };
 
 const delivery = { ...billing, fullName: "Grace Hopper", line1: "2 Compiler Way" };
@@ -72,6 +73,8 @@ test("a placed rental order survives a new store and stays unshipped", async () 
     shippingMethod: "ground",
     billing,
     delivery,
+    termsAccepted: true,
+    notes: "Gate code 12",
   };
   const [first, second] = await Promise.all([placeOrder(input, rental), placeOrder(input, rental)]);
   assert.equal(first.ok && second.ok, true);
@@ -95,4 +98,6 @@ test("a placed rental order survives a new store and stays unshipped", async () 
   assert.equal(replay.order.id, first.order.id);
   assert.equal(replay.order.shipped, false);
   assert.equal(replay.order.emailSent, false);
+  assert.equal(replay.order.notes, "Gate code 12");
+  assert.equal(replay.order.billing.phone, "(608) 555-0192");
 });

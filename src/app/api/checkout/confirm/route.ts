@@ -16,7 +16,7 @@ async function rememberAddress(memberId: string, kind: "billing" | "shipping", a
     region: address.region,
     postalCode: address.postalCode,
     country: address.country || "US",
-    phone: "",
+    phone: address.phone,
   });
 }
 
@@ -33,6 +33,9 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof CartError) return Response.json({ error: error.message, code: error.code }, { status: 400 });
     throw error;
+  }
+  if (body.termsAccepted !== true) {
+    return Response.json({ error: "Agree to the terms and conditions to place the order.", code: "terms_required" }, { status: 400 });
   }
   const result = await confirmPriorityPayment(
     {
