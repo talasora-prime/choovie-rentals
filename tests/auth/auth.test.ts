@@ -386,6 +386,25 @@ test("without a sender the reset stays in the outbox unsent", async () => {
   const delivery = await readLatestResetDelivery(created.memberId);
   assert.equal(delivery?.sentAt, null);
   assert.equal(delivery?.attempts, 0);
+  assert.equal(delivery?.lastError, "email not configured");
+});
+
+test("EMAIL_PROVIDER=none leaves the outbox row without an error", async () => {
+  const previous = process.env.EMAIL_PROVIDER;
+  process.env.EMAIL_PROVIDER = "none";
+  try {
+    const created = await registerMember({ email: "none@example.com", username: "nonemail", password: "password-1" });
+    assert.equal(created.ok, true);
+    if (!created.ok) return;
+    const response = await resetRequest("nonemail");
+    assert.equal(response.status, 200);
+    const delivery = await readLatestResetDelivery(created.memberId);
+    assert.equal(delivery?.sentAt, null);
+    assert.equal(delivery?.lastError, null);
+  } finally {
+    if (previous === undefined) delete process.env.EMAIL_PROVIDER;
+    else process.env.EMAIL_PROVIDER = previous;
+  }
 });
 
 test("reset requests are rate limited per identifier and per IP with the same response", async () => {

@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { passwordResetOutbox, passwordResetTokens, users } from "@/db/schema";
-import { appUrl, emailSender } from "@/lib/email";
+import { appUrl, emailProvider, emailSender } from "@/lib/email";
 import { passwordResetEmail } from "@/lib/email/password-reset-template";
 import { passwordError } from "./identifiers";
 import { allowResetRequest } from "./rate-limit";
@@ -60,7 +60,13 @@ export async function deliverResetLink(userId: string, rawToken: string, email?:
     .returning({ id: passwordResetOutbox.id });
 
   const sender = emailSender();
-  if (!sender || !email || !row) return;
+  if (!row) return;
+  if (!sender) {
+    // Leave a visible marker unless email was deliberately switched off.
+    if (emailProvider() !== "none") await markNotConfigured(row.id);
+    return;
+  }
+  if (!email) return;
   const origin = appUrl();
   if (!origin) {
     await recordDeliveryFailure(row.id, "APP_URL is not set or invalid");
@@ -80,6 +86,14 @@ export async function deliverResetLink(userId: string, rawToken: string, email?:
     }
   } catch (err) {
     await recordDeliveryFailure(row.id, err instanceof Error ? `${err.name}: ${err.message}` : "Unknown send error");
+  }
+}
+
+async function markNotConfigured(outboxId: string): Promise<void> {
+  try {
+    await db().update(passwordResetOutbox).set({ lastError: "email not configured" }).where(eq(passwordResetOutbox.id, outboxId));
+  } catch {
+    // Keep the request response generic even if bookkeeping fails.
   }
 }
 
