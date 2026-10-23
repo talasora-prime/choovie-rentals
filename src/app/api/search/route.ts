@@ -1,6 +1,6 @@
 import { suggest } from "@/lib/suggests";
 
-// Live suggestions for the header. Typesense when it is configured, otherwise the sample catalog.
+// Live suggestions for the header. Typesense when TYPESENSE_API_KEY is set, otherwise the sample catalog.
 
 export const dynamic = "force-dynamic";
 

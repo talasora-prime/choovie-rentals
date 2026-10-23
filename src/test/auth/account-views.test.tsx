@@ -57,7 +57,7 @@ describe("login screen", () => {
     expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
     expect(screen.getByRole("button", { name: "Show password" })).toBeInTheDocument();
     expect(screen.getByLabelText("Remember me")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Lost password?" })).toHaveAttribute("href", "/my-account/lost-password?plan=cinematic-gold");
+    expect(screen.getByRole("link", { name: "Forgot password?" })).toHaveAttribute("href", "/my-account/lost-password?plan=cinematic-gold");
     expect(screen.getByRole("button", { name: "Login" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Create Account" })).toHaveAttribute("href", "/my-account/register?plan=cinematic-gold");
     expect(screen.getByText(/Selected plan: Cinematic Gold/)).toBeInTheDocument();
@@ -88,6 +88,23 @@ describe("registration", () => {
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy-policy");
     expect(screen.getByDisplayValue("masterpiece")).toHaveAttribute("type", "hidden");
     expect(screen.getByDisplayValue("/cart")).toHaveAttribute("name", "next");
+  });
+
+  it("rejects a malformed email on the field and keeps a plus-tag address for submit", () => {
+    const action = vi.fn(async () => idleForm);
+    render(<RegisterForm plan={null} nextPath="/my-account" action={action} />);
+    const email = screen.getByLabelText("Email address");
+    fireEvent.change(email, { target: { value: "dhan@" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password-1" } });
+    fireEvent.submit(email.closest("form") as HTMLFormElement);
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid email address.");
+    expect(email).toHaveValue("dhan@");
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(action).not.toHaveBeenCalled();
+
+    fireEvent.change(email, { target: { value: "dhan+qa@mail.example.com" } });
+    fireEvent.submit(email.closest("form") as HTMLFormElement);
+    expect(action).toHaveBeenCalled();
   });
 });
 
@@ -248,5 +265,17 @@ describe("account sections", () => {
     expect(screen.getByLabelText("Street Address *")).toHaveValue("1 Analytical Engine");
     expect(screen.getByLabelText("Country / Region *")).toHaveValue("UK");
     expect(screen.queryByLabelText(/company/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps a rejected email in the account details form", () => {
+    render(<DetailsForm member={emptyDashboard.member} action={noop} />);
+    const email = screen.getByLabelText("Email address *");
+    fireEvent.change(email, { target: { value: "dhan@" } });
+    fireEvent.change(screen.getByLabelText("Current password *"), { target: { value: "password-1" } });
+    fireEvent.submit(email.closest("form")!);
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid email address.");
+    expect(email).toHaveValue("dhan@");
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(email).toHaveAttribute("aria-describedby", "details-email-error");
   });
 });

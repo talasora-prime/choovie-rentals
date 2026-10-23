@@ -33,7 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${libreFranklin.variable} ${sora.variable}`}>
       <body className="flex min-h-dvh flex-col">
-        <SiteHeader accountLabel={link.label} cartCount={cartCount} />
+        <SiteHeader accountLabel={link.label} signedIn={link.signedIn} cartCount={cartCount} />
         <main className="min-w-0 flex-1">{children}</main>
         <SiteFooter />
       </body>

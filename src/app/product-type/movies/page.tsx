@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TitleCard } from "@/components/TitleCard";
-import { searchTitles } from "@/lib/catalog";
+import { findTitles } from "@/lib/search";
 
 export const metadata: Metadata = { title: "Movies" };
 
@@ -13,11 +13,10 @@ function chip(active: boolean) {
     : "rounded-[var(--radius-btn)] border border-line px-3 py-1.5 text-muted hover:text-white";
 }
 
-// Movies catalog and filters card. Reads the sample catalog for now; the card moves search and
-// filters to Typesense so the 167-page catalog never loads at once.
+// Movies catalog. Typesense answers `?s=` when it is configured. The sample catalog is the stand-in before that.
 export default async function Movies({ searchParams }: { searchParams: Promise<{ s?: string; format?: string }> }) {
   const { s = "", format } = await searchParams;
-  const results = searchTitles(s, format);
+  const { items: results, total } = await findTitles(s, format);
   return (
     <section className="shell grid gap-8 py-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10 lg:py-12">
       <aside className="flex flex-wrap items-center gap-2 text-sm lg:grid lg:content-start lg:gap-3">
@@ -38,7 +37,7 @@ export default async function Movies({ searchParams }: { searchParams: Promise<{
       <div className="min-w-0">
         <h1 className="text-3xl font-bold">Movies</h1>
         <p className="mt-2 text-sm text-muted">
-          {results.length} {results.length === 1 ? "title" : "titles"}
+          {total} {total === 1 ? "title" : "titles"}
           {s && ` for "${s}"`}
         </p>
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4">

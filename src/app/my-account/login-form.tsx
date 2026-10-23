@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState, type FormEvent } from "react";
 import type { FormState } from "@/lib/account/form-state";
 import { idleForm } from "@/lib/account/form-state";
+import { identifierError, requiredPassword } from "@/lib/auth/identifiers";
 import { authHref } from "./auth-links";
-import { compactButtonClass, compactInputClass, FieldLabel, FormFeedback, PasswordControl } from "./compact-fields";
+import { compactButtonClass, compactInputClass, FieldLabel, FieldMessage, FormFeedback, PasswordControl } from "./compact-fields";
 
 export function LoginForm({
   plan,
@@ -15,9 +16,36 @@ export function LoginForm({
   nextPath: string;
   action: (state: FormState, formData: FormData) => Promise<FormState>;
 }) {
-  const [state, formAction, pending] = useActionState(action, idleForm);
+  const actionRef = useRef(action);
+  actionRef.current = action;
+  const lock = useRef(false);
+  const stableAction = useRef(async (state: FormState, formData: FormData) => {
+    if (lock.current) return state;
+    lock.current = true;
+    try {
+      return await actionRef.current(state, formData);
+    } finally {
+      lock.current = false;
+    }
+  }).current;
+  const [state, formAction, pending] = useActionState(stableAction, idleForm);
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [localIdentifier, setLocalIdentifier] = useState("");
+  const [localPassword, setLocalPassword] = useState("");
+  const identifierMessage = localIdentifier || state.fields?.identifier;
+  const passwordMessage = localPassword || state.fields?.password;
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    const nextIdentifier = identifierError(identifier) ?? "";
+    const nextPassword = requiredPassword(password) ?? "";
+    setLocalIdentifier(nextIdentifier);
+    setLocalPassword(nextPassword);
+    if (nextIdentifier || nextPassword) event.preventDefault();
+  }
+
   return (
-    <form action={formAction} className="grid min-w-0 gap-6">
+    <form action={formAction} noValidate onSubmit={onSubmit} className="grid min-w-0 gap-6">
       {plan ? <input type="hidden" name="plan" value={plan} /> : null}
       <input type="hidden" name="next" value={nextPath} />
       <div className="grid gap-1.5">
@@ -28,12 +56,32 @@ export function LoginForm({
           autoComplete="username"
           required
           placeholder="user@example.com"
+          value={identifier}
+          onChange={(event) => {
+            setIdentifier(event.target.value);
+            setLocalIdentifier("");
+          }}
+          aria-invalid={identifierMessage ? true : undefined}
+          aria-describedby={identifierMessage ? "login-identifier-error" : undefined}
           className={compactInputClass}
         />
+        <FieldMessage id="login-identifier-error" message={identifierMessage} />
       </div>
       <div className="grid gap-1.5">
         <FieldLabel htmlFor="login-password">Password</FieldLabel>
-        <PasswordControl id="login-password" name="password" autoComplete="current-password" />
+        <PasswordControl
+          id="login-password"
+          name="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(value) => {
+            setPassword(value);
+            setLocalPassword("");
+          }}
+          invalid={Boolean(passwordMessage)}
+          describedBy={passwordMessage ? "login-password-error" : undefined}
+        />
+        <FieldMessage id="login-password-error" message={passwordMessage} />
       </div>
       <div className="flex items-center justify-between gap-3 text-xs">
         <label htmlFor="login-remember" className="inline-flex items-center gap-2 font-light leading-4 text-[#d5c4af] [font-family:var(--font-auth-libre),ui-sans-serif,sans-serif]">
@@ -47,7 +95,7 @@ export function LoginForm({
           Remember me
         </label>
         <a href={authHref("/my-account/lost-password", plan, nextPath)} className="font-normal leading-4 text-[#feba55] [font-family:var(--font-auth-libre),ui-sans-serif,sans-serif]">
-          Lost password?
+          Forgot password?
         </a>
       </div>
       <FormFeedback pending={pending} pendingText="Signing in…" state={state} />
