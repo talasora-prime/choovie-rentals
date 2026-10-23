@@ -1,7 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { passwordResetOutbox, passwordResetTokens, users } from "@/db/schema";
+import { appUrl, emailSender } from "@/lib/email/resend";
+import { passwordResetEmail } from "@/lib/email/password-reset-template";
 import { passwordError } from "./identifiers";
 import { hashPassword } from "./password";
 import { findUserByIdentifier } from "./users";
@@ -43,12 +45,66 @@ export async function storeResetToken(
 }
 
 /**
- * Records the usable reset path in a private outbox. Callers must not put that
- * path in an HTTP response or a log line.
+ * Records the usable reset path in a private outbox, then emails it when a
+ * sender is configured (RESEND_API_KEY + EMAIL_FROM + APP_URL). Without one,
+ * the row stays unsent and nothing is emailed (local testing behaviour).
+ * Callers must not put that path in an HTTP response or a log line.
+ * Never throws for a send failure: the result is recorded on the outbox row.
  */
-export async function deliverResetLink(userId: string, rawToken: string): Promise<void> {
+export async function deliverResetLink(userId: string, rawToken: string, email?: string | null): Promise<void> {
   const resetPath = `/my-account/reset?token=${encodeURIComponent(rawToken)}`;
-  await db().insert(passwordResetOutbox).values({ userId, resetPath });
+  const [row] = await db()
+    .insert(passwordResetOutbox)
+    .values({ userId, resetPath })
+    .returning({ id: passwordResetOutbox.id });
+
+  const sender = emailSender();
+  if (!sender || !email || !row) return;
+  const origin = appUrl();
+  if (!origin) {
+    await recordDeliveryFailure(row.id, "APP_URL is not set or invalid");
+    return;
+  }
+
+  try {
+    const message = passwordResetEmail(new URL(resetPath, origin).toString(), RESET_TOKEN_TTL_MS / 60_000);
+    const result = await sender.send({ to: email, ...message, idempotencyKey: `password-reset/${row.id}` });
+    if (result.ok) {
+      await db()
+        .update(passwordResetOutbox)
+        .set({ sentAt: new Date(), attempts: sql`${passwordResetOutbox.attempts} + 1`, lastError: null })
+        .where(eq(passwordResetOutbox.id, row.id));
+    } else {
+      await recordDeliveryFailure(row.id, result.error);
+    }
+  } catch (err) {
+    await recordDeliveryFailure(row.id, err instanceof Error ? `${err.name}: ${err.message}` : "Unknown send error");
+  }
+}
+
+async function recordDeliveryFailure(outboxId: string, error: string): Promise<void> {
+  // Provider errors do not include our token, but strip anything that looks like one to be safe.
+  const safe = error.replace(/token=[^\s&"']+/g, "token=[redacted]").slice(0, 500);
+  console.error(`Password reset email failed for outbox ${outboxId}: ${safe}`);
+  try {
+    await db()
+      .update(passwordResetOutbox)
+      .set({ attempts: sql`${passwordResetOutbox.attempts} + 1`, lastError: safe })
+      .where(eq(passwordResetOutbox.id, outboxId));
+  } catch {
+    // Keep the request response generic even if bookkeeping fails.
+  }
+}
+
+/** Delivery state of the latest outbox row, for tests. Not an HTTP route. */
+export async function readLatestResetDelivery(userId: string) {
+  const [row] = await db()
+    .select({ sentAt: passwordResetOutbox.sentAt, attempts: passwordResetOutbox.attempts, lastError: passwordResetOutbox.lastError })
+    .from(passwordResetOutbox)
+    .where(eq(passwordResetOutbox.userId, userId))
+    .orderBy(desc(passwordResetOutbox.createdAt))
+    .limit(1);
+  return row ?? null;
 }
 
 /** Latest private reset path for tests and the local browser check. Not an HTTP route. */
@@ -68,7 +124,7 @@ export async function requestPasswordReset(identifier: string): Promise<{ accept
   if (user) {
     const rawToken = randomBytes(32).toString("base64url");
     await storeResetToken(user.id, rawToken);
-    await deliverResetLink(user.id, rawToken);
+    await deliverResetLink(user.id, rawToken, user.email);
   } else {
     hashResetToken(randomBytes(32).toString("base64url"));
   }
