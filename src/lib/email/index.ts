@@ -47,21 +47,42 @@ function warnOnce(message: string): void {
  */
 export function emailSender(): EmailSender | null {
   if (override !== undefined) return override;
-  const provider = (process.env.EMAIL_PROVIDER?.trim().toLowerCase() || "") as string;
+  const provider = emailProvider();
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.EMAIL_FROM?.trim();
   switch (provider) {
     case "":
     case "resend":
-      if (!apiKey || !from) return null;
+      if (!apiKey || !from) {
+        // Warn when Resend was clearly intended: explicitly chosen, or half configured.
+        if (provider === "resend" || apiKey || from) {
+          const missing = [!apiKey && "RESEND_API_KEY", !from && "EMAIL_FROM"].filter(Boolean).join(" and ");
+          warnOnce(`Resend email is not fully configured: ${missing} is not set. No email will be sent.`);
+        }
+        return null;
+      }
       return new ResendSender(apiKey, from);
     case "none":
+      return null;
     case "fake":
+      if (process.env.NODE_ENV === "production") {
+        warnOnce("EMAIL_PROVIDER=fake is set in production. No email will be sent.");
+      }
       return null;
     default:
-      warnOnce(`EMAIL_PROVIDER "${provider.slice(0, 40)}" is not supported (use resend, none or fake). No email will be sent.`);
+      warnOnce("EMAIL_PROVIDER is set to an unrecognized value (allowed: resend, none, fake). No email will be sent.");
       return null;
   }
+}
+
+/** Normalised EMAIL_PROVIDER ("" when unset). */
+export function emailProvider(): string {
+  return process.env.EMAIL_PROVIDER?.trim().toLowerCase() || "";
+}
+
+/** Tests only: forget which warnings were already logged. */
+export function resetEmailWarnings(): void {
+  warned.clear();
 }
 
 /** Public origin used for links in emails. Never derived from the request Host header. */
