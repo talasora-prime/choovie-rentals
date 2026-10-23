@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Title } from "@/lib/catalog";
 import { findTitle } from "@/lib/catalog";
@@ -117,10 +117,11 @@ describe("coming soon ordering", () => {
 describe("featured row", () => {
   it("keeps the original movies and leaves coming soon titles in search", () => {
     render(<Home />);
+    const featured = within(document.getElementById("featured")!);
     for (const name of ["Made (2026)", "Night Harbor (2025)", "Paper Moons (2024)", "The Long Field (2023)", "Signal (2026)", "Glasshouse (2022)"]) {
-      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+      expect(featured.getByRole("heading", { name })).toBeInTheDocument();
     }
-    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(6);
+    expect(featured.getAllByRole("heading", { level: 3 })).toHaveLength(6);
     expect(screen.queryByRole("heading", { name: /Mutiny/ })).toBeNull();
     expect(screen.queryByAltText("Mutiny")).toBeNull();
     expect(screen.queryByAltText("Ice Cream Man")).toBeNull();
