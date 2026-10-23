@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ChevronRight, Lock, ShieldCheck } from "lucide-react";
 import type { CartLine } from "@/lib/cart/types";
 import { dollars } from "@/lib/plans";
@@ -261,7 +260,6 @@ export function CheckoutForm({
   publishableKey?: string;
   resume?: { clientSecret: string; paymentIntentId: string; idempotencyKey: string } | null;
 }) {
-  const router = useRouter();
   const formId = useId();
   const alertRef = useRef<HTMLParagraphElement>(null);
   const submitting = useRef(false);
@@ -320,7 +318,7 @@ export function CheckoutForm({
         return;
       }
       setOrder(body.order);
-      router.refresh();
+      window.dispatchEvent(new CustomEvent("choovie-cart-count", { detail: 0 }));
     } catch {
       setError("The order could not be placed. Your details are still here. Try again.");
     } finally {
@@ -499,7 +497,7 @@ export function CheckoutForm({
                     setOrder(placed);
                     setCard(null);
                     setError("");
-                    router.refresh();
+                    window.dispatchEvent(new CustomEvent("choovie-cart-count", { detail: 0 }));
                   }}
                   onMessage={setError}
                 >
