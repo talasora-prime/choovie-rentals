@@ -69,7 +69,7 @@ function ComingSoonCard({ title, layout }: { title: Title; layout: "grid" | "lis
   );
   if (layout === "list") {
     return (
-      <article className="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-4 rounded-md border-2 border-[#232135] p-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-6 sm:p-4 min-[1356px]:grid-cols-[246.5px_minmax(0,1fr)] min-[1356px]:gap-6 min-[1356px]:p-0">
+      <article className="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-4 rounded-md border-2 border-[#232135] p-3 sm:max-[1355px]:grid-cols-[200px_minmax(0,1fr)] sm:max-[1355px]:gap-6 sm:max-[1355px]:p-4 min-[1356px]:grid-cols-[246.5px_minmax(0,1fr)] min-[1356px]:gap-6 min-[1356px]:p-0">
         <Link href={`/product/${title.slug}`} className="block">
           {poster}
         </Link>

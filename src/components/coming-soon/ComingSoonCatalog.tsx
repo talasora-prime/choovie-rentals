@@ -29,7 +29,7 @@ export const comingPageClass = "mx-auto w-[min(1328px,calc(100%-2rem))] py-10 sm
 const comingColumnsClass = "mt-8 grid gap-8 lg:grid-cols-[224px_minmax(0,1fr)]";
 
 const comingCardGridClass =
-  "mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4 min-[1356px]:grid-cols-[repeat(4,246.5px)] min-[1356px]:gap-x-[22px] min-[1356px]:gap-y-[34px]";
+  "mt-6 grid grid-cols-2 gap-4 lg:max-[1355px]:grid-cols-4 min-[1356px]:grid-cols-[repeat(4,246.5px)] min-[1356px]:gap-x-[22px] min-[1356px]:gap-y-[34px]";
 
 export function ComingSoonIntro() {
   return (
