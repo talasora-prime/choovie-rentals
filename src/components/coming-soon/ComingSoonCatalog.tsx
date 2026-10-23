@@ -23,14 +23,22 @@ import {
   type ComingSoonQuery,
 } from "@/lib/coming-soon";
 
+/** Page-local 1440 frame: 1328px content, not the shared max-w-6xl shell. */
+export const comingPageClass = "mx-auto w-[min(1328px,calc(100%-2rem))] py-10 sm:w-[min(1328px,calc(100%-3rem))] lg:py-12";
+
+const comingColumnsClass = "mt-8 grid gap-8 lg:grid-cols-[224px_minmax(0,1fr)]";
+
+const comingCardGridClass =
+  "mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4 min-[1356px]:grid-cols-[repeat(4,246.5px)] min-[1356px]:gap-x-[22px] min-[1356px]:gap-y-[34px]";
+
 export function ComingSoonIntro() {
   return (
-    <header className="border-b border-white/15 pb-8 lg:grid lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:items-start lg:gap-10">
+    <header className="border-b border-white/15 pb-10 lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-11">
       <div>
-        <span className="mb-3 block h-[3px] w-10 bg-gold" />
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl lg:text-[58px] lg:leading-none">Coming Soon</h1>
+        <span className="mb-2.5 block h-[3px] w-[42px] bg-gold" />
+        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl lg:text-[58px] lg:leading-[63.8px] lg:tracking-[-2.8px]">Coming Soon</h1>
       </div>
-      <p className="mt-4 text-[17px] leading-7 text-white/80 lg:mt-8">
+      <p className="mt-4 max-w-[840px] text-[17px] leading-[29.25px] text-white/80 lg:mt-0">
         Discover what’s coming next to Choovie Rentals. Explore upcoming additions, revisit familiar favourites, and find your next movie night in 4k UHD or Blu-Ray.
       </p>
     </header>
@@ -346,9 +354,9 @@ function EmptyState({ query }: { query: ComingSoonQuery }) {
 
 export function ComingSoonLoading() {
   return (
-    <section className="shell py-10 lg:py-12">
+    <section className={comingPageClass}>
       <ComingSoonIntro />
-      <div className="mt-8 grid gap-8 lg:grid-cols-[224px_minmax(0,1fr)]">
+      <div className={comingColumnsClass}>
         <aside className="rounded-lg border border-line bg-panel p-4 text-sm">
           <h2 className="text-sm font-medium">Filters</h2>
           <p className="mt-4 text-muted">Format, genre, rating, and release year stay available when results return.</p>
@@ -379,9 +387,9 @@ export function ComingSoonLoading() {
 export function ComingSoonCatalog({ query, items, total }: { query: ComingSoonQuery; items: Title[]; total: number }) {
   const countLabel = `${total} coming soon ${total === 1 ? "title" : "titles"}`;
   return (
-    <section className="shell py-10 lg:py-12">
+    <section className={comingPageClass}>
       <ComingSoonIntro />
-      <div className="mt-8 grid gap-8 lg:grid-cols-[224px_minmax(0,1fr)]">
+      <div className={comingColumnsClass}>
         <FilterColumn query={query} />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
@@ -400,13 +408,13 @@ export function ComingSoonCatalog({ query, items, total }: { query: ComingSoonQu
               <EmptyState query={query} />
             </div>
           ) : query.view === "list" ? (
-            <div className="mt-6 grid gap-4">
+            <div className="mt-6 grid gap-6">
               {items.map((title) => (
                 <TitleCard key={title.slug} title={title} layout="list" />
               ))}
             </div>
           ) : (
-            <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className={comingCardGridClass}>
               {items.map((title) => (
                 <TitleCard key={title.slug} title={title} layout="grid" />
               ))}

@@ -29,50 +29,60 @@ function MoreInfo({ title, className }: { title: Title; className: string }) {
 
 function ComingSoonCard({ title, layout }: { title: Title; layout: "grid" | "list" }) {
   const date = releaseDateCopy(title.releaseDate, layout);
-  const facts = (
-    <>
-      <h3 className="break-words font-semibold leading-snug">
+  const grid = layout === "grid";
+  const poster = <Poster title={title} className="rounded-[5px]! border border-white/[0.13]" />;
+  const body = (
+    <div className={grid ? "grid pt-[15px]" : "grid min-w-0 gap-0 pl-2.5"}>
+      <h3
+        className={
+          grid
+            ? "min-h-11 break-words pb-1.5 font-heading text-[15px] font-medium leading-[23.25px]"
+            : "min-h-11 break-words pb-1.5 pt-3 font-heading text-[22px] font-semibold leading-[30px]"
+        }
+      >
         {title.name} ({title.year})
       </h3>
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-[10px] leading-4 text-white">
-          <span className="text-gold">{title.genres.join(" / ")}</span>
-          {`  ${title.runtime}  |  ${title.rating}`}
+      <p className={grid ? "min-h-8 pb-[13px] text-[10px] leading-4 text-gold" : "min-h-8 pb-2 text-xs leading-[18px] text-gold"}>
+        {title.genres.join(" / ")}
+      </p>
+      <div className={grid ? "flex items-center justify-between gap-3 pb-3 text-[11px] leading-normal" : "flex items-center justify-between gap-3 pb-1 pr-6 text-xs leading-[18px]"}>
+        <p className="text-white/[0.76]">
+          {title.runtime} <span className="text-white">|</span>{" "}
+          <span className={grid ? "text-[10px]" : undefined}>{title.rating}</span>
         </p>
-        {layout === "list" && <p className="shrink-0 text-sm font-medium">$0.00</p>}
+        <p className={grid ? "shrink-0 text-[11px] font-medium text-white" : "shrink-0 text-sm font-medium leading-5 text-white"}>$0.00</p>
       </div>
-      {date && <p className="text-[10px] leading-4 text-muted">{date}</p>}
-      <p className={layout === "list" ? "text-base text-muted" : "line-clamp-3 text-xs leading-5 text-muted"}>{title.synopsis}</p>
-    </>
-  );
-  const footer = (
-    <div className="flex items-center justify-between gap-3 border-t border-white/15 pt-3">
-      <p className={layout === "list" ? "text-xs text-muted" : "text-[10px] text-muted"}>{formatLine(title.formats)}</p>
-      <MoreInfo title={title} className={`inline-flex items-center gap-1 font-medium text-gold hover:text-gold-soft ${layout === "list" ? "text-sm" : "text-[10px]"}`} />
+      {date ? <p className={grid ? "text-[10px] leading-[17px] text-white/[0.66]" : "text-xs leading-[18px] text-white/[0.66]"}>{date}</p> : null}
+      <p className={grid ? "line-clamp-3 pb-4 text-[12px] leading-[21.6px] text-white/[0.66]" : "pb-3 text-base leading-[26px] text-white/[0.66]"}>{title.synopsis}</p>
+      <div className={grid ? "flex h-11 items-center justify-between gap-3 border-t border-white/[0.13]" : "flex h-11 items-center justify-between gap-3 border-t border-white/[0.13] pr-6"}>
+        <p className={grid ? "text-[10px] leading-[17px] text-white/[0.66]" : "text-xs leading-[18px] text-white/[0.66]"}>{formatLine(title.formats)}</p>
+        <MoreInfo
+          title={title}
+          className={
+            grid
+              ? "inline-flex items-center gap-[5px] text-[10px] font-medium text-gold hover:text-gold-soft"
+              : "inline-flex items-center gap-[5px] text-sm font-medium leading-5 text-gold hover:text-gold-soft"
+          }
+        />
+      </div>
     </div>
   );
   if (layout === "list") {
     return (
-      <article className="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-4 rounded-md border-2 border-[#232135] p-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-6 sm:p-4">
+      <article className="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-4 rounded-md border-2 border-[#232135] p-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-6 sm:p-4 min-[1356px]:grid-cols-[246.5px_minmax(0,1fr)] min-[1356px]:gap-6 min-[1356px]:p-0">
         <Link href={`/product/${title.slug}`} className="block">
-          <Poster title={title} />
+          {poster}
         </Link>
-        <div className="grid min-w-0 gap-2">
-          {facts}
-          {footer}
-        </div>
+        {body}
       </article>
     );
   }
   return (
-    <article className="grid content-start gap-3">
+    <article className="grid content-start">
       <Link href={`/product/${title.slug}`} className="block">
-        <Poster title={title} />
+        {poster}
       </Link>
-      <div className="grid gap-2">
-        {facts}
-        {footer}
-      </div>
+      {body}
     </article>
   );
 }

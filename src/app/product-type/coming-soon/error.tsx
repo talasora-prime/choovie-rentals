@@ -1,10 +1,10 @@
 "use client";
 
-import { ComingSoonIntro } from "@/components/coming-soon/ComingSoonCatalog";
+import { ComingSoonIntro, comingPageClass } from "@/components/coming-soon/ComingSoonCatalog";
 
 export default function ComingSoonError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <section className="shell py-10 lg:py-12">
+    <section className={comingPageClass}>
       <ComingSoonIntro />
       <div className="mt-8 rounded-lg border border-red-400/70 bg-red-950/40 px-6 py-5" role="alert">
         <h2 className="text-xl font-semibold">Coming soon movies could not be loaded</h2>
