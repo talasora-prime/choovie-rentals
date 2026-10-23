@@ -1,5 +1,6 @@
 import Typesense from "typesense";
-import { findTitle, searchTitles, titles, type Format, type Title } from "./catalog";
+import { findTitle, titles, type Format, type Title } from "./catalog";
+import { matchesAudience, selectTitles, type Audience, type TitleSearchOptions } from "./coming-soon";
 
 /** The Typesense collection behind the catalog's checkbox and year filters. */
 export const titlesCollection = {
@@ -12,6 +13,8 @@ export const titlesCollection = {
     { name: "formats", type: "string[]" as const, facet: true },
     { name: "genres", type: "string[]" as const, facet: true },
     { name: "rating", type: "string" as const, facet: true },
+    { name: "comingSoon", type: "bool" as const, facet: true, optional: true },
+    { name: "releaseDate", type: "string" as const, optional: true },
   ],
   default_sorting_field: "year",
 };
@@ -52,6 +55,8 @@ function titleDocuments() {
     formats: title.formats,
     genres: title.genres,
     rating: title.rating,
+    comingSoon: title.comingSoon === true,
+    ...(title.releaseDate ? { releaseDate: title.releaseDate } : {}),
   }));
 }
 
@@ -92,6 +97,10 @@ function asFormats(values: unknown): Format[] {
   return values.filter((value): value is Format => typeof value === "string" && FORMATS.has(value));
 }
 
+function listedReleaseDate(value: unknown) {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
+
 function toTitle(document: Record<string, unknown> | undefined): Title | null {
   const slug = typeof document?.slug === "string" ? document.slug : "";
   const name = typeof document?.name === "string" ? document.name : "";
@@ -109,7 +118,28 @@ function toTitle(document: Record<string, unknown> | undefined): Title | null {
     genres: Array.isArray(document?.genres) ? document.genres.filter((genre): genre is string => typeof genre === "string") : [],
     formats: asFormats(document?.formats),
     poster: NEUTRAL,
+    comingSoon: document?.comingSoon === true,
+    releaseDate: listedReleaseDate(document?.releaseDate),
   };
+}
+
+function usesFullResultPass(options: TitleSearchOptions) {
+  return Boolean(
+    options.formats?.length ||
+      options.genres?.length ||
+      options.ratings?.length ||
+      options.year ||
+      options.orderby ||
+      options.pageSize ||
+      (options.page && options.page > 1),
+  );
+}
+
+function readHits(res: { hits?: Array<{ document?: unknown }> }) {
+  return (res.hits ?? []).flatMap((hit) => {
+    const title = toTitle(hit.document as Record<string, unknown> | undefined);
+    return title ? [title] : [];
+  });
 }
 
 /** Typesense when it is configured, including creating the sample index if it is empty. Otherwise the in-memory catalog. */
@@ -118,16 +148,34 @@ export async function findTitles(
   format?: string,
   limit = 48,
   client?: SearchClient,
+  audience: Audience = "all",
+  options: TitleSearchOptions = {},
 ): Promise<{ items: Title[]; total: number }> {
   const size = Number.isFinite(limit) ? Math.min(250, Math.max(1, Math.floor(limit))) : 48;
   if (!process.env.TYPESENSE_API_KEY) {
-    const hits = searchTitles(query, format);
-    return { items: hits.slice(0, size), total: hits.length };
+    return selectTitles(titles, { query, format, audience, limit: size, ...options });
   }
   const api = client ?? search();
   if (client) await ensureTitlesIndexed(client);
   else await ensureTitlesReady();
   const q = query.trim();
+  if (usesFullResultPass(options)) {
+    const res = await api.collections(titlesCollection.name).documents().search({
+      q: q || "*",
+      query_by: "name",
+      prefix: true,
+      num_typos: q ? 1 : 0,
+      per_page: 250,
+    });
+    // shortcut: a populated Typesense collection is left unchanged, so release-date order and audience run on the fetched hits. Upgrade when that collection can be rebuilt with comingSoon and releaseDate.
+    return selectTitles(readHits(res), {
+      ...options,
+      query,
+      format: options.formats?.length ? undefined : format,
+      audience,
+      limit: size,
+    });
+  }
   const res = await api
     .collections(titlesCollection.name)
     .documents()
@@ -140,9 +188,8 @@ export async function findTitles(
       ...(format ? { filter_by: `formats:=\`${format.replaceAll("`", "")}\`` } : {}),
       ...(q ? {} : { sort_by: "year:desc" }),
     });
-  const items = (res.hits ?? []).flatMap((hit) => {
-    const title = toTitle(hit.document as Record<string, unknown> | undefined);
-    return title ? [title] : [];
-  });
-  return { items, total: res.found ?? items.length };
+  const mapped = readHits(res);
+  const items = mapped.filter((title) => matchesAudience(title, audience));
+  const removed = mapped.length - items.length;
+  return { items, total: (res.found ?? mapped.length) - removed };
 }
