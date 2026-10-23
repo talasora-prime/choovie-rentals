@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { clientIp } from "@/lib/auth/rate-limit";
 import { requestPasswordReset, RESET_REQUEST_MESSAGE } from "@/lib/auth/reset";
 
 export async function POST(request: Request) {
@@ -12,6 +13,6 @@ export async function POST(request: Request) {
   if (!identifier.trim()) {
     return NextResponse.json({ error: "Enter your username or email." }, { status: 400 });
   }
-  await requestPasswordReset(identifier);
+  await requestPasswordReset(identifier, { ip: clientIp(request) });
   return NextResponse.json({ message: RESET_REQUEST_MESSAGE });
 }

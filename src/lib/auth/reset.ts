@@ -5,6 +5,7 @@ import { passwordResetOutbox, passwordResetTokens, users } from "@/db/schema";
 import { appUrl, emailSender } from "@/lib/email/resend";
 import { passwordResetEmail } from "@/lib/email/password-reset-template";
 import { passwordError } from "./identifiers";
+import { allowResetRequest } from "./rate-limit";
 import { hashPassword } from "./password";
 import { findUserByIdentifier } from "./users";
 
@@ -119,7 +120,11 @@ export async function readLatestResetPath(userId: string): Promise<string | null
 }
 
 /** Always accepts. Does not report whether the identifier matches an account. */
-export async function requestPasswordReset(identifier: string): Promise<{ accepted: true }> {
+export async function requestPasswordReset(
+  identifier: string,
+  options?: { ip?: string | null },
+): Promise<{ accepted: true }> {
+  if (!allowResetRequest(identifier, options?.ip ?? null)) return { accepted: true };
   const user = await findUserByIdentifier(identifier);
   if (user) {
     const rawToken = randomBytes(32).toString("base64url");
