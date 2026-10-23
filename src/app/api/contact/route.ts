@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { deliverContact, validateContact } from "@/lib/contact-mail";
+import { deliverContact, failedMessage, validateContact, type ContactDelivery } from "@/lib/contact-mail";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "invalid", errors: parsed.errors }, { status: 400 });
   }
 
-  const result = await deliverContact(parsed.value);
+  let result: ContactDelivery;
+  try {
+    result = await deliverContact(parsed.value);
+  } catch {
+    return NextResponse.json({ ok: false, error: "failed", message: failedMessage }, { status: 502 });
+  }
   if (result.status === "sent") return NextResponse.json({ ok: true });
 
   const status = result.status === "unavailable" ? 503 : 502;

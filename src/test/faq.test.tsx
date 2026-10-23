@@ -3,8 +3,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/contact/route";
 import Home from "@/app/page";
-import { CONTACT_RECIPIENT, setContactSender, unavailableMessage, type ContactMail } from "@/lib/contact-mail";
-import { faqItemCount, filterFaq, homeFaq } from "@/lib/faq";
+import { CONTACT_RECIPIENT, failedMessage, setContactSender, unavailableMessage, type ContactMail } from "@/lib/contact-mail";
+import { faqById, faqItemCount, filterFaq, homeFaq, unresolvedFaqFacts } from "@/lib/faq";
 
 vi.mock("next/link", () => ({
   default: ({ href, className, children }: { href: string; className?: string; children?: ReactNode }) => (
@@ -82,6 +82,13 @@ describe("FAQ accordions", () => {
     fireEvent.click(screen.getByRole("button", { name: homeFaq[1].question }));
     expect(screen.getByText("NO PAYMENT WILL BE TAKEN.")).toBeVisible();
     expect(filterFaq("bubble mailer", "all").flatMap((group) => group.items.map((item) => item.id))).toEqual(["packaging"]);
+    for (const item of homeFaq) expect(faqById(item.sourceId)?.id).toBe(item.sourceId);
+    expect(homeFaq.find((item) => item.id === "home-packaging")?.answer).toMatch(/cardboard box/);
+    expect(faqById("packaging")?.answer).toMatch(/bubble mailer/);
+    expect(faqById("packaging")?.answer).not.toMatch(/cardboard box/);
+    expect(faqById("keep-rentals")?.answer).toMatch(/must return your current order/);
+    expect(faqById("next-order")?.answer).toMatch(/on their way back/);
+    expect(unresolvedFaqFacts.map((fact) => fact.id)).toEqual(["packaging", "reorder"]);
   });
 });
 
@@ -119,6 +126,33 @@ describe("contact form", () => {
     expect(screen.getByLabelText("Question")).toHaveValue(valid.question);
     expect(screen.getByRole("alert")).toHaveTextContent("not available");
     expect(screen.getByRole("alert").textContent).not.toMatch(/secure connection|4K-88219|2 hours/);
+  });
+
+  it("keeps the typed question and retries after a rejected send", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: false, error: "failed", message: failedMessage }), {
+          status: 502,
+          headers: { "content-type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<FaqRoute />);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: valid.name } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: valid.email } });
+    fireEvent.change(screen.getByLabelText("Question"), { target: { value: valid.question } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByText("Message sent")).toBeVisible());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("Message sent").textContent).not.toMatch(/ticket|2 hours/);
   });
 
   it("ignores a second submit while the first request is sending", async () => {
@@ -183,5 +217,30 @@ describe("contact API", () => {
     expect(body.error).toBe("unavailable");
     expect(body.message).toBe(unavailableMessage);
     expect(body.message).not.toMatch(/secure connection|4K-88219|within 2 hours/);
+  });
+
+  it("turns a thrown or rejected sender into a controlled failure", async () => {
+    setContactSender(() => Promise.reject(new Error("smtp down")));
+    const rejected = await post(valid);
+    expect(rejected.status).toBe(502);
+    const rejectedBody = await rejected.json();
+    expect(rejectedBody).toEqual({ ok: false, error: "failed", message: failedMessage });
+    expect(JSON.stringify(rejectedBody)).not.toMatch(/smtp down/);
+
+    setContactSender(() => {
+      throw new Error("sender exploded");
+    });
+    const thrown = await post(valid);
+    expect(thrown.status).toBe(502);
+    const thrownBody = await thrown.json();
+    expect(thrownBody).toEqual({ ok: false, error: "failed", message: failedMessage });
+    expect(JSON.stringify(thrownBody)).not.toMatch(/sender exploded/);
+  });
+
+  it("accepts a message only when the sender reports sent", async () => {
+    setContactSender(async () => ({ status: "sent" }));
+    const response = await post(valid);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
   });
 });

@@ -145,14 +145,42 @@ export const firstOpenFaqId = faqGroups[0].items[0].id;
 
 export type HomeFaqItem = {
   id: string;
+  /** Canonical question in `faqGroups`. Homepage wording can differ for its own frame. */
+  sourceId: string;
   question: string;
   answer: string;
   showAccount: boolean;
 };
 
+export function faqById(id: string): FaqItem | undefined {
+  for (const group of faqGroups) {
+    const item = group.items.find((entry) => entry.id === id);
+    if (item) return item;
+  }
+  return undefined;
+}
+
+/**
+ * Supplied copy that does not agree. The strings stay as written in their frames.
+ * Nothing here chooses packaging, reorder, billing, or email policy.
+ */
+export const unresolvedFaqFacts = [
+  {
+    id: "packaging",
+    ids: ["packaging", "home-packaging"],
+    detail: "The full FAQ says an 11 × 8.5-inch bubble mailer. The homepage frame says a reusable 6x6x2 cardboard box.",
+  },
+  {
+    id: "reorder",
+    ids: ["keep-rentals", "next-order"],
+    detail: "One answer says the current order must be returned before a new one. The other says the next order can be placed once the discs are on the way back.",
+  },
+] as const;
+
 export const homeFaq: HomeFaqItem[] = [
   {
     id: "home-subscription",
+    sourceId: "change-subscription",
     question: "How can I cancel, upgrade, downgrade or pause/suspend my subscription?",
     answer:
       "You have complete authority over your account. To manage it, you can visit the “My Account” section located in the top right corner of our website. There you will be in charge of every area of your subscription.\n\nIf you decide to upgrade or downgrade your subscription, you will be charged the full amount of the new subscription plan. We recommend fully utilizing your current plan before making changes to maximize your value.",
@@ -160,12 +188,14 @@ export const homeFaq: HomeFaqItem[] = [
   },
   {
     id: "home-placeholder",
+    sourceId: "placeholder-charge",
     question: "Why am I being charged $0.01 at checkout?",
     answer: "The $0.01 fee is a place holder for processing.\n\nNO PAYMENT WILL BE TAKEN.",
     showAccount: false,
   },
   {
     id: "home-packaging",
+    sourceId: "packaging",
     question: "How will my discs be packaged?",
     answer:
       "Each Choovie order ships in a reusable 6x6x2 cardboard box via USPS Ground Advantage, which includes tracking and an estimated delivery time of 2-5 business days.\n\nThis same box doubles as your return box.\n\nPlace the included return label over the delivery label, seal it with the provided strips of tape, and drop it at the post office or a blue USPS mailbox.\n\nIf you opt for USPS Priority Mail, you’ll get a faster 1-3 business day delivery.",

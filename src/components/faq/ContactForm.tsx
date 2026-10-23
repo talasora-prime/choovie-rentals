@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { CONTACT_RECIPIENT, unavailableMessage, validateContact, type ContactErrors, type ContactFields } from "@/lib/contact-mail";
+import { CONTACT_RECIPIENT, failedMessage, unavailableMessage, validateContact, type ContactErrors, type ContactFields } from "@/lib/contact-mail";
 
 type Status = "idle" | "sending" | "sent" | "error";
 
@@ -53,7 +53,7 @@ export function ContactForm() {
       setMessage(body?.message || unavailableMessage);
     } catch {
       setStatus("error");
-      setMessage("The message could not be sent. You can email customersupport@choovierentals.com directly.");
+      setMessage(failedMessage);
     }
   }
 

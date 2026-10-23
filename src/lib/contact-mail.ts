@@ -31,6 +31,9 @@ export type ContactSender = (mail: ContactMail) => Promise<ContactDelivery>;
 export const unavailableMessage =
   "Email is not available yet. You can email customersupport@choovierentals.com directly.";
 
+export const failedMessage =
+  "The message could not be sent. You can email customersupport@choovierentals.com directly.";
+
 const unavailableSender: ContactSender = async () => ({
   status: "unavailable",
   message: unavailableMessage,
