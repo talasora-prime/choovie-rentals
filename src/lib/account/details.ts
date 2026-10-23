@@ -24,7 +24,7 @@ function isUniqueViolation(error: unknown): boolean {
 export async function updateAccountDetails(
   memberId: string,
   body: unknown,
-): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; message: string } | { ok: false; error: string; field?: "email" | "username" | "currentPassword" | "newPassword" }> {
   if (!body || typeof body !== "object") return { ok: false, error: "Enter the account details." };
   const record = body as Record<string, unknown>;
   if ("userId" in record || "memberId" in record) return { ok: false, error: "The member is taken from the session." };
@@ -34,7 +34,7 @@ export async function updateAccountDetails(
 
   const currentPassword = typeof record.currentPassword === "string" ? record.currentPassword : "";
   if (!currentPassword || !(await verifyPassword(currentPassword, member.passwordHash))) {
-    return { ok: false, error: "The current password does not match." };
+    return { ok: false, error: "The current password does not match.", field: "currentPassword" };
   }
 
   const email = text(record.email) || member.email;
@@ -43,13 +43,13 @@ export async function updateAccountDetails(
   const newPassword = typeof record.newPassword === "string" ? record.newPassword : "";
 
   const emailProblem = emailError(email);
-  if (emailProblem) return { ok: false, error: emailProblem };
+  if (emailProblem) return { ok: false, error: emailProblem, field: "email" };
   const usernameProblem = usernameError(username);
-  if (usernameProblem) return { ok: false, error: usernameProblem };
+  if (usernameProblem) return { ok: false, error: usernameProblem, field: "username" };
   if (displayName.length > 80) return { ok: false, error: "Use a shorter display name." };
   if (newPassword) {
     const passwordProblem = passwordError(newPassword);
-    if (passwordProblem) return { ok: false, error: passwordProblem };
+    if (passwordProblem) return { ok: false, error: passwordProblem, field: "newPassword" };
   }
 
   const [taken] = await db()

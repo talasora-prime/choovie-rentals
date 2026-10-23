@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { NextRequest } from "next/server";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../../src/db";
 import { passwordResetTokens, users } from "../../src/db/schema";
 import { POST as registerPost } from "../../src/app/api/auth/register/route";
@@ -9,6 +9,7 @@ import { POST as resetCompletePost } from "../../src/app/api/auth/reset/complete
 import { POST as resetRequestPost } from "../../src/app/api/auth/reset/request/route";
 import { GET as authGet, POST as authPost } from "../../src/app/api/auth/[...nextauth]/route";
 import { usernameError } from "../../src/lib/auth/identifiers";
+import { updateAccountDetails } from "../../src/lib/account/details";
 import { authenticate, registerMember } from "../../src/lib/auth/users";
 import { completePasswordReset, hashResetToken, readLatestResetPath, RESET_REQUEST_MESSAGE, storeResetToken } from "../../src/lib/auth/reset";
 import { BROWSER_SESSION_MAX_AGE_SECONDS, jwtMaxAgeSeconds, REMEMBER_MAX_AGE_SECONDS, rewriteSetCookie } from "../../src/lib/auth/session-duration";
@@ -114,7 +115,7 @@ test("email-only registration generates a username and still signs in by email",
       body: JSON.stringify({ email: "api@example.com", password: "password-1" }),
     }),
   );
-  assert.equal(missingUsername.status, 400);
+  assert.equal(missingUsername.status, 200);
 
   const short = await registerMember({ email: "short@example.com", password: "short" });
   assert.equal(short.ok, false);
@@ -147,7 +148,43 @@ test("email-only registration generates a username and still signs in by email",
   const [generated] = await db().select().from(users).where(eq(users.email, "generated@example.com"));
   assert.equal(usernameError(generated.username), null);
   assert.equal(generated.name, null);
-  assert.notEqual(generated.username.toLowerCase(), "generated");
+  assert.equal(generated.username, "generated");
+  assert.equal(await authenticate("generated", "password-1") !== null, true);
+
+  const prefixed = await registerMember({ email: "dhan@example.com", password: "password-1" });
+  assert.equal(prefixed.ok, true);
+  const collided = await registerMember({ email: "Dhan@other.example", password: "password-1", displayName: "Not Dhan" });
+  assert.equal(collided.ok, true);
+  const names = await db().select({ email: users.email, username: users.username }).from(users);
+  const byEmail = new Map(names.map((row) => [row.email, row.username]));
+  assert.equal(byEmail.get("dhan@example.com"), "dhan");
+  assert.equal(byEmail.get("dhan@other.example"), "dhan2");
+  assert.equal(await authenticate("dhan2", "password-1") !== null, true);
+  assert.equal(await authenticate("Not Dhan", "password-1"), null);
+
+  const [firstRace, secondRace] = await Promise.all([
+    registerMember({ email: "pat@one.example", password: "password-1" }),
+    registerMember({ email: "pat@two.example", password: "password-1" }),
+  ]);
+  assert.equal(firstRace.ok && secondRace.ok, true);
+  const raced = await db().select({ username: users.username }).from(users).where(sql`lower(${users.email}) in ('pat@one.example', 'pat@two.example')`);
+  assert.deepEqual(raced.map((row) => row.username).sort(), ["pat", "pat2"]);
+
+  const explicit = await registerMember({ email: "kept@example.com", username: "kept-name", password: "password-1" });
+  assert.equal(explicit.ok, true);
+  if (!explicit.ok) return;
+  const renamed = await updateAccountDetails(explicit.memberId, {
+    email: "changed@example.com",
+    username: "kept-name",
+    displayName: "",
+    currentPassword: "password-1",
+    newPassword: "",
+  });
+  assert.equal(renamed.ok, true);
+  const [kept] = await db().select().from(users).where(eq(users.email, "changed@example.com"));
+  assert.equal(kept.username, "kept-name");
+  assert.equal(await authenticate("kept-name", "password-1") !== null, true);
+  assert.equal(await authenticate("changed@example.com", "password-1") !== null, true);
 });
 
 test("bad credentials do not reveal which field matched", async () => {

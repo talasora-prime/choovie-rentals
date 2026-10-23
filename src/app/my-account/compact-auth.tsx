@@ -21,10 +21,24 @@ const libre = "[font-family:var(--font-auth-libre),ui-sans-serif,sans-serif]";
 const inter = "[font-family:var(--font-auth-inter),ui-sans-serif,sans-serif]";
 
 const posters = [
-  { src: "/auth/silence-of-the-lambs.png", alt: "The Silence of the Lambs poster", raised: false },
-  { src: "/auth/interstellar.png", alt: "Interstellar poster", raised: true },
-  { src: "/auth/pearl.png", alt: "Pearl poster", raised: false },
+  { name: "silence", alt: "The Silence of the Lambs poster", raised: false },
+  { name: "interstellar", alt: "Interstellar poster", raised: true },
+  { name: "pearl", alt: "Pearl poster", raised: false },
 ] as const;
+
+const posterCss = posters
+  .map(
+    (poster) => `@media (min-width: 1024px) {
+  .auth-poster-${poster.name} {
+    background-image: image-set(
+      url("/auth/posters/${poster.name}-1x.webp") 1x,
+      url("/auth/posters/${poster.name}-2x.webp") 2x,
+      url("/auth/posters/${poster.name}-3x.webp") 3x
+    );
+  }
+}`,
+  )
+  .join("\n");
 
 type AuthMode = "login" | "register" | "lost" | "reset";
 
@@ -75,6 +89,7 @@ export function CompactAuth({
   const registerHref = authHref("/my-account/register", plan, nextPath);
   return (
     <div className={`${authInter.variable} ${authLibre.variable} px-3 py-8 sm:py-12 lg:px-6`}>
+      <style>{posterCss}</style>
       <div className="mx-auto w-full max-w-[366px] overflow-hidden rounded-xl border border-[rgba(50,52,66,0.6)] bg-[#010019] shadow-[0px_10px_15px_-3px_rgba(0,0,0,0.1),0px_4px_6px_-4px_rgba(0,0,0,0.1)] sm:max-w-[480px] lg:grid lg:min-h-[610px] lg:max-w-[896px] lg:grid-cols-2 lg:rounded-2xl lg:border-[rgba(39,41,55,0.6)] lg:bg-[#181b28] lg:shadow-[0px_25px_50px_-12px_rgba(0,0,0,0.25)]">
         <section className="hidden min-w-0 flex-col bg-[#03002b] p-10 lg:flex lg:border-r lg:border-[rgba(39,41,55,0.6)]">
           <p className={`text-[10px] font-semibold uppercase leading-3 tracking-[1px] text-[#feba55] ${sora}`}>Choovie Rentals</p>
@@ -90,11 +105,11 @@ export function CompactAuth({
           </p>
           <ul className="mt-10 flex items-end justify-between gap-3">
             {posters.map((poster) => (
-              <li key={poster.src} className={poster.raised ? "w-[113px] -translate-y-3" : "w-[112px]"}>
-                <img
-                  src={poster.src}
-                  alt={poster.alt}
-                  className={`w-full rounded-lg object-cover ${
+              <li key={poster.name} className={poster.raised ? "w-[113px] -translate-y-3" : "w-[112px]"}>
+                <div
+                  role="img"
+                  aria-label={poster.alt}
+                  className={`auth-poster-${poster.name} w-full rounded-lg bg-cover bg-center ${
                     poster.raised
                       ? "h-[168px] border border-[rgba(255,209,147,0.3)] shadow-[0px_20px_25px_-5px_rgba(0,0,0,0.1),0px_8px_10px_-6px_rgba(0,0,0,0.1)]"
                       : "h-[166px] border border-[rgba(39,41,55,0.8)] shadow-[0px_10px_15px_-3px_rgba(0,0,0,0.1),0px_4px_6px_-4px_rgba(0,0,0,0.1)]"

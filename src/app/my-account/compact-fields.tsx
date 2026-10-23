@@ -29,16 +29,33 @@ export function FieldLabel({ htmlFor, children }: { htmlFor: string; children: R
   );
 }
 
+export function FieldMessage({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} role="alert" className="text-xs text-[#feba55]">
+      {message}
+    </p>
+  );
+}
+
 export function PasswordControl({
   id,
   name,
   autoComplete,
   placeholder = "••••••••••••",
+  value,
+  onChange,
+  invalid,
+  describedBy,
 }: {
   id: string;
   name: string;
   autoComplete: string;
   placeholder?: string;
+  value?: string;
+  onChange?: (value: string) => void;
+  invalid?: boolean;
+  describedBy?: string;
 }) {
   const [visible, setVisible] = useState(false);
   return (
@@ -51,6 +68,10 @@ export function PasswordControl({
         required
         minLength={8}
         placeholder={placeholder}
+        value={value}
+        onChange={onChange ? (event) => onChange(event.target.value) : undefined}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         className={`${compactInputClass} pr-10 font-normal placeholder:font-normal placeholder:[font-family:var(--font-auth-inter),ui-sans-serif,sans-serif]`}
       />
       <button

@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   const record = body as Record<string, unknown>;
   const result = await registerMember({
     email: typeof record.email === "string" ? record.email : "",
-    username: typeof record.username === "string" ? record.username : "",
+    ...("username" in record ? { username: typeof record.username === "string" ? record.username : "" } : {}),
     password: typeof record.password === "string" ? record.password : "",
     displayName: typeof record.displayName === "string" ? record.displayName : "",
     plan: typeof record.plan === "string" ? record.plan : null,
