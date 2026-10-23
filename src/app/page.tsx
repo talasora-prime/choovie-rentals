@@ -2,6 +2,9 @@ import Link from "next/link";
 import { TitleCard } from "@/components/TitleCard";
 import { titles } from "@/lib/catalog";
 
+// Coming soon fixtures live in the shared catalog for search. They are not part of this row.
+const featuredTitles = titles.filter((title) => title.comingSoon !== true);
+
 // Marketing homepage card: the rental offer up top, then featured titles.
 export default function Home() {
   return (
@@ -30,7 +33,7 @@ export default function Home() {
           </Link>
         </div>
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4 xl:grid-cols-6">
-          {titles.map((t) => (
+          {featuredTitles.map((t) => (
             <TitleCard key={t.slug} title={t} />
           ))}
         </div>

@@ -31,6 +31,7 @@ import ComingSoonPage from "../app/product-type/coming-soon/page";
 import ComingSoonLoading from "../app/product-type/coming-soon/loading";
 import ComingSoonError from "../app/product-type/coming-soon/error";
 import MoviesPage from "../app/product-type/movies/page";
+import Home from "../app/page";
 
 function fixture(patch: Partial<Title> & Pick<Title, "slug" | "name">): Title {
   return {
@@ -60,12 +61,16 @@ describe("coming soon ordering", () => {
   it("formats a calendar date without shifting the day", () => {
     expect(formatReleaseDate("2010-07-06")).toBe("07/06/2010");
     expect(formatReleaseDate("2000-11-10")).toBe("11/10/2000");
+    expect(formatReleaseDate("2024-02-29")).toBe("02/29/2024");
+    expect(formatReleaseDate("2023-02-29")).toBeNull();
+    expect(formatReleaseDate("2026-02-31")).toBeNull();
     expect(formatReleaseDate(null)).toBeNull();
   });
 
   it("puts tied dates in slug order and undated titles last in both directions", () => {
-    expect(selectTitles(dated, { orderby: "release-date-asc", pageSize: 8 }).items.map((item) => item.slug)).toEqual(["e", "c", "d", "a", "b"]);
-    expect(selectTitles(dated, { orderby: "release-date-desc", pageSize: 8 }).items.map((item) => item.slug)).toEqual(["c", "d", "e", "a", "b"]);
+    const rows = [...dated, fixture({ slug: "bad", name: "Bad", releaseDate: "2026-02-31" })];
+    expect(selectTitles(rows, { orderby: "release-date-asc", pageSize: 8 }).items.map((item) => item.slug)).toEqual(["e", "c", "d", "a", "b", "bad"]);
+    expect(selectTitles(rows, { orderby: "release-date-desc", pageSize: 8 }).items.map((item) => item.slug)).toEqual(["c", "d", "e", "a", "b", "bad"]);
   });
 
   it("sorts the catalog before taking the page", async () => {
@@ -106,6 +111,19 @@ describe("coming soon ordering", () => {
     expect((await findTitles("mutiny")).items[0]?.slug).toBe("mutiny");
     expect(findTitle("funny-farm-spies-like-us")).toMatchObject({ year: 1988, releaseDate: "2010-07-06", comingSoon: true });
     expect(findTitle("mutiny")?.releaseDate ?? null).toBeNull();
+  });
+});
+
+describe("featured row", () => {
+  it("keeps the original movies and leaves coming soon titles in search", () => {
+    render(<Home />);
+    for (const name of ["Made (2026)", "Night Harbor (2025)", "Paper Moons (2024)", "The Long Field (2023)", "Signal (2026)", "Glasshouse (2022)"]) {
+      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+    }
+    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(6);
+    expect(screen.queryByRole("heading", { name: /Mutiny/ })).toBeNull();
+    expect(screen.queryByAltText("Mutiny")).toBeNull();
+    expect(screen.queryByAltText("Ice Cream Man")).toBeNull();
   });
 });
 

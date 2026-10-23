@@ -88,10 +88,28 @@ export function sortLabel(orderby: string | undefined) {
   return SORTS.find((sort) => sort.id === id)?.label ?? "Newest - oldest";
 }
 
+/** A real `YYYY-MM-DD` calendar date. Impossible days such as February 31 are not dates. */
+export function calendarReleaseDate(value: string | null | undefined): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  if (utc.getUTCFullYear() !== year || utc.getUTCMonth() !== month - 1 || utc.getUTCDate() !== day) return null;
+  return match[0];
+}
+
+/** `YYYYMMDD` for a real calendar date, used so undated and impossible dates stay out of the sort key. */
+export function releaseOrdinal(value: string | null | undefined): number | null {
+  const iso = calendarReleaseDate(value);
+  return iso ? Number(iso.replaceAll("-", "")) : null;
+}
+
 /** `YYYY-MM-DD` to `MM/DD/YYYY` from the calendar date, with no timezone shift. */
 export function formatReleaseDate(value: string | null | undefined) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
-  return match ? `${match[2]}/${match[3]}/${match[1]}` : null;
+  const iso = calendarReleaseDate(value);
+  return iso ? `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}` : null;
 }
 
 export function releaseDateCopy(value: string | null | undefined, layout: "grid" | "list") {
@@ -125,7 +143,7 @@ function bySlug(a: Title, b: Title) {
 }
 
 function listedDate(title: Title) {
-  return formatReleaseDate(title.releaseDate) ? title.releaseDate! : null;
+  return calendarReleaseDate(title.releaseDate);
 }
 
 /** Undated titles stay last for both release-date directions. Ties break on slug. */

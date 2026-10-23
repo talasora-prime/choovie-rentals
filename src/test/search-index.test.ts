@@ -19,6 +19,7 @@ function fakeClient(options: {
   createStatus?: number;
   hits?: Hit[];
   found?: number;
+  fields?: Array<{ name: string }>;
 }) {
   const calls: string[] = [];
   const imported: unknown[] = [];
@@ -45,7 +46,20 @@ function fakeClient(options: {
             error.httpStatus = 404;
             throw error;
           }
-          return { num_documents: options.documents ?? 0 };
+          return {
+            num_documents: options.documents ?? 0,
+            fields: options.fields ?? [
+              { name: "slug" },
+              { name: "name" },
+              { name: "year" },
+              { name: "formats" },
+              { name: "genres" },
+              { name: "rating" },
+              { name: "comingSoon" },
+              { name: "releaseDate" },
+              { name: "releaseOrdinal" },
+            ],
+          };
         },
         documents() {
           return {
@@ -124,62 +138,86 @@ describe("findTitles", () => {
     expect(result.items[0]).toMatchObject({ slug: "made", name: "Made", poster: ["#6b3fa0", "#1b0f3a"] });
   });
 
-  it("drops coming-soon hits for the movies audience without rewriting a populated collection", async () => {
+  it("asks Typesense for the movies audience across the whole collection", async () => {
     process.env.TYPESENSE_API_KEY = "test-key";
     const { client, calls, searches } = fakeClient({
-      documents: 4,
-      found: 2,
-      hits: [
-        { document: { slug: "made", name: "Made", kind: "movie", year: 2026 } },
-        { document: { slug: "mutiny", name: "Mutiny", kind: "movie", year: 2026 } },
-      ],
+      documents: 400,
+      found: 320,
+      hits: [{ document: { slug: "made", name: "Made", kind: "movie", year: 2026, comingSoon: false } }],
     });
     const result = await findTitles("", undefined, 48, client as never, "movies");
-    expect(calls).toEqual([`retrieve:${titlesCollection.name}`, `search:${titlesCollection.name}`]);
-    expect(searches[0]).toMatchObject({ per_page: 48, sort_by: "year:desc", q: "*" });
+    expect(calls).toEqual([
+      `retrieve:${titlesCollection.name}`,
+      `retrieve:${titlesCollection.name}`,
+      `search:${titlesCollection.name}`,
+    ]);
+    expect(calls).not.toContain(`import:${titlesCollection.name}`);
+    expect(searches[0]).toMatchObject({
+      q: "*",
+      per_page: 48,
+      page: 1,
+      sort_by: "year:desc",
+      filter_by: "comingSoon:!=true",
+    });
+    expect(result.total).toBe(320);
     expect(result.items.map((item) => item.slug)).toEqual(["made"]);
-    expect(result.total).toBe(1);
   });
 
-  it("sorts release dates from search hits and leaves the existing collection", async () => {
+  it("sorts and pages release dates in Typesense instead of the first 250 hits", async () => {
     process.env.TYPESENSE_API_KEY = "test-key";
-    const { client, calls, searches } = fakeClient({
-      documents: 12,
-      found: 7,
-      hits: [
-        { document: { slug: "made", name: "Made", kind: "movie", year: 2026 } },
-        { document: { slug: "mutiny", name: "Mutiny", kind: "movie", year: 2026 } },
-        { document: { slug: "funny-farm-spies-like-us", name: "Funny Farm - Spies Like Us - Double Feature", kind: "movie", year: 1988 } },
-        { document: { slug: "last-man-standing-the-last-boyscout", name: "Last Man Standing - The Last Boyscout - Double Feature", kind: "movie", year: 1996 } },
-        { document: { slug: "little-nicky", name: "Little Nicky", kind: "movie", year: 2000 } },
-        { document: { slug: "ice-cream-man", name: "Ice Cream Man", kind: "movie", year: 2026 } },
-        { document: { slug: "unknown-early", name: "Unknown Early", kind: "movie", year: 1990, comingSoon: true, releaseDate: "1999-01-02" } },
-      ],
-    });
-    const ascending = await findTitles("", undefined, 48, client as never, "coming-soon", {
+    const hits = [
+      { document: { slug: "unknown-early", name: "Unknown Early", kind: "movie", year: 1990, comingSoon: true, releaseDate: "1999-01-02" } },
+    ];
+    const { client, calls, searches } = fakeClient({ documents: 400, found: 80, hits });
+    const ascending = await findTitles("", undefined, 250, client as never, "coming-soon", {
       orderby: "release-date-asc",
       pageSize: 8,
     });
     expect(calls).not.toContain(`import:${titlesCollection.name}`);
-    expect(searches[0]).toMatchObject({ per_page: 250, q: "*" });
-    expect(ascending.items.map((item) => item.slug)).toEqual([
-      "unknown-early",
-      "little-nicky",
-      "funny-farm-spies-like-us",
-      "last-man-standing-the-last-boyscout",
-      "ice-cream-man",
-      "mutiny",
-    ]);
-    const descending = await findTitles("", undefined, 48, client as never, "coming-soon", {
+    expect(searches[0]).toMatchObject({
+      q: "*",
+      per_page: 8,
+      page: 1,
+      filter_by: "comingSoon:=true",
+      sort_by: "releaseOrdinal(missing_values: last):asc,slug:asc",
+    });
+    expect(ascending.total).toBe(80);
+    expect(ascending.items.map((item) => item.slug)).toEqual(["unknown-early"]);
+    expect(ascending.items[0]?.releaseDate).toBe("1999-01-02");
+
+    const descending = await findTitles("", undefined, 250, client as never, "coming-soon", {
       orderby: "release-date-desc",
+      page: 4,
       pageSize: 8,
     });
-    expect(descending.items.map((item) => item.slug).slice(0, 4)).toEqual([
-      "funny-farm-spies-like-us",
-      "last-man-standing-the-last-boyscout",
-      "little-nicky",
-      "unknown-early",
-    ]);
-    expect(descending.items.at(-1)?.slug).toBe("mutiny");
+    expect(searches[1]).toMatchObject({
+      per_page: 8,
+      page: 4,
+      sort_by: "releaseOrdinal(missing_values: last):desc,slug:asc",
+    });
+    expect(descending.total).toBe(80);
+  });
+
+  it("keeps a legacy collection searchable and does not invent Coming soon membership", async () => {
+    process.env.TYPESENSE_API_KEY = "test-key";
+    const { client, calls, searches } = fakeClient({
+      documents: 12,
+      found: 12,
+      fields: [{ name: "slug" }, { name: "name" }, { name: "year" }, { name: "formats" }],
+      hits: [{ document: { slug: "legacy-one", name: "Legacy One", kind: "movie", year: 2001 } }],
+    });
+    const header = await findTitles("legacy", undefined, 5, client as never);
+    expect(header.total).toBe(12);
+    expect(header.items[0]?.slug).toBe("legacy-one");
+    expect(searches[0]).toMatchObject({ q: "legacy", per_page: 5, page: 1 });
+    expect(searches[0]).not.toHaveProperty("filter_by");
+    const movies = await findTitles("", undefined, 48, client as never, "movies");
+    expect(movies.total).toBe(12);
+    expect(searches[1]).not.toHaveProperty("filter_by");
+    expect(searches[1]).toMatchObject({ sort_by: "year:desc" });
+    await expect(
+      findTitles("", undefined, 48, client as never, "coming-soon", { orderby: "release-date-asc", pageSize: 8 }),
+    ).rejects.toThrow(/comingSoon field/);
+    expect(calls).not.toContain(`import:${titlesCollection.name}`);
   });
 });
