@@ -12,7 +12,7 @@ import { findUserByIdentifier } from "./users";
 export const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 
 export const RESET_REQUEST_MESSAGE =
-  "If an account matches that username or email, a reset link is stored for local testing. No email is sent.";
+  "If an account matches that username or email, we will email a reset link to the address on file. The link expires in 60 minutes.";
 
 export const RESET_COMPLETE_FAILURE = "This reset link is invalid or expired.";
 
