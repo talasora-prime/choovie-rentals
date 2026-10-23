@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HomeFaq } from "@/components/faq/HomeFaq";
 import { TitleCard } from "@/components/TitleCard";
 import { titles } from "@/lib/catalog";
 
@@ -35,6 +36,7 @@ export default function Home() {
           ))}
         </div>
       </section>
+      <HomeFaq />
     </>
   );
 }
