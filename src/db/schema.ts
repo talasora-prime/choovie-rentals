@@ -200,6 +200,11 @@ export const passwordResetOutbox = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     resetPath: text("reset_path").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    /** Set when the email provider accepted the message. Null while unsent or when no provider is configured. */
+    sentAt: timestamp("sent_at", { withTimezone: true, mode: "date" }),
+    attempts: integer("attempts").notNull().default(0),
+    /** Provider error text only. Never contains the token or link. */
+    lastError: text("last_error"),
   },
   (t) => [index("password_reset_outbox_user_created_idx").on(t.userId, t.createdAt)],
 );
