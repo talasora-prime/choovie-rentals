@@ -1,7 +1,8 @@
 "use server";
 
 import { AuthError } from "next-auth";
-import { cookies } from "next/headers";
+import { after } from "next/server";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth, signIn, signOut } from "@/auth";
 import { parseAddress, saveAddress } from "@/lib/account/addresses";
@@ -12,6 +13,7 @@ import { safeAccountPath, withPlan } from "@/lib/account/paths";
 import { stripeBilling } from "@/lib/account/stripe-billing";
 import { cancelMemberPlan, changeMemberPlan, pauseMemberPlan } from "@/lib/account/subscription";
 import { emailError, identifierError, passwordError, requiredPassword, usernameError } from "@/lib/auth/identifiers";
+import { clientIp } from "@/lib/auth/rate-limit";
 import { completePasswordReset, requestPasswordReset, RESET_REQUEST_MESSAGE } from "@/lib/auth/reset";
 import { LOGIN_FAILURE, REMEMBER_MAX_AGE_SECONDS } from "@/lib/auth/session-duration";
 import { registerMember, saveSelectedPlan } from "@/lib/auth/users";
@@ -118,7 +120,8 @@ export async function requestResetAction(_state: FormState, formData: FormData):
   const identifier = field(formData, "identifier").trim();
   const identifierProblem = identifierError(identifier);
   if (identifierProblem) return { status: "error", message: "", fields: { identifier: identifierProblem } };
-  await requestPasswordReset(identifier);
+  const { delivery } = await requestPasswordReset(identifier, { ip: clientIp(await headers()) });
+  if (delivery) after(delivery);
   return { status: "success", message: RESET_REQUEST_MESSAGE };
 }
 

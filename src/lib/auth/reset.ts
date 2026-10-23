@@ -119,21 +119,42 @@ export async function readLatestResetPath(userId: string): Promise<string | null
   return row?.resetPath ?? null;
 }
 
-/** Always accepts. Does not report whether the identifier matches an account. */
+const pendingDeliveries = new Set<Promise<void>>();
+
+/** Tests only: wait until every reset email started so far has been sent or recorded. */
+export async function waitForResetDeliveries(): Promise<void> {
+  while (pendingDeliveries.size > 0) await Promise.all([...pendingDeliveries]);
+}
+
+/**
+ * Always accepts. Does not report whether the identifier matches an account.
+ * The token is stored before returning; the outbox insert and email send run in
+ * the background and are returned as `delivery` (never rejects) so the route can
+ * hand it to `after()` and known accounts do not respond slower than unknown ones.
+ */
 export async function requestPasswordReset(
   identifier: string,
   options?: { ip?: string | null },
-): Promise<{ accepted: true }> {
-  if (!allowResetRequest(identifier, options?.ip ?? null)) return { accepted: true };
+): Promise<{ accepted: true; delivery: Promise<void> | null }> {
   const user = await findUserByIdentifier(identifier);
-  if (user) {
-    const rawToken = randomBytes(32).toString("base64url");
-    await storeResetToken(user.id, rawToken);
-    await deliverResetLink(user.id, rawToken, user.email);
-  } else {
-    hashResetToken(randomBytes(32).toString("base64url"));
+  if (!allowResetRequest(identifier, options?.ip ?? null, Date.now(), user?.id ?? null)) {
+    return { accepted: true, delivery: null };
   }
-  return { accepted: true };
+  if (!user) {
+    hashResetToken(randomBytes(32).toString("base64url"));
+    return { accepted: true, delivery: null };
+  }
+  const rawToken = randomBytes(32).toString("base64url");
+  await storeResetToken(user.id, rawToken);
+  const delivery: Promise<void> = deliverResetLink(user.id, rawToken, user.email)
+    .catch((err: unknown) => {
+      console.error(`Password reset delivery failed: ${err instanceof Error ? err.name : "Unknown error"}`);
+    })
+    .finally(() => {
+      pendingDeliveries.delete(delivery);
+    });
+  pendingDeliveries.add(delivery);
+  return { accepted: true, delivery };
 }
 
 export async function completePasswordReset(
