@@ -3,7 +3,7 @@ import { after, before, beforeEach, test } from "node:test";
 import { NextRequest } from "next/server";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../../src/db";
-import { passwordResetTokens, users } from "../../src/db/schema";
+import { passwordResetOutbox, passwordResetTokens, users } from "../../src/db/schema";
 import { POST as registerPost } from "../../src/app/api/auth/register/route";
 import { POST as resetCompletePost } from "../../src/app/api/auth/reset/complete/route";
 import { POST as resetRequestPost } from "../../src/app/api/auth/reset/request/route";
@@ -11,7 +11,9 @@ import { GET as authGet, POST as authPost } from "../../src/app/api/auth/[...nex
 import { usernameError } from "../../src/lib/auth/identifiers";
 import { updateAccountDetails } from "../../src/lib/account/details";
 import { authenticate, registerMember } from "../../src/lib/auth/users";
-import { completePasswordReset, hashResetToken, readLatestResetPath, RESET_REQUEST_MESSAGE, storeResetToken } from "../../src/lib/auth/reset";
+import { completePasswordReset, hashResetToken, readLatestResetDelivery, readLatestResetPath, RESET_REQUEST_MESSAGE, storeResetToken } from "../../src/lib/auth/reset";
+import { clearResetRateLimits } from "../../src/lib/auth/rate-limit";
+import { FakeEmailSender, setEmailSender } from "../../src/lib/email/resend";
 import { BROWSER_SESSION_MAX_AGE_SECONDS, jwtMaxAgeSeconds, REMEMBER_MAX_AGE_SECONDS, rewriteSetCookie } from "../../src/lib/auth/session-duration";
 import { emptyAccountTables, finishDatabase, migrateLoginDatabase } from "./db";
 
@@ -23,6 +25,9 @@ before(async () => {
 
 beforeEach(async () => {
   await emptyAccountTables();
+  clearResetRateLimits();
+  // Never reach Resend from tests, even if a developer .env has a key.
+  setEmailSender(null);
 });
 
 after(async () => {
@@ -283,4 +288,116 @@ test("reset tokens expire, work once, and stay out of the response body", async 
   assert.equal(await authenticate("ada", "password-2") !== null, true);
   assert.equal(await authenticate("ada", "password-3"), null);
   assert.equal(await authenticate("ada", "password-1"), null);
+});
+
+function resetRequest(identifier: string, ip = "203.0.113.7") {
+  return resetRequestPost(
+    new Request(`${origin}/api/auth/reset/request`, {
+      method: "POST",
+      headers: { "content-type": "application/json", host: "evil.example", "x-forwarded-for": ip },
+      body: JSON.stringify({ identifier }),
+    }),
+  );
+}
+
+test("reset email goes through the sender with an APP_URL link and marks the outbox row sent", async () => {
+  const previousAppUrl = process.env.APP_URL;
+  process.env.APP_URL = "https://choovie.test";
+  const fake = new FakeEmailSender();
+  setEmailSender(fake);
+  try {
+    const created = await registerMember({ email: "grace@example.com", username: "grace", password: "password-1" });
+    assert.equal(created.ok, true);
+    if (!created.ok) return;
+
+    const response = await resetRequest("grace");
+    const body = await response.text();
+    assert.equal(response.status, 200);
+    assert.equal(body.includes(RESET_REQUEST_MESSAGE), true);
+
+    assert.equal(fake.sent.length, 1);
+    const [mail] = fake.sent;
+    assert.equal(mail.to, "grace@example.com");
+    assert.match(mail.idempotencyKey, /^password-reset\/[0-9a-f-]{36}$/);
+    const resetPath = await readLatestResetPath(created.memberId);
+    const link = new URL(resetPath ?? "", "https://choovie.test").toString();
+    assert.equal(link.startsWith("https://choovie.test/my-account/reset?token="), true);
+    assert.equal(mail.text.includes(link), true);
+    assert.equal(mail.html.includes(link), true);
+    assert.equal(mail.text.includes("evil.example") || mail.html.includes("evil.example"), false);
+    assert.equal(body.includes(new URL(link).searchParams.get("token") ?? "missing"), false);
+
+    const delivery = await readLatestResetDelivery(created.memberId);
+    assert.equal(delivery?.sentAt instanceof Date, true);
+    assert.equal(delivery?.attempts, 1);
+    assert.equal(delivery?.lastError, null);
+
+    // Unknown accounts get the same response and no email.
+    const unknown = await resetRequest("nobody@example.com", "203.0.113.8");
+    assert.equal(unknown.status, 200);
+    assert.equal((await unknown.text()) === body, true);
+    assert.equal(fake.sent.length, 1);
+  } finally {
+    if (previousAppUrl === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = previousAppUrl;
+  }
+});
+
+test("a failed reset email keeps the generic response and records the error without the token", async () => {
+  const previousAppUrl = process.env.APP_URL;
+  process.env.APP_URL = "https://choovie.test";
+  const fake = new FakeEmailSender();
+  fake.failWith = "validation_error: domain is not verified";
+  setEmailSender(fake);
+  try {
+    const created = await registerMember({ email: "linus@example.com", username: "linus", password: "password-1" });
+    assert.equal(created.ok, true);
+    if (!created.ok) return;
+    const response = await resetRequest("linus@example.com");
+    assert.equal(response.status, 200);
+    assert.equal((await response.text()).includes(RESET_REQUEST_MESSAGE), true);
+    const delivery = await readLatestResetDelivery(created.memberId);
+    assert.equal(delivery?.sentAt, null);
+    assert.equal(delivery?.attempts, 1);
+    assert.equal(delivery?.lastError?.includes("domain is not verified"), true);
+    const token = new URL((await readLatestResetPath(created.memberId)) ?? "", origin).searchParams.get("token") ?? "missing";
+    assert.equal(delivery?.lastError?.includes(token), false);
+  } finally {
+    if (previousAppUrl === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = previousAppUrl;
+  }
+});
+
+test("without a sender the reset stays in the outbox unsent", async () => {
+  const created = await registerMember({ email: "hopper@example.com", username: "hopper", password: "password-1" });
+  assert.equal(created.ok, true);
+  if (!created.ok) return;
+  const response = await resetRequest("hopper");
+  assert.equal(response.status, 200);
+  assert.equal(typeof (await readLatestResetPath(created.memberId)), "string");
+  const delivery = await readLatestResetDelivery(created.memberId);
+  assert.equal(delivery?.sentAt, null);
+  assert.equal(delivery?.attempts, 0);
+});
+
+test("reset requests are rate limited per identifier and per IP with the same response", async () => {
+  const created = await registerMember({ email: "ken@example.com", username: "ken", password: "password-1" });
+  assert.equal(created.ok, true);
+  if (!created.ok) return;
+  const countRows = async () =>
+    (await db().select().from(passwordResetOutbox).where(eq(passwordResetOutbox.userId, created.memberId))).length;
+
+  const first = await resetRequest("ken", "198.51.100.1");
+  const second = await resetRequest("ken", "198.51.100.2");
+  assert.equal(second.status, 200);
+  assert.equal(await second.text(), await first.text());
+  assert.equal(await countRows(), 1);
+
+  clearResetRateLimits();
+  for (let i = 0; i < 5; i += 1) await resetRequest(`stranger${i}@example.com`, "198.51.100.9");
+  await resetRequest("ken", "198.51.100.9");
+  assert.equal(await countRows(), 1);
+  // Blocked attempts still count against the identifier, so use the email form from a fresh IP.
+  await resetRequest("ken@example.com", "198.51.100.10");
+  assert.equal(await countRows(), 2);
 });
