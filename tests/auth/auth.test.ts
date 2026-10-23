@@ -11,9 +11,11 @@ import { GET as authGet, POST as authPost } from "../../src/app/api/auth/[...nex
 import { usernameError } from "../../src/lib/auth/identifiers";
 import { updateAccountDetails } from "../../src/lib/account/details";
 import { authenticate, registerMember } from "../../src/lib/auth/users";
-import { completePasswordReset, hashResetToken, requestPasswordReset, waitForResetDeliveries, readLatestResetDelivery, readLatestResetPath, RESET_REQUEST_MESSAGE, storeResetToken } from "../../src/lib/auth/reset";
+import { completePasswordReset, hashResetToken, requestPasswordReset, waitForResetDeliveries, RESET_REQUEST_MESSAGE, storeResetToken } from "../../src/lib/auth/reset";
 import { clearResetRateLimits, clientIp, trustedProxies, UNKNOWN_CLIENT } from "../../src/lib/auth/rate-limit";
-import { FakeEmailSender, setEmailSender } from "../../src/lib/email/resend";
+import { setEmailSender } from "../../src/lib/email";
+import { FakeEmailSender } from "../support/fake-email";
+import { readLatestResetDelivery, readLatestResetPath } from "../support/reset";
 import { BROWSER_SESSION_MAX_AGE_SECONDS, jwtMaxAgeSeconds, REMEMBER_MAX_AGE_SECONDS, rewriteSetCookie } from "../../src/lib/auth/session-duration";
 import { emptyAccountTables, finishDatabase, migrateLoginDatabase } from "./db";
 
@@ -324,7 +326,7 @@ test("reset email goes through the sender with an APP_URL link and marks the out
     assert.equal(fake.sent.length, 1);
     const [mail] = fake.sent;
     assert.equal(mail.to, "grace@example.com");
-    assert.match(mail.idempotencyKey, /^password-reset\/[0-9a-f-]{36}$/);
+    assert.match(mail.idempotencyKey ?? "", /^password-reset\/[0-9a-f-]{36}$/);
     const resetPath = await readLatestResetPath(created.memberId);
     const link = new URL(resetPath ?? "", "https://choovie.test").toString();
     assert.equal(link.startsWith("https://choovie.test/my-account/reset?token="), true);

@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { passwordResetOutbox, passwordResetTokens, users } from "@/db/schema";
-import { appUrl, emailSender } from "@/lib/email/resend";
+import { appUrl, emailSender } from "@/lib/email";
 import { passwordResetEmail } from "@/lib/email/password-reset-template";
 import { passwordError } from "./identifiers";
 import { allowResetRequest } from "./rate-limit";
@@ -47,7 +47,7 @@ export async function storeResetToken(
 
 /**
  * Records the usable reset path in a private outbox, then emails it when a
- * sender is configured (RESEND_API_KEY + EMAIL_FROM + APP_URL). Without one,
+ * sender is configured (see emailSender in @/lib/email; plus APP_URL). Without one,
  * the row stays unsent and nothing is emailed (local testing behaviour).
  * Callers must not put that path in an HTTP response or a log line.
  * Never throws for a send failure: the result is recorded on the outbox row.
@@ -69,7 +69,7 @@ export async function deliverResetLink(userId: string, rawToken: string, email?:
 
   try {
     const message = passwordResetEmail(new URL(resetPath, origin).toString(), RESET_TOKEN_TTL_MS / 60_000);
-    const result = await sender.send({ to: email, ...message, idempotencyKey: `password-reset/${row.id}` });
+    const result = await sender.send({ to: email, ...message }, { idempotencyKey: `password-reset/${row.id}` });
     if (result.ok) {
       await db()
         .update(passwordResetOutbox)
@@ -97,28 +97,6 @@ async function recordDeliveryFailure(outboxId: string, error: string): Promise<v
   }
 }
 
-/** Delivery state of the latest outbox row, for tests. Not an HTTP route. */
-export async function readLatestResetDelivery(userId: string) {
-  const [row] = await db()
-    .select({ sentAt: passwordResetOutbox.sentAt, attempts: passwordResetOutbox.attempts, lastError: passwordResetOutbox.lastError })
-    .from(passwordResetOutbox)
-    .where(eq(passwordResetOutbox.userId, userId))
-    .orderBy(desc(passwordResetOutbox.createdAt))
-    .limit(1);
-  return row ?? null;
-}
-
-/** Latest private reset path for tests and the local browser check. Not an HTTP route. */
-export async function readLatestResetPath(userId: string): Promise<string | null> {
-  const [row] = await db()
-    .select({ resetPath: passwordResetOutbox.resetPath })
-    .from(passwordResetOutbox)
-    .where(eq(passwordResetOutbox.userId, userId))
-    .orderBy(desc(passwordResetOutbox.createdAt))
-    .limit(1);
-  return row?.resetPath ?? null;
-}
-
 const pendingDeliveries = new Set<Promise<void>>();
 
 /** Tests only: wait until every reset email started so far has been sent or recorded. */
@@ -140,10 +118,7 @@ export async function requestPasswordReset(
   if (!allowResetRequest(identifier, options?.ip ?? null, Date.now(), user?.id ?? null)) {
     return { accepted: true, delivery: null };
   }
-  if (!user) {
-    hashResetToken(randomBytes(32).toString("base64url"));
-    return { accepted: true, delivery: null };
-  }
+  if (!user) return { accepted: true, delivery: null };
   const rawToken = randomBytes(32).toString("base64url");
   await storeResetToken(user.id, rawToken);
   const delivery: Promise<void> = deliverResetLink(user.id, rawToken, user.email)
