@@ -11,13 +11,14 @@ import { GET as authGet, POST as authPost } from "../../src/app/api/auth/[...nex
 import { usernameError } from "../../src/lib/auth/identifiers";
 import { updateAccountDetails } from "../../src/lib/account/details";
 import { authenticate, registerMember } from "../../src/lib/auth/users";
-import { completePasswordReset, hashResetToken, readLatestResetDelivery, readLatestResetPath, RESET_REQUEST_MESSAGE, storeResetToken } from "../../src/lib/auth/reset";
-import { clearResetRateLimits } from "../../src/lib/auth/rate-limit";
+import { completePasswordReset, hashResetToken, requestPasswordReset, waitForResetDeliveries, readLatestResetDelivery, readLatestResetPath, RESET_REQUEST_MESSAGE, storeResetToken } from "../../src/lib/auth/reset";
+import { clearResetRateLimits, clientIp, trustedProxies, UNKNOWN_CLIENT } from "../../src/lib/auth/rate-limit";
 import { FakeEmailSender, setEmailSender } from "../../src/lib/email/resend";
 import { BROWSER_SESSION_MAX_AGE_SECONDS, jwtMaxAgeSeconds, REMEMBER_MAX_AGE_SECONDS, rewriteSetCookie } from "../../src/lib/auth/session-duration";
 import { emptyAccountTables, finishDatabase, migrateLoginDatabase } from "./db";
 
 const origin = "http://127.0.0.1:3001";
+const TEST_PROXY = "10.0.0.1";
 
 before(async () => {
   await migrateLoginDatabase();
@@ -28,6 +29,8 @@ beforeEach(async () => {
   clearResetRateLimits();
   // Never reach Resend from tests, even if a developer .env has a key.
   setEmailSender(null);
+  // Tests act as if a reverse proxy at TEST_PROXY appends the client address.
+  process.env.TRUSTED_PROXY = TEST_PROXY;
 });
 
 after(async () => {
@@ -290,14 +293,17 @@ test("reset tokens expire, work once, and stay out of the response body", async 
   assert.equal(await authenticate("ada", "password-1"), null);
 });
 
-function resetRequest(identifier: string, ip = "203.0.113.7") {
-  return resetRequestPost(
+async function resetRequest(identifier: string, ip = "203.0.113.7", forwarded = `${ip}, ${TEST_PROXY}`) {
+  const response = await resetRequestPost(
     new Request(`${origin}/api/auth/reset/request`, {
       method: "POST",
-      headers: { "content-type": "application/json", host: "evil.example", "x-forwarded-for": ip },
+      headers: { "content-type": "application/json", host: "evil.example", "x-forwarded-for": forwarded },
       body: JSON.stringify({ identifier }),
     }),
   );
+  // Email delivery runs after the response; wait for it so assertions are deterministic.
+  await waitForResetDeliveries();
+  return response;
 }
 
 test("reset email goes through the sender with an APP_URL link and marks the outbox row sent", async () => {
@@ -397,7 +403,110 @@ test("reset requests are rate limited per identifier and per IP with the same re
   for (let i = 0; i < 5; i += 1) await resetRequest(`stranger${i}@example.com`, "198.51.100.9");
   await resetRequest("ken", "198.51.100.9");
   assert.equal(await countRows(), 1);
-  // Blocked attempts still count against the identifier, so use the email form from a fresh IP.
+  // A fresh identifier string for the same account is still limited per account.
   await resetRequest("ken@example.com", "198.51.100.10");
-  assert.equal(await countRows(), 2);
+  assert.equal(await countRows(), 1);
+});
+
+test("username, email and case variants of one account share the per-account reset limit", async () => {
+  const created = await registerMember({ email: "Barbara@Example.com", username: "barbara", password: "password-1" });
+  assert.equal(created.ok, true);
+  if (!created.ok) return;
+  const countRows = async () =>
+    (await db().select().from(passwordResetOutbox).where(eq(passwordResetOutbox.userId, created.memberId))).length;
+
+  const first = await resetRequest("barbara", "198.51.100.20");
+  const bodies = [await first.text()];
+  for (const [variant, ip] of [["barbara@example.com", "198.51.100.21"], ["  BARBARA  ", "198.51.100.22"]]) {
+    const response = await resetRequest(variant, ip);
+    assert.equal(response.status, 200);
+    bodies.push(await response.text());
+  }
+  assert.equal(await countRows(), 1);
+  assert.equal(new Set(bodies).size, 1);
+
+  // Unknown identifiers are limited on the normalized string and get the same body.
+  const unknownA = await resetRequest("Ghost@Example.com", "198.51.100.30");
+  const unknownB = await resetRequest(" ghost@example.com ", "198.51.100.31");
+  assert.equal(await unknownA.text(), bodies[0]);
+  assert.equal(await unknownB.text(), bodies[0]);
+});
+
+test("client IP uses only trusted proxies and the right-most untrusted X-Forwarded-For hop", () => {
+  const req = (xff?: string, extra: Record<string, string> = {}) =>
+    new Request(`${origin}/x`, { headers: { ...(xff ? { "x-forwarded-for": xff } : {}), ...extra } });
+  const none = trustedProxies("");
+  const one = trustedProxies(" 10.0.0.1 ");
+  const two = trustedProxies("10.0.0.1,10.0.0.2");
+
+  // Without TRUSTED_PROXY forwarded headers are ignored: one shared bucket.
+  assert.equal(clientIp(req("198.51.100.5"), none), UNKNOWN_CLIENT);
+  assert.equal(clientIp(req(undefined, { "x-real-ip": "198.51.100.5" }), none), UNKNOWN_CLIENT);
+
+  // A spoofed left-most value is ignored; the hop our proxy appended wins.
+  assert.equal(clientIp(req("6.6.6.6, 198.51.100.5, 10.0.0.1"), one), "198.51.100.5");
+  assert.equal(clientIp(req("198.51.100.5"), one), "198.51.100.5");
+  assert.equal(clientIp(req("6.6.6.6, 198.51.100.5, 10.0.0.2, 10.0.0.1"), two), "198.51.100.5");
+  assert.equal(clientIp(req("::ffff:198.51.100.5, 10.0.0.1"), one), "198.51.100.5");
+  assert.equal(clientIp(req("10.0.0.1"), one), UNKNOWN_CLIENT);
+  assert.equal(clientIp(req(), one), UNKNOWN_CLIENT);
+  assert.equal(clientIp(req(undefined, { "x-real-ip": "198.51.100.5" }), one), UNKNOWN_CLIENT);
+  assert.equal(clientIp(new Headers({ "x-forwarded-for": "198.51.100.5, 10.0.0.1" }), one), "198.51.100.5");
+});
+
+test("spoofed X-Forwarded-For prefixes cannot dodge the per-IP limit", async () => {
+  for (let i = 0; i < 5; i += 1) await resetRequest(`spoof${i}@example.com`, "198.51.100.40", `1.1.1.${i}, 198.51.100.40, ${TEST_PROXY}`);
+  const created = await registerMember({ email: "mallory@example.com", username: "mallory", password: "password-1" });
+  assert.equal(created.ok, true);
+  if (!created.ok) return;
+  await resetRequest("mallory", "198.51.100.40", `9.9.9.9, 198.51.100.40, ${TEST_PROXY}`);
+  const rows = await db().select().from(passwordResetOutbox).where(eq(passwordResetOutbox.userId, created.memberId));
+  assert.equal(rows.length, 0);
+});
+
+test("without TRUSTED_PROXY all requests share the unknown IP bucket", async () => {
+  delete process.env.TRUSTED_PROXY;
+  for (let i = 0; i < 5; i += 1) await resetRequest(`shared${i}@example.com`, `198.51.100.${50 + i}`);
+  const created = await registerMember({ email: "oscar@example.com", username: "oscar", password: "password-1" });
+  assert.equal(created.ok, true);
+  if (!created.ok) return;
+  await resetRequest("oscar", "198.51.100.99");
+  const rows = await db().select().from(passwordResetOutbox).where(eq(passwordResetOutbox.userId, created.memberId));
+  assert.equal(rows.length, 0);
+});
+
+test("the reset response does not wait for the email send; delivery is still recorded", async () => {
+  const previousAppUrl = process.env.APP_URL;
+  process.env.APP_URL = "https://choovie.test";
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const fake = new FakeEmailSender();
+  const send = fake.send.bind(fake);
+  fake.send = async (message) => {
+    await gate;
+    return send(message);
+  };
+  setEmailSender(fake);
+  try {
+    const created = await registerMember({ email: "turing@example.com", username: "turing", password: "password-1" });
+    assert.equal(created.ok, true);
+    if (!created.ok) return;
+    const result = await requestPasswordReset("turing", { ip: "198.51.100.60" });
+    assert.notEqual(result.delivery, null);
+    // The call returned while the send is still blocked.
+    assert.equal(fake.sent.length, 0);
+    release();
+    await waitForResetDeliveries();
+    assert.equal(fake.sent.length, 1);
+    const delivery = await readLatestResetDelivery(created.memberId);
+    assert.equal(delivery?.sentAt instanceof Date, true);
+    assert.equal(delivery?.attempts, 1);
+
+    const unknown = await requestPasswordReset("nobody-here", { ip: "198.51.100.61" });
+    assert.equal(unknown.delivery, null);
+  } finally {
+    release();
+    if (previousAppUrl === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = previousAppUrl;
+  }
 });
