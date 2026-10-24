@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { TitleCard } from "@/components/TitleCard";
 import type { Title } from "@/lib/catalog";
 import {
   MOVIE_FORMATS,
+  PAGE_SIZE,
   SORTS,
   hasLocalRefinement,
   movieHref,
   optionsFrom,
+  pageMovies,
   refineMovies,
   type MovieQuery,
 } from "./browse";
@@ -20,114 +22,102 @@ const INTRO =
   "Experience the thrill of movie nights with Choovie Rentals! Dive into our vast collection, where you can effortlessly rent the latest releases or timeless classics. Elevate your entertainment at the click of a button. Movie magic awaits – rent with Choovie and let the cinematic adventure begin!";
 
 
-function FilterFields({
-  query,
-  genres,
-  ratings,
-  idPrefix,
-}: {
-  query: MovieQuery;
-  genres: string[];
-  ratings: string[];
-  idPrefix: string;
-}) {
+function FilterGroup({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <fieldset className={styles.group}>
+      <button type="button" className={styles.groupSummary} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        {title}
+        <span aria-hidden="true">{open ? "–" : "+"}</span>
+      </button>
+      {open && children}
+    </fieldset>
+  );
+}
+
+function ChoiceList({ name, options, selected, empty }: { name: string; options: string[]; selected: string[]; empty: string }) {
+  const [limit, setLimit] = useState(6);
+  if (options.length === 0) return <p className={styles.note}>{empty}</p>;
+  return (
+    <div className={styles.options}>
+      {options.slice(0, limit).map((option) => (
+        <label key={option} className={styles.option}>
+          <input type="checkbox" name={name} value={option} defaultChecked={selected.includes(option)} />
+          {option}
+        </label>
+      ))}
+      {options.length > limit && (
+        <button type="button" className={styles.textAction} onClick={() => setLimit(options.length)}>See more</button>
+      )}
+    </div>
+  );
+}
+
+function FilterFields({ query, genres, ratings, sounds, boutiques, idPrefix }: { query: MovieQuery; genres: string[]; ratings: string[]; sounds: string[]; boutiques: string[]; idPrefix: string }) {
+  const visibleGenres = genres.filter((genre) => genre.toLowerCase().includes(query.genreSearch.trim().toLowerCase()));
   return (
     <>
       <p className={styles.filtersTitle}>Filters</p>
-      <Link className={`${styles.textAction} choovie-link`} href={movieHref(query, { format: "", genres: [], ratings: [], from: "", to: "" })}>
-        Clear all
-      </Link>
+      <Link className={`${styles.textAction} choovie-link`} href={movieHref(query, { format: "", genres: [], genreSearch: "", ratings: [], sounds: [], boutiques: [], from: "", to: "" })}>Clear all</Link>
+      <FilterGroup title="Sound"><ChoiceList name="sound" options={sounds} selected={query.sounds} empty="No sound technologies listed." /></FilterGroup>
+      <FilterGroup title="Genre">
+        <label className={styles.option}>Genre search<input name="genreSearch" defaultValue={query.genreSearch} aria-label="Search genres" /></label>
+        <ChoiceList name="genre" options={visibleGenres} selected={query.genres} empty="No genres match." />
+      </FilterGroup>
+      <FilterGroup title="MPAA"><ChoiceList name="rating" options={ratings} selected={query.ratings} empty="No ratings listed." /></FilterGroup>
+      <FilterGroup title="Boutique Label"><ChoiceList name="boutique" options={boutiques} selected={query.boutiques} empty="No boutique labels listed." /></FilterGroup>
+      <FilterGroup title="Release Year">
+        <div className={styles.yearFields}>
+          <label>From<input id={`${idPrefix}-from`} name="from" inputMode="numeric" maxLength={4} defaultValue={query.from} /></label>
+          <label>To<input id={`${idPrefix}-to`} name="to" inputMode="numeric" maxLength={4} defaultValue={query.to} /></label>
+        </div>
+      </FilterGroup>
       <div className={styles.group}>
         <p className={styles.groupSummary}>Format</p>
         <div className={styles.options}>
           {MOVIE_FORMATS.map((format) => (
-            <Link
-              key={format}
-              className={styles.option}
-              href={movieHref(query, { format: query.format === format ? "" : format })}
-              aria-current={query.format === format ? "true" : undefined}
-            >
-              <span className={styles.check} aria-hidden="true">
-                {query.format === format ? "✓" : ""}
-              </span>
-              {format}
+            <Link key={format} className={styles.option} href={movieHref(query, { format: query.format === format ? "" : format })} aria-current={query.format === format ? "true" : undefined}>
+              <span className={styles.check} aria-hidden="true">{query.format === format ? "✓" : ""}</span>{format}
             </Link>
           ))}
         </div>
       </div>
-      <fieldset className={styles.group}>
-        <legend className={styles.groupSummary}>Video Genre</legend>
-        {genres.length > 0 ? (
-          <div className={styles.options}>
-            {genres.map((genre) => (
-              <label key={genre} className={styles.option}>
-                <input type="checkbox" name="genre" value={genre} defaultChecked={query.genres.includes(genre)} />
-                {genre}
-              </label>
-            ))}
-          </div>
-        ) : (
-          <p className={styles.note}>No genres in the loaded results.</p>
-        )}
-      </fieldset>
-      <fieldset className={styles.group}>
-        <legend className={styles.groupSummary}>MPAA Rating</legend>
-        {ratings.length > 0 ? (
-          <div className={styles.options}>
-            {ratings.map((rating) => (
-              <label key={rating} className={styles.option}>
-                <input type="checkbox" name="rating" value={rating} defaultChecked={query.ratings.includes(rating)} />
-                {rating}
-              </label>
-            ))}
-          </div>
-        ) : (
-          <p className={styles.note}>No ratings in the loaded results.</p>
-        )}
-      </fieldset>
-      <fieldset className={styles.group}>
-        <legend className={styles.groupSummary}>Release Year</legend>
-        <div className={styles.yearFields}>
-          <label>
-            From
-            <input id={`${idPrefix}-from`} name="from" inputMode="numeric" maxLength={4} defaultValue={query.from} />
-          </label>
-          <label>
-            To
-            <input id={`${idPrefix}-to`} name="to" inputMode="numeric" maxLength={4} defaultValue={query.to} />
-          </label>
-        </div>
-      </fieldset>
-      <p className={styles.note}>
-        Format searches the catalog. Genre, rating, and year refine only the titles already loaded on this page.
-      </p>
     </>
   );
 }
+
 function SortSelect({ query, id }: { query: MovieQuery; id: string }) {
   const router = useRouter();
   return (
     <div className={styles.sort}>
-      <label className={styles.sortLabel} htmlFor={id}>
-        Sort
-      </label>
-      <select
-        id={id}
-        className={styles.sortSelect}
-        value={query.sort}
-        onChange={(event) => {
-          const sort = event.target.value;
-          if (sort !== "newest" && sort !== "oldest" && sort !== "title") return;
-          router.push(movieHref(query, { sort }));
-        }}
-      >
-        {SORTS.map((sort) => (
-          <option key={sort.id} value={sort.id}>
-            {sort.label}
-          </option>
-        ))}
+      <label className={styles.sortLabel} htmlFor={id}>Sort</label>
+      <select id={id} className={styles.sortSelect} value={query.orderby} onChange={(event) => {
+        const orderby = event.target.value;
+        if (orderby !== "name" && orderby !== "newest" && orderby !== "release-year") return;
+        router.push(movieHref(query, { orderby }));
+      }}>
+        {SORTS.map((sort) => <option key={sort.id} value={sort.id}>{sort.label}</option>)}
       </select>
     </div>
+  );
+}
+
+function Pagination({ query, pages }: { query: MovieQuery; pages: number }) {
+  const router = useRouter();
+  return (
+    <nav className={styles.pagination} aria-label="Movie pages">
+      {Array.from({ length: pages }, (_, index) => index + 1).map((page) => (
+        <Link key={page} href={movieHref(query, { page }, false)} aria-current={page === query.page ? "page" : undefined}>{page}</Link>
+      ))}
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        const value = Number(new FormData(event.currentTarget).get("page"));
+        if (Number.isInteger(value) && value >= 1 && value <= pages) router.push(movieHref(query, { page: value }, false));
+      }}>
+        <label>Go to page<input name="page" inputMode="numeric" min={1} max={pages} aria-label="Go to page" /></label>
+        <button type="submit">Go</button>
+      </form>
+    </nav>
   );
 }
 
@@ -139,9 +129,11 @@ export function MovieBrowser({ items, total, query }: { items: Title[]; total: n
   const panelRef = useRef<HTMLFormElement>(null);
   const genres = optionsFrom(items, (title) => title.genres);
   const ratings = optionsFrom(items, (title) => (title.rating ? [title.rating] : []));
-  const visible = refineMovies(items, query);
-  const local = hasLocalRefinement(query);
-  const partial = total > items.length;
+  const sounds = optionsFrom(items, (title) => (title.sound ? [title.sound] : []));
+  const boutiques = optionsFrom(items, (title) => (title.boutique ? [title.boutique] : []));
+  const refined = refineMovies(items, query);
+  const paged = pageMovies(refined, query.page, PAGE_SIZE);
+  const filters = { query, genres, ratings, sounds, boutiques };
 
   useEffect(() => {
     setFiltersOpen(false);
@@ -212,9 +204,9 @@ export function MovieBrowser({ items, total, query }: { items: Title[]; total: n
         <form className={styles.sidebar} data-catalog-sidebar aria-label="Movie filters" action="/product-type/movies">
           {query.s ? <input type="hidden" name="s" value={query.s} /> : null}
           {query.format ? <input type="hidden" name="format" value={query.format} /> : null}
-          {query.sort !== "newest" ? <input type="hidden" name="sort" value={query.sort} /> : null}
+          {query.orderby !== "newest" ? <input type="hidden" name="orderby" value={query.orderby} /> : null}
           {query.view === "list" ? <input type="hidden" name="view" value="list" /> : null}
-          <FilterFields query={query} genres={genres} ratings={ratings} idPrefix="desktop" />
+          <FilterFields {...filters} idPrefix="desktop" />
           <div className={styles.actions}>
             <button type="submit" className={`${styles.apply} choovie-press`}>
               Apply filters
@@ -250,9 +242,9 @@ export function MovieBrowser({ items, total, query }: { items: Title[]; total: n
               >
                 {query.s ? <input type="hidden" name="s" value={query.s} /> : null}
                 {query.format ? <input type="hidden" name="format" value={query.format} /> : null}
-                {query.sort !== "newest" ? <input type="hidden" name="sort" value={query.sort} /> : null}
+                {query.orderby !== "newest" ? <input type="hidden" name="orderby" value={query.orderby} /> : null}
                 {query.view === "list" ? <input type="hidden" name="view" value="list" /> : null}
-                <FilterFields query={query} genres={genres} ratings={ratings} idPrefix="mobile" />
+                <FilterFields {...filters} idPrefix="mobile" />
                 <div className={styles.actions}>
                   <button type="submit" className={`${styles.apply} choovie-press`}>
                     Apply filters
@@ -265,44 +257,23 @@ export function MovieBrowser({ items, total, query }: { items: Title[]; total: n
             </div>
           )}
           <div className={styles.metaRow}>
-            <p className={styles.meta}>
-              {visible.length} of {items.length} loaded {items.length === 1 ? "movie" : "movies"}
-              {query.s ? ` for “${query.s}”` : ""}
-              {query.format ? ` · ${query.format}` : ""}
-            </p>
-            <p className={styles.meta}>
-              {total} {total === 1 ? "title" : "titles"} in catalog
-              {partial ? " · showing the loaded portion" : ""}
-              {local && partial ? " · filters apply to loaded titles only" : ""}
-            </p>
+            <p className={styles.meta}>{paged.items.length} of {refined.length} matching {refined.length === 1 ? "movie" : "movies"}{query.s ? ` for “${query.s}”` : ""}</p>
+            <p className={styles.meta}>{total} {total === 1 ? "title" : "titles"} in catalog</p>
           </div>
           <div className={styles.toolbar}>
             <p className={styles.toolbarLabel}>{query.genres.length === 1 ? query.genres[0] : "All Genres"}</p>
             <SortSelect query={query} id={`${sortId}-desktop`} />
             <div className={styles.viewToggle} role="group" aria-label="Result layout">
-              <Link href={movieHref(query, { view: "grid" })} aria-current={query.view === "grid" ? "true" : undefined}>
-                Grid
-              </Link>
-              <Link href={movieHref(query, { view: "list" })} aria-current={query.view === "list" ? "true" : undefined}>
-                List
-              </Link>
+              <Link href={movieHref(query, { view: "grid" })} aria-current={query.view === "grid" ? "true" : undefined}>Grid</Link>
+              <Link href={movieHref(query, { view: "list" })} aria-current={query.view === "list" ? "true" : undefined}>List</Link>
             </div>
           </div>
-          {visible.length > 0 ? (
-            <div className={query.view === "list" ? styles.list : styles.grid}>
-              {visible.map((title) => (
-                <TitleCard key={title.slug} title={title} />
-              ))}
-            </div>
+          {paged.items.length > 0 ? (
+            <div className={query.view === "list" ? styles.list : styles.grid}>{paged.items.map((title) => <TitleCard key={title.slug} title={title} />)}</div>
           ) : (
-            <div className={styles.empty}>
-              <h2>No titles match</h2>
-              <p className={styles.emptyCopy}>Try another search, format, or clear the loaded-title refinements.</p>
-              <Link className={`${styles.back} choovie-press`} href="/product-type/movies">
-                Clear movie filters
-              </Link>
-            </div>
+            <div className={styles.empty}><h2>No titles match</h2><p className={styles.emptyCopy}>Try another search or clear the filters.</p><Link className={`${styles.back} choovie-press`} href="/product-type/movies">Clear movie filters</Link></div>
           )}
+          {paged.pages > 1 && <Pagination query={{ ...query, page: paged.page }} pages={paged.pages} />}
         </div>
       </div>
     </section>

@@ -12,6 +12,8 @@ export const titlesCollection = {
     { name: "formats", type: "string[]" as const, facet: true },
     { name: "genres", type: "string[]" as const, facet: true },
     { name: "rating", type: "string" as const, facet: true },
+    { name: "sound", type: "string" as const, facet: true, optional: true },
+    { name: "boutique", type: "string" as const, facet: true, optional: true },
   ],
   default_sorting_field: "year",
 };
@@ -52,6 +54,8 @@ function titleDocuments() {
     formats: title.formats,
     genres: title.genres,
     rating: title.rating,
+    sound: title.sound ?? "",
+    boutique: title.boutique ?? "",
   }));
 }
 
@@ -108,6 +112,8 @@ function toTitle(document: Record<string, unknown> | undefined): Title | null {
     runtime: "",
     genres: Array.isArray(document?.genres) ? document.genres.filter((genre): genre is string => typeof genre === "string") : [],
     formats: asFormats(document?.formats),
+    sound: typeof document?.sound === "string" ? document.sound : "",
+    boutique: typeof document?.boutique === "string" ? document.boutique : "",
     poster: NEUTRAL,
   };
 }

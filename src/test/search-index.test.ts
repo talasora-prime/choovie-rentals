@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ensureTitlesIndexed, findTitles, titlesCollection } from "../lib/search";
+import { movieHref, pageMovies, readMovieQuery, type MovieQuery } from "../components/catalog/browse";
+import type { Title } from "../lib/catalog";
 
 type Hit = { document: { slug: string; name: string; kind: string; year: number } };
 
@@ -107,5 +109,25 @@ describe("findTitles", () => {
     expect(searches[0]).toMatchObject({ q: "ma", query_by: "name", prefix: true, per_page: 5 });
     expect(result.total).toBe(2);
     expect(result.items[0]).toMatchObject({ slug: "made", name: "Made", poster: ["#6b3fa0", "#1b0f3a"] });
+  });
+});
+describe("movie filter URLs", () => {
+  const query: MovieQuery = { s: "mary", format: "4K UHD", genres: ["Drama"], genreSearch: "dra", ratings: ["PG-13"], sounds: ["Dolby Atmos"], boutiques: ["Criterion"], from: "1990", to: "2026", orderby: "release-year", page: 2, view: "list" };
+
+  it("builds and reloads combined filter, sort, and page parameters", () => {
+    const href = movieHref(query, {}, false);
+    expect(href).toBe("/product-type/movies?s=mary&format=4K+UHD&genre=Drama&genreSearch=dra&rating=PG-13&sound=Dolby+Atmos&boutique=Criterion&from=1990&to=2026&orderby=release-year&page=2&view=list");
+    const parsed = Object.fromEntries(new URL(href, "http://localhost").searchParams);
+    expect(readMovieQuery(parsed)).toEqual(query);
+  });
+
+  it("keeps filters when moving to page 2 and clamps the page", () => {
+    const titles = Array.from({ length: 30 }, (_, index) => ({ slug: `movie-${index}`, name: `Movie ${index}` }) as Title);
+    const page = pageMovies(titles, 2, 24);
+    expect(page.page).toBe(2);
+    expect(page.pages).toBe(2);
+    expect(page.items).toHaveLength(6);
+    expect(movieHref({ ...query, page: 1 }, { page: 2 }, false)).toContain("page=2");
+    expect(pageMovies(titles, 9, 24).page).toBe(2);
   });
 });

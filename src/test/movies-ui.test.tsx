@@ -48,17 +48,21 @@ const base: MovieQuery = {
   s: "",
   format: "",
   genres: [],
+  genreSearch: "",
   ratings: [],
+  sounds: [],
+  boutiques: [],
   from: "",
   to: "",
-  sort: "newest",
+  orderby: "newest",
+  page: 1,
   view: "grid",
 };
 
 describe("loaded movie refinements", () => {
   it("keeps every loaded title when only sort changes", () => {
     const newest = refineMovies(loaded, base).map((item) => item.slug);
-    const oldest = refineMovies(loaded, { ...base, sort: "oldest" }).map((item) => item.slug);
+    const oldest = refineMovies(loaded, { ...base, orderby: "release-year" }).map((item) => item.slug);
     expect(newest).toEqual(["new-drama", "mid-mystery", "old-action"]);
     expect(oldest).toEqual(["old-action", "mid-mystery", "new-drama"]);
     expect(newest).toHaveLength(loaded.length);
@@ -79,13 +83,12 @@ describe("loaded movie refinements", () => {
     expect(refineMovies(loaded, { ...base, from: "19", to: "202" })).toHaveLength(loaded.length);
   });
 
-  it("labels a local refinement when the catalog total exceeds the loaded page", () => {
-    render(<MovieBrowser items={loaded} total={12} query={{ ...base, genres: ["Drama"] }} />);
+  it("shows the filtered page and numbered page links", () => {
+    render(<MovieBrowser items={loaded} total={12} query={{ ...base, genres: ["Drama"], page: 2 }} />);
     expect(screen.getByText("New Drama")).toBeInTheDocument();
     expect(screen.queryByText("Old Action")).not.toBeInTheDocument();
-    expect(screen.getByText(/1 of 3 loaded movies/)).toBeInTheDocument();
-    expect(screen.getByText(/12 titles in catalog/)).toBeInTheDocument();
-    expect(screen.getByText(/filters apply to loaded titles only/)).toBeInTheDocument();
+    expect(screen.getByText(/1 of 1 matching movie/)).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Movie pages" })).toBeInTheDocument();
   });
 
   it("restores page scroll and focus when the filter dialog closes", () => {
@@ -121,15 +124,15 @@ describe("loaded movie refinements", () => {
       <MovieBrowser
         items={loaded}
         total={3}
-        query={{ ...base, s: "drama", format: "Blu-Ray", genres: ["Drama"], ratings: ["PG-13"], from: "1990", to: "2024", view: "list" }}
+        query={{ ...base, s: "drama", format: "Blu-Ray", genres: ["Drama"], ratings: ["PG-13"], sounds: ["Dolby Atmos"], from: "1990", to: "2024", view: "list" }}
       />,
     );
     const selects = screen.getAllByRole("combobox", { name: "Sort" });
     expect(selects).toHaveLength(2);
     for (const select of selects) expect(select).toHaveValue("newest");
-    fireEvent.change(selects[0], { target: { value: "title" } });
+    fireEvent.change(selects[0], { target: { value: "name" } });
     expect(push).toHaveBeenCalledWith(
-      "/product-type/movies?s=drama&format=Blu-Ray&genre=Drama&rating=PG-13&from=1990&to=2024&sort=title&view=list",
+      "/product-type/movies?s=drama&format=Blu-Ray&genre=Drama&rating=PG-13&sound=Dolby+Atmos&from=1990&to=2024&orderby=name&view=list",
     );
   });
 });

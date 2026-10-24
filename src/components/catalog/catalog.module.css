@@ -124,6 +124,36 @@
   background: var(--color-gold, #ce9143);
   color: #020017;
 }
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+.pagination a,
+.pagination button,
+.pagination input {
+  min-height: 2.25rem;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 4px;
+  background: var(--color-navy, #03002b);
+  color: #fff;
+  padding: 0.25rem 0.7rem;
+}
+
+.pagination a[aria-current="page"] {
+  border-color: var(--color-gold, #ce9143);
+  color: var(--color-gold, #ce9143);
+}
+
+.pagination form,
+.pagination label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
 
 .yearFields {
   display: grid;

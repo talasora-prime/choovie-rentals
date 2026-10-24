@@ -5,20 +5,10 @@ import { findTitles } from "@/lib/search";
 
 export const metadata: Metadata = { title: "Movies" };
 
-type Search = {
-  s?: string | string[];
-  format?: string | string[];
-  genre?: string | string[];
-  rating?: string | string[];
-  from?: string | string[];
-  to?: string | string[];
-  sort?: string | string[];
-  view?: string | string[];
-};
+type Search = Parameters<typeof readMovieQuery>[0];
 
 export default async function Movies({ searchParams }: { searchParams: Promise<Search> }) {
-  const raw = await searchParams;
-  const query = readMovieQuery(raw);
+  const query = readMovieQuery(await searchParams);
   const { items, total } = await findTitles(query.s, query.format || undefined);
   return <MovieBrowser items={items} total={total} query={query} />;
 }

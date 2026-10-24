@@ -14,6 +14,8 @@ export type Title = {
   runtime: string;
   genres: string[];
   formats: Format[];
+  sound?: string;
+  boutique?: string;
   director?: string;
   cast?: string[];
   /** Poster stand-in: two colours for a gradient until real posters are stored. */
@@ -33,6 +35,7 @@ export const titles: Title[] = [...featuredMovies,
     formats: ["4K UHD", "Blu-Ray"],
     director: "Jon Favreau",
     cast: ["Vince Vaughn", "Jon Favreau", "Sean Combs"],
+    poster: ["#6b3fa0", "#1b0f3a"],
   },
   {
     slug: "night-harbor",
@@ -103,6 +106,6 @@ export function findTitle(slug: string) {
 export function searchTitles(query: string, format?: string) {
   const q = query.trim().toLowerCase();
   return titles.filter(
-    (t) => (!q || t.name.toLowerCase().includes(q)) && (!format || t.formats.includes(format as Format)),
+    (title) => (!q || title.name.toLowerCase().includes(q)) && (!format || title.formats.includes(format as Format)),
   );
 }
