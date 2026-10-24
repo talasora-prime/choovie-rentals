@@ -12,6 +12,7 @@ test("cart migrations are ordered after the applied stripe events entry", () => 
     "0003_stripe_events",
     "0004_priority_shipping",
     "0005_checkout_snapshot",
+    "0006_password_reset_delivery",
   ]);
   const when = Object.fromEntries(journal.entries.map((entry: { tag: string; when: number }) => [entry.tag, entry.when]));
   assert.equal(when["0000_init"], 1792436354506);
@@ -20,6 +21,7 @@ test("cart migrations are ordered after the applied stripe events entry", () => 
   assert.equal(when["0003_stripe_events"], 1792666800000);
   assert.equal(when["0004_priority_shipping"], 1792666800001);
   assert.equal(when["0005_checkout_snapshot"], 1792666800002);
+  assert.equal(when["0006_password_reset_delivery"], 1792666800010);
   const priority = readFileSync("drizzle/0004_priority_shipping.sql", "utf8");
   const snapshot = readFileSync("drizzle/0005_checkout_snapshot.sql", "utf8");
   assert.match(priority, /DROP CONSTRAINT IF EXISTS "rental_orders_ground_free"/);
