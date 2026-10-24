@@ -1,18 +1,44 @@
 "use client";
 
+import { ShoppingCart } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Format } from "@/lib/catalog";
 
 const TitleFormatContext = createContext<{ format: Format | ""; choose: (format: Format) => void } | null>(null);
 
+type CartNotice = {
+  held: readonly string[];
+  status: string;
+  hold: (format: string) => void;
+  replaceStatus: (message: string) => void;
+  clearStatus: () => void;
+};
+
+const CartNoticeContext = createContext<CartNotice | null>(null);
+
 function storageKey(slug: string) {
   return `choovie-format:${slug}`;
 }
 
-/** One format choice for the mobile and desktop copies of a title page. */
+type CartLinePayload = {
+  slug?: string;
+  title?: string;
+  format?: string;
+};
+
+type CartPayload = {
+  error?: string;
+  line?: CartLinePayload;
+  lines?: CartLinePayload[];
+  alreadyPresent?: unknown;
+};
+
+/** One format choice, and one cart result, for the mobile and desktop copies of a title page. */
 export function TitleFormatProvider({ slug, formats, children }: { slug: string; formats: Format[]; children: ReactNode }) {
   const [format, setFormat] = useState<Format | "">(formats[0] ?? "");
+  const [held, setHeld] = useState<string[]>([]);
+  const [status, setStatus] = useState("");
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem(storageKey(slug));
@@ -23,13 +49,28 @@ export function TitleFormatProvider({ slug, formats, children }: { slug: string;
   }, [slug, formats]);
   function choose(next: Format) {
     setFormat(next);
+    setStatus("");
     try {
       sessionStorage.setItem(storageKey(slug), next);
     } catch {
       // Storage can be blocked. The in-memory choice still works.
     }
   }
-  return <TitleFormatContext.Provider value={{ format, choose }}>{children}</TitleFormatContext.Provider>;
+  function hold(next: string) {
+    setHeld((current) => (current.includes(next) ? current : [...current, next]));
+  }
+  const notice: CartNotice = {
+    held,
+    status,
+    hold,
+    replaceStatus: setStatus,
+    clearStatus: () => setStatus(""),
+  };
+  return (
+    <TitleFormatContext.Provider value={{ format, choose }}>
+      <CartNoticeContext.Provider value={notice}>{children}</CartNoticeContext.Provider>
+    </TitleFormatContext.Provider>
+  );
 }
 
 function visibleFormat(item: Format, layout: "mobile" | "desktop") {
@@ -47,6 +88,14 @@ function PlayIcon() {
   );
 }
 
+/** Uses the server title and canonical format. A missing alreadyPresent boolean is a new add, never a guess from line.id. */
+function cartSentence(line: CartLinePayload | undefined, chosen: string, alreadyPresent: boolean) {
+  const format = typeof line?.format === "string" && line.format.trim() ? line.format.trim() : chosen;
+  const title = typeof line?.title === "string" ? line.title.trim() : "";
+  const subject = title ? `${title} (${format})` : format;
+  return alreadyPresent ? `${subject} is already in your cart.` : `${subject} was added to your cart.`;
+}
+
 export function TitleActions({
   slug,
   formats,
@@ -61,31 +110,80 @@ export function TitleActions({
   const router = useRouter();
   const groupName = useId();
   const shared = useContext(TitleFormatContext);
+  const notice = useContext(CartNoticeContext);
   const [localFormat, setLocalFormat] = useState<Format | "">(formats[0] ?? "");
+  const [localHeld, setLocalHeld] = useState<string[]>([]);
+  const [localStatus, setLocalStatus] = useState("");
   const format = shared?.format ?? localFormat;
+  const held = notice?.held ?? localHeld;
+  const status = notice?.status ?? localStatus;
   const formatRef = useRef(format);
   formatRef.current = format;
+  const noticeRef = useRef(notice);
+  noticeRef.current = notice;
+  const formatsRef = useRef(formats);
+  formatsRef.current = formats;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [added, setAdded] = useState("");
+
+  function remember(next: string) {
+    if (!formatsRef.current.includes(next as Format)) return;
+    const sharedNotice = noticeRef.current;
+    if (sharedNotice) sharedNotice.hold(next);
+    else setLocalHeld((current) => (current.includes(next) ? current : [...current, next]));
+  }
+
+  function showStatus(message: string) {
+    const sharedNotice = noticeRef.current;
+    if (sharedNotice) sharedNotice.replaceStatus(message);
+    else setLocalStatus(message);
+  }
+
+  function clearStatus() {
+    const sharedNotice = noticeRef.current;
+    if (sharedNotice) sharedNotice.clearStatus();
+    else setLocalStatus("");
+  }
 
   useEffect(() => {
-    setAdded("");
     setError("");
+    clearStatus();
   }, [format]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    (async () => {
+      try {
+        const response = await fetch("/api/cart", { signal: controller.signal });
+        if (!response.ok) return;
+        const body = (await response.json().catch(() => null)) as CartPayload | null;
+        if (!active || !Array.isArray(body?.lines)) return;
+        for (const line of body.lines) {
+          if (line.slug === slug && typeof line.format === "string") remember(line.format);
+        }
+      } catch {
+        // A failed or aborted cart read must not block the title page.
+      }
+    })();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [slug]);
 
   function choose(next: Format) {
     if (shared) shared.choose(next);
     else setLocalFormat(next);
     setError("");
-    setAdded("");
+    clearStatus();
   }
 
   async function addToCart() {
     if (pending) return;
     if (!format) {
       setError("Choose a format.");
-      setAdded("");
+      clearStatus();
       return;
     }
     const chosen = format;
@@ -97,31 +195,40 @@ export function TitleActions({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ slug, format: chosen }),
       });
-      const body = (await response.json().catch(() => null)) as { error?: string; line?: { id?: string } } | null;
+      const body = (await response.json().catch(() => null)) as CartPayload | null;
       if (response.status === 401) {
         router.push(`/my-account?next=${encodeURIComponent(`/product/${slug}`)}`);
         return;
       }
-      if (formatRef.current !== chosen) return;
       if (!response.ok) {
-        setAdded("");
+        if (formatRef.current !== chosen) return;
+        clearStatus();
         setError(body?.error ?? "The disc could not be added. Try again.");
         return;
       }
-      setAdded(body?.line?.id ? `${chosen} is in your cart.` : "Added to your cart.");
+      remember(chosen);
+      if (typeof body?.line?.format === "string") remember(body.line.format);
+      // Missing alreadyPresent is not a duplicate. Do not infer one from line.id.
+      if (formatRef.current === chosen) {
+        const alreadyPresent = typeof body?.alreadyPresent === "boolean" ? body.alreadyPresent : false;
+        showStatus(cartSentence(body?.line, chosen, alreadyPresent));
+      }
       router.refresh();
     } catch {
-      setAdded("");
+      if (formatRef.current !== chosen) return;
+      clearStatus();
       setError("The disc could not be added. Try again.");
     } finally {
       setPending(false);
     }
   }
 
+  const inCart = format !== "" && held.includes(format);
+  const label = pending ? "Adding…" : inCart ? "Added to Cart" : layout === "mobile" ? "Add to cart" : "Add to Cart";
   const formatControl = `inline-flex cursor-pointer items-center justify-center rounded-[4px] border bg-[#03002b] text-[14px] font-medium leading-5 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold ${
     layout === "desktop" ? "h-12 min-w-[calc(50%-0.375rem)] flex-1 px-2" : "h-11 w-[100px] shrink-0 px-1"
   }`;
-  const actionText = "h-12 justify-center rounded-[4px] py-0 text-[14px] font-medium leading-5";
+  const actionText = "h-12 justify-center whitespace-nowrap rounded-[4px] py-0 text-[14px] font-medium leading-5";
   const secondary = `btn-outline border-[rgba(255,255,255,0.13)] bg-[#03002b] ${actionText}`;
 
   return (
@@ -154,9 +261,9 @@ export function TitleActions({
           {error}
         </p>
       ) : null}
-      {added ? (
+      {status ? (
         <p role="status" className="text-sm text-muted">
-          {added}
+          {status}
         </p>
       ) : null}
       <div className={`flex flex-col border-t border-[rgba(255,255,255,0.13)] ${layout === "mobile" ? "gap-3 pt-4" : "pt-5"}`}>
@@ -164,12 +271,13 @@ export function TitleActions({
         <div className={layout === "mobile" ? "flex flex-col gap-3" : "flex flex-wrap gap-3"}>
           <button
             type="button"
-            className={layout === "mobile" ? `btn w-full px-6 ${actionText}` : `btn w-[148px] shrink-0 px-6 ${actionText}`}
+            className={layout === "mobile" ? `btn w-full px-6 ${actionText}` : `btn w-max min-w-[148px] shrink-0 px-6 ${actionText}`}
             onClick={addToCart}
             disabled={pending || formats.length === 0}
             aria-busy={pending}
           >
-            {pending ? "Adding…" : layout === "mobile" ? "Add to cart" : "Add to Cart"}
+            {label === "Added to Cart" ? <ShoppingCart size={14} aria-hidden="true" className="shrink-0" /> : null}
+            {label}
           </button>
           <a href="/movie-que" className={layout === "mobile" ? `w-full px-6 ${secondary}` : `w-[210px] shrink-0 px-6 ${secondary}`}>
             Add to Movie Queue
