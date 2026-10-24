@@ -9,26 +9,7 @@ import { FrameworkSampleView } from "../src/components/FrameworkSample";
 import { readFrameworkSample } from "../src/lib/framework-sample";
 import * as schema from "../src/db/schema";
 import { plans } from "../src/db/schema";
-
-const testUrl = process.env.FRAMEWORK_TEST_DATABASE_URL;
-
-function assertDisposableLocalUrl(url: string) {
-  const parsed = new URL(url);
-  const database = parsed.pathname.replace(/^\//, "");
-  const ciService = process.env.CI === "true"
-    && parsed.hostname === "framework-postgres"
-    && parsed.port === "55432"
-    && database === "choovie_framework_test";
-  if (parsed.hostname !== "127.0.0.1" && parsed.hostname !== "localhost" && !ciService) {
-    throw new Error("FRAMEWORK_TEST_DATABASE_URL must point at this machine or the disposable CI service.");
-  }
-  if (parsed.port === "" || parsed.port === "5432") {
-    throw new Error("Refusing to test against the default Postgres port.");
-  }
-  if (database === "choovie") {
-    throw new Error("Refusing to test against the shared choovie database.");
-  }
-}
+import { openFrameworkDisposableTarget, requireDisposableTarget } from "./disposable-target";
 
 test("framework view renders ready, empty, and unavailable states", () => {
   const ready = renderToStaticMarkup(
@@ -80,7 +61,8 @@ test("a missing DATABASE_URL is reported without throwing", async () => {
 
 test("a closed database port is reported without the connection string", async () => {
   const url = "postgres://choovie:super-secret-test@127.0.0.1:1/choovie_framework_test";
-  const sql = postgres(url, { max: 1, connect_timeout: 2 });
+  const validated = requireDisposableTarget(url);
+  const sql = postgres(validated, { max: 1, connect_timeout: 2 });
   try {
     const sample = await readFrameworkSample(drizzle(sql, { schema }));
     assert.equal(sample.status, "unavailable");
@@ -94,14 +76,22 @@ test("a closed database port is reported without the connection string", async (
 });
 
 test("postgres read returns an inserted fixture and an empty table", async () => {
-  assert.ok(testUrl, "FRAMEWORK_TEST_DATABASE_URL is required for the database test.");
-  assertDisposableLocalUrl(testUrl);
-  const sql = postgres(testUrl, { max: 1, connect_timeout: 5 });
-  const database = drizzle(sql, { schema });
+  let sql: postgres.Sql | undefined;
   try {
-    await migrate(database, { migrationsFolder: "drizzle" });
-    await database.delete(plans);
-
+    sql = await openFrameworkDisposableTarget({
+      connect: (connectionString) => {
+        const client = postgres(connectionString, { max: 1, connect_timeout: 5 });
+        sql = client;
+        return client;
+      },
+      migrate: async (client) => {
+        await migrate(drizzle(client, { schema }), { migrationsFolder: "drizzle" });
+      },
+      deletePlans: async (client) => {
+        await drizzle(client, { schema }).delete(plans);
+      },
+    });
+    const database = drizzle(sql, { schema });
     const empty = await readFrameworkSample(database);
     assert.equal(empty.status, "empty");
     if (empty.status !== "empty") return;
@@ -122,6 +112,6 @@ test("postgres read returns an inserted fixture and an empty table", async () =>
     assert.equal(ready.database, "choovie_framework_test");
     assert.deepEqual(ready.plans, [{ slug: "framework-local-fixture", name: "Framework local fixture" }]);
   } finally {
-    await sql.end({ timeout: 1 });
+    if (sql) await sql.end({ timeout: 1 });
   }
 });
