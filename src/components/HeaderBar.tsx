@@ -3,49 +3,29 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu as MenuIcon, ShoppingCart, UserRound } from "lucide-react";
+import { ShoppingCart, UserRound } from "lucide-react";
 import { nav, isActive, type NavItem } from "./nav";
 import { SearchBox } from "./search/SearchBox";
 import { Logo } from "./Logo";
 
-function NavLink({
-  item,
-  pathname,
-  className = "",
-  hover = true,
-  bar = false,
-}: {
-  item: NavItem;
-  pathname: string;
-  className?: string;
-  hover?: boolean;
-  bar?: boolean;
-}) {
+function NavLink({ item, pathname, className = "", hover = true }: { item: NavItem; pathname: string; className?: string; hover?: boolean }) {
   const active = isActive(pathname, item);
   return (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
       {...(item.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-      className={`choovie-link group relative flex shrink-0 items-center whitespace-nowrap rounded-[4px] px-3 font-display text-[13px] leading-5 outline-none! focus-visible:ring-2 focus-visible:ring-gold ${
-        bar ? "h-full" : "h-11"
-      } ${
-        active ? "font-semibold text-gold" : hover ? "font-normal text-white/76 hover:text-gold" : "font-normal text-white/76"
+      className={`group relative flex h-12 shrink-0 items-center whitespace-nowrap rounded-[4px] px-3 font-display text-base outline-none! focus-visible:ring-2 focus-visible:ring-gold ${
+        active ? "font-semibold text-gold" : hover ? "text-white/80 hover:text-white" : "text-white/80"
       } ${className}`}
     >
-      {item.label}
-      <span
-        aria-hidden="true"
-        className={`pointer-events-none absolute bg-gold motion-reduce:transition-none ${
-          bar ? "inset-x-0 bottom-0 h-0.5" : "inset-x-3 bottom-0 h-0.5"
-        } ${
-          active
-            ? "opacity-100"
-            : hover
-              ? "opacity-0 transition-opacity duration-[var(--motion-fast)] ease-[var(--ease-out)] group-hover:opacity-100 group-focus-visible:opacity-100"
-              : "hidden"
-        }`}
-      />
+      <span className="relative">
+        {item.label}
+        <span
+          aria-hidden="true"
+          className={`absolute inset-x-0 -bottom-1.5 h-0.5 bg-gold ${active ? "" : hover ? "opacity-0 group-hover:opacity-100" : "hidden"}`}
+        />
+      </span>
     </Link>
   );
 }
@@ -63,12 +43,7 @@ function PrimaryNav({ pathname }: { pathname: string }) {
     const measure = () => {
       const box = boxRef.current;
       const list = measureRef.current;
-      if (!box || !list) return;
-      // A collapsed or zero-width slot cannot show links inline. Keep More so the tail stays reachable.
-      if (box.clientWidth === 0) {
-        setVisibleCount((current) => (current === 0 ? current : 0));
-        return;
-      }
+      if (!box || !list || box.clientWidth === 0) return;
       const items = Array.from(list.querySelectorAll<HTMLElement>("[data-nav-item]"));
       const widths = items.map((el) => el.offsetWidth);
       if (widths.length !== nav.length || widths.some((width) => width === 0)) return;
@@ -78,18 +53,13 @@ function PrimaryNav({ pathname }: { pathname: string }) {
       let count = widths.length;
       if (all > available) {
         const moreWidth = moreMeasureRef.current?.offsetWidth ?? 0;
-        // More must fit before any inline link, or a narrow slot strands the tail.
-        if (moreWidth > available) {
-          count = 0;
-        } else {
-          let used = moreWidth;
-          count = 0;
-          for (const width of widths) {
-            const next = used + gap + width;
-            if (next > available) break;
-            used = next;
-            count += 1;
-          }
+        let used = moreWidth;
+        count = 0;
+        for (const width of widths) {
+          const next = used + gap + width;
+          if (next > available) break;
+          used = next;
+          count += 1;
         }
       }
       setVisibleCount((current) => (current === count ? current : count));
@@ -115,52 +85,45 @@ function PrimaryNav({ pathname }: { pathname: string }) {
 
   const shown = nav.slice(0, visibleCount);
   const tail = nav.slice(visibleCount);
-  const tailActive = tail.some((item) => isActive(pathname, item));
 
   return (
-    <nav aria-label="Main" className="relative order-2 hidden h-full min-w-0 lg:block lg:w-0 lg:flex-1">
+    <nav aria-label="Main" className="relative order-2 hidden min-w-0 md:block md:w-0 md:flex-1">
       <ul ref={measureRef} aria-hidden="true" className="pointer-events-none invisible fixed left-0 top-0 flex w-max gap-2">
         {nav.map((item) => (
-          <li key={item.href} data-nav-item className="flex h-11 items-center px-3 font-display text-[13px] font-semibold">
+          <li key={item.href} data-nav-item className="flex h-12 items-center px-3 font-display text-base font-semibold">
             {item.label}
           </li>
         ))}
-        <li ref={moreMeasureRef} className="flex h-11 items-center px-3 font-display text-[13px]">
+        <li ref={moreMeasureRef} className="flex h-12 items-center px-3 font-display text-base">
           More
         </li>
       </ul>
-      <div ref={boxRef} className="relative h-full w-full">
-        <ul className="flex h-full items-stretch gap-2">
+      <div ref={boxRef} className="relative w-full">
+        <ul className="flex gap-2">
           {shown.map((item) => (
-            <li key={item.href} className="flex">
-              <NavLink item={item} pathname={pathname} bar />
-            </li>
+            <li key={item.href}><NavLink item={item} pathname={pathname} /></li>
           ))}
           {tail.length > 0 && (
-            <li className="relative flex">
+            <li className="relative">
               <button
                 ref={moreBtn}
                 type="button"
                 aria-expanded={moreOpen}
                 aria-controls="more-nav"
                 aria-haspopup="true"
-                onClick={() => setMoreOpen((open) => !open)}
+                onClick={() => setMoreOpen((o) => !o)}
                 onKeyDown={(e) => {
                   if (e.key === "Escape") setMoreOpen(false);
                 }}
-                className={`choovie-link group relative flex h-full items-center rounded-[4px] px-3 font-display text-[13px] leading-5 outline-none! focus-visible:ring-2 focus-visible:ring-gold ${
-                  tailActive ? "font-semibold text-gold" : "font-normal text-white/76 hover:text-gold"
-                }`}
+                className={`group flex h-12 items-center rounded-[4px] px-3 font-display text-base outline-none! focus-visible:ring-2 focus-visible:ring-gold ${tail.some((t) => isActive(pathname, t)) ? "font-semibold text-gold" : "text-white/80 hover:text-gold"}`}
               >
-                More
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-gold motion-reduce:transition-none ${
-                    tailActive
-                      ? "opacity-100"
-                      : "opacity-0 transition-opacity duration-[var(--motion-fast)] ease-[var(--ease-out)] group-hover:opacity-100 group-focus-visible:opacity-100"
-                  }`}
-                />
+                <span className="relative">
+                  More
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-x-0 -bottom-1.5 h-0.5 bg-gold ${tail.some((t) => isActive(pathname, t)) ? "" : "opacity-0 group-hover:opacity-100"}`}
+                  />
+                </span>
               </button>
               {moreOpen && (
                 <ul
@@ -171,12 +134,10 @@ function PrimaryNav({ pathname }: { pathname: string }) {
                       moreBtn.current?.focus();
                     }
                   }}
-                  className="choovie-pop absolute left-0 top-full z-30 mt-1 min-w-44 rounded-[4px] border border-white/13 bg-navy p-3 shadow-2xl"
+                  className="absolute left-0 top-full z-30 mt-1 min-w-44 rounded-[4px] border border-white/13 bg-navy p-3 shadow-2xl"
                 >
                   {tail.map((item) => (
-                    <li key={item.href}>
-                      <NavLink item={item} pathname={pathname} className="w-full px-2" />
-                    </li>
+                    <li key={item.href}><NavLink item={item} pathname={pathname} className="h-10 px-2" /></li>
                   ))}
                 </ul>
               )}
@@ -195,15 +156,13 @@ function CartPanel({ count, onClose }: { count: number; onClose: () => void }) {
       role="dialog"
       aria-label="Cart"
       onKeyDown={(e) => e.key === "Escape" && onClose()}
-      className="choovie-pop absolute right-0 top-full z-30 mt-1 flex w-[min(342px,calc(100vw-2.5rem))] flex-col gap-4 rounded-[4px] border border-white/13 bg-navy p-6 shadow-2xl"
+      className="absolute right-6 top-full z-30 mt-1 flex w-[min(342px,calc(100vw-3rem))] flex-col gap-4 rounded-[4px] border border-white/13 bg-navy p-6 shadow-2xl lg:right-12"
     >
       <div className="flex items-start justify-between gap-4">
         <p className="font-display text-base font-semibold">
           {count === 0 ? "Your cart is empty" : `Cart · ${count} ${count === 1 ? "movie" : "movies"}`}
         </p>
-        <button type="button" onClick={onClose} className="choovie-link inline-flex h-11 shrink-0 items-center px-2 text-xs text-gold">
-          Close
-        </button>
+        <button type="button" onClick={onClose} className="shrink-0 text-xs text-gold">Close</button>
       </div>
       {count === 0 ? (
         <p className="text-base leading-[26px] text-white/76">Browse movies and shows to find your next rental.</p>
@@ -212,10 +171,10 @@ function CartPanel({ count, onClose }: { count: number; onClose: () => void }) {
           {count} {count === 1 ? "movie is" : "movies are"} waiting in your cart.
         </p>
       )}
-      <Link href="/product-type/movies" onClick={onClose} className="choovie-link flex h-11 items-center text-sm font-medium text-gold">
+      <Link href="/product-type/movies" onClick={onClose} className="flex h-11 items-center text-sm font-medium text-gold">
         Browse Movies
       </Link>
-      <Link href="/cart" onClick={onClose} className="choovie-link flex h-11 items-center text-sm font-medium text-white/76 hover:text-white">
+      <Link href="/cart" onClick={onClose} className="flex h-11 items-center text-sm font-medium text-white/76 hover:text-white">
         View cart on Choovie
       </Link>
     </div>
@@ -257,62 +216,53 @@ export function HeaderBar({
   const count = Math.max(0, cartCount);
 
   return (
-    <header id="top" className="site-header relative z-40 border-b border-white/13 bg-navy">
-      <div className="relative mx-auto flex w-full max-w-[1440px] flex-col px-5 lg:h-[88px] lg:flex-row lg:items-center lg:gap-4 lg:px-20">
-        <div className="flex h-[72px] w-full items-center gap-2 lg:contents">
-          <Link
-            href="/"
-            aria-label="Choovie Rentals home"
-            className="order-1 flex h-[72px] min-w-20 flex-1 items-center rounded-[4px] outline-none! focus-visible:ring-2 focus-visible:ring-gold lg:h-auto lg:w-[190px] lg:flex-none lg:shrink-0"
-          >
-            <Logo className="h-auto w-[140px] max-w-full lg:w-[190px]" />
-          </Link>
+    <header id="top" className="relative z-40 border-b border-white/13 bg-navy">
+      <div className="relative mx-auto flex w-full max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-3 px-6 py-5 lg:gap-x-4 lg:px-12 lg:py-6">
+        <Link href="/" aria-label="Choovie Rentals home" className="order-1 flex min-w-20 flex-1 items-center md:w-[168px] md:flex-none md:shrink-0 lg:w-[200px]">
+          <Logo className="h-auto w-full max-w-[156px] lg:max-w-[200px]" />
+        </Link>
 
-          <PrimaryNav pathname={pathname} />
+        <PrimaryNav pathname={pathname} />
 
-          <Link
-            href="/my-account"
-            aria-label={accountLabel}
-            className="choovie-link order-3 flex h-11 max-w-44 shrink-0 items-center gap-2 rounded-[4px] px-1 font-display text-[13px] leading-5 text-white outline-none! hover:text-gold focus-visible:ring-2 focus-visible:ring-gold lg:order-4"
-          >
-            <span className="truncate">{accountLabel}</span>
-            <UserRound size={18} aria-hidden="true" className="hidden shrink-0 lg:block" />
-          </Link>
+        <SearchBox className="order-6 w-full md:order-3 md:w-72 md:shrink-0" />
 
-          {/* contents so the panel anchors to the header bar, not the cart button */}
-          <div ref={cartWrap} className="contents">
-            <div className="order-4 shrink-0 lg:order-5">
-              <button
-                type="button"
-                aria-expanded={cartOpen}
-                aria-controls="cart-panel"
-                aria-label={`Cart, ${count} ${count === 1 ? "movie" : "movies"}`}
-                onClick={() => setCartOpen((open) => !open)}
-                className="choovie-press relative grid h-11 w-12 place-items-center rounded-[4px] outline-none! hover:text-gold focus-visible:ring-2 focus-visible:ring-gold lg:w-14"
-              >
-                <ShoppingCart size={20} aria-hidden="true" />
-                <span className="absolute right-0 top-1 grid size-5 place-items-center rounded-[10px] bg-gold font-sans text-xs font-normal leading-none text-[#020017]">
-                  {count}
-                </span>
-              </button>
-            </div>
-            {cartOpen && <CartPanel count={count} onClose={() => setCartOpen(false)} />}
+        <Link
+          href="/my-account"
+          aria-label={accountLabel}
+          className="order-3 flex h-12 max-w-44 shrink-0 items-center gap-2 font-display text-sm text-white/85 hover:text-gold md:order-4"
+        >
+          <span className="truncate">{accountLabel}</span>
+          <UserRound size={20} aria-hidden="true" className="hidden shrink-0 md:block" />
+        </Link>
+
+        {/* contents so the panel anchors to the header bar, not the cart button */}
+        <div ref={cartWrap} className="contents">
+          <div className="order-4 shrink-0 md:order-5">
+            <button
+              type="button"
+              aria-expanded={cartOpen}
+              aria-controls="cart-panel"
+              aria-label={`Cart, ${count} ${count === 1 ? "movie" : "movies"}`}
+              onClick={() => setCartOpen((o) => !o)}
+              className="relative grid h-12 w-12 place-items-center hover:text-gold"
+            >
+              <ShoppingCart size={22} aria-hidden="true" />
+              <span className="absolute right-0.5 top-1 grid size-4 place-items-center rounded-full bg-gold text-[10px] font-semibold text-black">{count}</span>
+            </button>
           </div>
-
-          <button
-            ref={menuBtn}
-            type="button"
-            aria-expanded={menuOpen}
-            aria-controls="mobile-menu"
-            onClick={() => setMenuOpen(true)}
-            className="choovie-press order-5 flex h-11 w-[52px] shrink-0 items-center justify-center rounded-[4px] font-display text-[13px] leading-5 text-white/76 outline-none! hover:text-gold focus-visible:ring-2 focus-visible:ring-gold lg:hidden"
-          >
-            <MenuIcon size={22} aria-hidden="true" />
-            <span className="sr-only">Menu</span>
-          </button>
+          {cartOpen && <CartPanel count={count} onClose={() => setCartOpen(false)} />}
         </div>
 
-        <SearchBox className="order-6 w-full pb-4 lg:order-3 lg:w-60 lg:shrink-0 lg:self-center lg:pb-0" />
+        <button
+          ref={menuBtn}
+          type="button"
+          aria-expanded={menuOpen}
+          aria-controls="mobile-menu"
+          onClick={() => setMenuOpen(true)}
+          className="order-5 flex h-12 w-14 shrink-0 items-center justify-center font-display text-sm text-white/76 hover:text-white md:hidden"
+        >
+          Menu
+        </button>
 
         {menuOpen && (
           <div
@@ -325,9 +275,9 @@ export function HeaderBar({
                 menuBtn.current?.focus();
               }
             }}
-            className="choovie-pop absolute inset-x-0 top-full z-40 flex flex-col gap-2 border-y border-white/13 bg-navy px-5 py-4 shadow-2xl lg:hidden"
+            className="absolute inset-x-0 top-full z-40 flex flex-col gap-2 border-y border-white/13 bg-navy p-6 shadow-2xl md:hidden"
           >
-            <div className="flex h-11 items-center justify-between">
+            <div className="flex h-12 items-start justify-between">
               <p className="font-display text-base font-semibold">Menu</p>
               <button
                 ref={menuClose}
@@ -336,13 +286,13 @@ export function HeaderBar({
                   setMenuOpen(false);
                   menuBtn.current?.focus();
                 }}
-                className="flex h-11 w-14 items-center justify-center rounded-[4px] text-[13px] text-white/76 outline-none! focus-visible:ring-2 focus-visible:ring-gold"
+                className="flex h-12 w-14 items-center justify-center text-sm text-white/76"
               >
                 Close
               </button>
             </div>
             {nav.map((item) => (
-              <NavLink key={item.href} item={item} pathname={pathname} hover={false} className="w-full px-3" />
+              <NavLink key={item.href} item={item} pathname={pathname} hover={false} className="h-12 w-full px-3" />
             ))}
           </div>
         )}

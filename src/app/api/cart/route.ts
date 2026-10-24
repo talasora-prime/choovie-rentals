@@ -1,7 +1,7 @@
 import { assertServerOwnsPrice } from "@/lib/cart/price";
 import { resolveCartMemberId } from "@/lib/cart/member";
 import { CartError } from "@/lib/cart/types";
-import { addCartLine, getCart, getHeaderCartCount, removeCartLine } from "@/lib/cart/service";
+import { addCartLineResult, getCart, getHeaderCartCount, removeCartLine } from "@/lib/cart/service";
 import { getRentalStore } from "@/lib/cart/store";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   if (!body) return Response.json({ error: "The cart request could not be read.", code: "bad_request" }, { status: 400 });
   try {
     assertServerOwnsPrice(body);
-    const line = await addCartLine(
+    const added = await addCartLineResult(
       {
         memberId: id,
         slug: typeof body.slug === "string" ? body.slug : "",
@@ -37,7 +37,11 @@ export async function POST(request: Request) {
       },
       getRentalStore(),
     );
-    return Response.json({ line, count: await getHeaderCartCount(id, getRentalStore()) });
+    return Response.json({
+      line: added.line,
+      count: await getHeaderCartCount(id, getRentalStore()),
+      alreadyPresent: added.alreadyPresent,
+    });
   } catch (error) {
     if (error instanceof CartError) {
       return Response.json({ error: error.message, code: error.code }, { status: 400 });

@@ -40,6 +40,44 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Movie Queue frames keep 40px between the card and the footer. */
+body:has([data-queue-page]) > main {
+  flex-grow: 0;
+}
+
+body:has([data-queue-page]) > footer {
+  margin-top: 0;
+}
+
+/* Queue rows slide to their new priority. The page itself does not fade. */
+@media (prefers-reduced-motion: no-preference) {
+  html:active-view-transition::view-transition-group(*) {
+    animation-duration: 280ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  html:active-view-transition::view-transition-old(*),
+  html:active-view-transition::view-transition-new(*) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  html:active-view-transition::view-transition-old(*) {
+    display: none;
+  }
+}
+
+.queue-list {
+  contain: paint;
+}
+
+.queue-row-lift {
+  position: relative;
+  z-index: 5;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.45);
+  user-select: none;
+}
+
 h1,
 h2,
 h3,

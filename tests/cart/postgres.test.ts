@@ -3,7 +3,7 @@ import { after, before, beforeEach, test } from "node:test";
 import { db } from "../../src/db";
 import { users } from "../../src/db/schema";
 import { listMemberOrders } from "../../src/lib/account/orders";
-import { addCartLine, getCart } from "../../src/lib/cart/service";
+import { addCartLine, addCartLineResult, getCart } from "../../src/lib/cart/service";
 import { PostgresRentalStore } from "../../src/lib/cart/postgres-store";
 import { setRentalStoreForTests } from "../../src/lib/cart/store";
 import { placeOrder } from "../../src/lib/checkout/service";
@@ -59,6 +59,25 @@ test("postgres keeps a cart across store instances and isolates members", async 
   assert.deepEqual(await getCart(bey, second), { memberId: bey, lines: [], count: 0, subtotalCents: 0 });
   assert.equal(await second.removeLine(bey, line.id), false);
   assert.equal((await getCart(ada, second)).count, 1);
+});
+
+test("a repeated format and a concurrent insert stay one line", async () => {
+  const ada = await member("ada-race");
+  const rental = new PostgresRentalStore();
+  const [first, second] = await Promise.all([
+    addCartLineResult({ memberId: ada, slug: "made", format: "4K UHD" }, rental),
+    addCartLineResult({ memberId: ada, slug: "made", format: "4K UHD" }, rental),
+  ]);
+  assert.equal(first.line.id, second.line.id);
+  assert.equal(first.line.priceCents, 0);
+  assert.deepEqual([first.alreadyPresent, second.alreadyPresent].sort(), [false, true]);
+  const other = await addCartLineResult({ memberId: ada, slug: "made", format: "Blu-Ray" }, rental);
+  assert.equal(other.alreadyPresent, false);
+  assert.notEqual(other.line.id, first.line.id);
+  const again = await addCartLineResult({ memberId: ada, slug: "made", format: "Blu-Ray" }, rental);
+  assert.equal(again.alreadyPresent, true);
+  assert.equal(again.line.id, other.line.id);
+  assert.equal((await getCart(ada, new PostgresRentalStore())).count, 2);
 });
 
 test("a placed rental order survives a new store and stays unshipped", async () => {

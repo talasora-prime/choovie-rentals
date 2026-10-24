@@ -76,6 +76,7 @@ describe("cart HTTP", () => {
       priceCents: 0,
     });
     expect(body.count).toBe(1);
+    expect(body.alreadyPresent).toBe(false);
     expect((await getCart("member-other", rental)).lines.map((line) => line.slug)).toEqual(["paper-moons"]);
 
     const listed = await GET();
@@ -103,12 +104,39 @@ describe("cart HTTP", () => {
     const first = await created.json();
     const duplicate = await POST(request("http://localhost/api/cart", { slug: "made", format: "4K UHD" }));
     const second = await duplicate.json();
+    expect(first.alreadyPresent).toBe(false);
+    expect(second.alreadyPresent).toBe(true);
     expect(second.line.id).toBe(first.line.id);
+    expect(second.line).toMatchObject({ title: "Made", format: "4K UHD", priceCents: 0 });
     expect(second.count).toBe(1);
+
+    const otherFormat = await POST(request("http://localhost/api/cart", { slug: "made", format: "Blu-Ray" }));
+    const third = await otherFormat.json();
+    expect(otherFormat.status).toBe(200);
+    expect(third.alreadyPresent).toBe(false);
+    expect(third.line.format).toBe("Blu-Ray");
+    expect(third.line.id).not.toBe(first.line.id);
+    expect(third.count).toBe(2);
+    expect((await getCart(FIXTURE_MEMBER_ID, rental)).lines).toHaveLength(2);
 
     const removed = await DELETE(request("http://localhost/api/cart", { lineId: first.line.id }, "DELETE"));
     expect(removed.status).toBe(200);
-    expect((await getCart(FIXTURE_MEMBER_ID, rental)).count).toBe(0);
+    expect((await getCart(FIXTURE_MEMBER_ID, rental)).count).toBe(1);
+  });
+
+  it("reports alreadyPresent when two adds race for the same format", async () => {
+    const [left, right] = await Promise.all([
+      POST(request("http://localhost/api/cart", { slug: "paper-moons", format: "DVD" })),
+      POST(request("http://localhost/api/cart", { slug: "paper-moons", format: "DVD" })),
+    ]);
+    expect(left.status).toBe(200);
+    expect(right.status).toBe(200);
+    const first = await left.json();
+    const second = await right.json();
+    expect(first.line.id).toBe(second.line.id);
+    expect([first.alreadyPresent, second.alreadyPresent].sort()).toEqual([false, true]);
+    expect(first.count === 1 || second.count === 1).toBe(true);
+    expect((await getCart(FIXTURE_MEMBER_ID, rental)).count).toBe(1);
   });
 });
 

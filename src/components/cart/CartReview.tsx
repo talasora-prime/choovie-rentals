@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowRight, ChevronRight, CircleCheck, Disc, Lock, Trash2 } from "lucide-react";
 import { findTitle } from "@/lib/catalog";
 import type { CartLine } from "@/lib/cart/types";
@@ -27,6 +27,32 @@ export function CartReview({ lines, count }: { lines: CartLine[]; count: number 
   const router = useRouter();
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [updatePending, setUpdatePending] = useState(false);
+  const [updateMessage, setUpdateMessage] = useState("");
+  const [updateError, setUpdateError] = useState("");
+  const updateLock = useRef(false);
+
+  async function updateCart() {
+    if (updateLock.current) return;
+    updateLock.current = true;
+    setUpdatePending(true);
+    setUpdateMessage("");
+    setUpdateError("");
+    try {
+      const response = await fetch("/api/cart");
+      if (!response.ok) {
+        setUpdateError("The cart could not be updated. Try again.");
+        return;
+      }
+      router.refresh();
+      setUpdateMessage("Cart updated.");
+    } catch {
+      setUpdateError("The cart could not be updated. Try again.");
+    } finally {
+      updateLock.current = false;
+      setUpdatePending(false);
+    }
+  }
 
   async function remove(line: CartLine) {
     if (pendingId) return;
@@ -144,10 +170,26 @@ export function CartReview({ lines, count }: { lines: CartLine[]; count: number 
             ))}
           </ul>
           <div className="mt-4 flex justify-stretch sm:justify-end">
-            <button type="button" className="btn-outline w-full justify-center sm:w-auto" onClick={() => router.refresh()}>
-              Update cart
+            <button
+              type="button"
+              className="btn-outline w-full justify-center sm:w-auto"
+              onClick={() => void updateCart()}
+              disabled={updatePending}
+              aria-busy={updatePending}
+            >
+              {updatePending ? "Updating cart…" : "Update cart"}
             </button>
           </div>
+          {updateMessage ? (
+            <p role="status" className="mt-4 text-sm text-gold-soft">
+              {updateMessage}
+            </p>
+          ) : null}
+          {updateError ? (
+            <p role="alert" className="mt-4 text-sm text-gold-soft">
+              {updateError}
+            </p>
+          ) : null}
           {error ? (
             <p role="alert" tabIndex={-1} className="mt-4 text-sm text-gold-soft">
               {error}
