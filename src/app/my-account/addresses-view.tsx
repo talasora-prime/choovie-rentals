@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { AddressRecord } from "@/lib/account/addresses";
 import { AccountIcon } from "./account-icon";
+import { SavedNotice } from "./saved-notice";
 
 function AddressLines({ address }: { address: AddressRecord }) {
   return (
@@ -63,7 +64,13 @@ function Panel({ kind, address }: { kind: "billing" | "shipping"; address: Addre
   );
 }
 
-export function AddressesView({ addresses }: { addresses: AddressRecord[] }) {
+export function addressSavedNotice(saved: string | undefined): string | null {
+  if (saved === "billing") return "Billing address saved.";
+  if (saved === "shipping") return "Shipping address saved.";
+  return null;
+}
+
+export function AddressesView({ addresses, notice = null }: { addresses: AddressRecord[]; notice?: string | null }) {
   const billing = addresses.find((address) => address.kind === "billing") ?? null;
   const shipping = addresses.find((address) => address.kind === "shipping") ?? null;
   return (
@@ -71,6 +78,7 @@ export function AddressesView({ addresses }: { addresses: AddressRecord[] }) {
       <div className="grid gap-2">
         <h2 className="text-[22px] font-semibold leading-[30px]">Addresses</h2>
         <p className="text-base leading-[26px] text-muted">The following addresses will be used on the checkout page by default.</p>
+        {notice ? <SavedNotice id="address-saved">{notice}</SavedNotice> : null}
       </div>
       <div className="grid items-stretch gap-6 md:grid-cols-2">
         <Panel kind="billing" address={billing} />
