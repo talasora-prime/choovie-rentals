@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { ensureTitlesIndexed, findTitles, titlesCollection } from "../lib/search";
+import { CatalogError, ensureTitlesIndexed, findTitles, planTitleFieldUpgrade, titlesCollection } from "../lib/search";
 
 type Hit = {
   document: {
@@ -148,11 +148,7 @@ describe("findTitles", () => {
       hits: [{ document: { slug: "made", name: "Made", kind: "movie", year: 2026, comingSoon: false } }],
     });
     const result = await findTitles("", undefined, 48, client as never, "movies");
-    expect(calls).toEqual([
-      `retrieve:${titlesCollection.name}`,
-      `retrieve:${titlesCollection.name}`,
-      `search:${titlesCollection.name}`,
-    ]);
+    expect(calls).toEqual([`retrieve:${titlesCollection.name}`, `search:${titlesCollection.name}`]);
     expect(calls).not.toContain(`import:${titlesCollection.name}`);
     expect(searches[0]).toMatchObject({
       q: "*",
@@ -221,5 +217,68 @@ describe("findTitles", () => {
       findTitles("", undefined, 48, client as never, "coming-soon", { orderby: "release-date-asc", pageSize: 8 }),
     ).rejects.toThrow(/comingSoon field/);
     expect(calls).not.toContain(`import:${titlesCollection.name}`);
+  });
+
+  it("does not seed an empty or missing collection and does not fall back to samples", async () => {
+    process.env.TYPESENSE_API_KEY = "test-key";
+    const empty = fakeClient({ documents: 0 });
+    await expect(findTitles("made", undefined, 5, empty.client as never)).rejects.toMatchObject({
+      name: "CatalogError",
+      code: "not-ready",
+    });
+    expect(empty.calls).toEqual([`retrieve:${titlesCollection.name}`]);
+    expect(empty.imported).toEqual([]);
+
+    const missing = fakeClient({ missing: true });
+    await expect(findTitles("made", undefined, 5, missing.client as never)).rejects.toMatchObject({ code: "not-ready" });
+    expect(missing.calls).not.toContain(`create:${titlesCollection.name}`);
+    expect(missing.imported).toEqual([]);
+
+    const down = fakeClient({ documents: 4 });
+    down.client.collections = () => {
+      throw Object.assign(new Error("refused"), { code: "ECONNREFUSED" });
+    };
+    await expect(findTitles("made", undefined, 5, down.client as never)).rejects.toBeInstanceOf(CatalogError);
+    await expect(findTitles("made", undefined, 5, down.client as never)).rejects.toMatchObject({ code: "unavailable" });
+
+    const recovered = fakeClient({
+      documents: 2,
+      found: 1,
+      hits: [{ document: { slug: "made", name: "Made", kind: "movie", year: 2026 } }],
+    });
+    const again = await findTitles("made", undefined, 5, recovered.client as never);
+    expect(again.items.map((item) => item.slug)).toEqual(["made"]);
+    expect(again.items[0]?.poster).toEqual(["#6b3fa0", "#1b0f3a"]);
+  });
+
+  it("returns no coming-soon rows when the index has titles but none are eligible", async () => {
+    process.env.TYPESENSE_API_KEY = "test-key";
+    const { client, searches } = fakeClient({ documents: 4, found: 0, hits: [] });
+    const result = await findTitles("", undefined, 48, client as never, "coming-soon", { pageSize: 8 });
+    expect(result).toEqual({ items: [], total: 0 });
+    expect(searches[0]).toMatchObject({ filter_by: "comingSoon:=true" });
+  });
+
+  it("rejects an unusable year instead of ignoring it", async () => {
+    process.env.TYPESENSE_API_KEY = "test-key";
+    const { client, searches } = fakeClient({ documents: 4, found: 0, hits: [] });
+    await findTitles("", undefined, 48, client as never, "coming-soon", { year: "nope", pageSize: 8 });
+    expect(searches[0]?.filter_by).toContain("year:=-1");
+    await findTitles("", undefined, 48, client as never, "coming-soon", { year: "2010-1988", pageSize: 8 });
+    expect(searches[1]?.filter_by).toContain("year:=-1");
+  });
+});
+
+describe("planTitleFieldUpgrade", () => {
+  it("adds only missing optional fields and leaves a current schema alone", () => {
+    expect(planTitleFieldUpgrade([{ name: "slug" }, { name: "name" }, { name: "year" }]).map((field) => field.name)).toEqual([
+      "comingSoon",
+      "releaseDate",
+      "releaseOrdinal",
+    ]);
+    expect(
+      planTitleFieldUpgrade([{ name: "comingSoon" }, { name: "releaseDate" }, { name: "releaseOrdinal" }]),
+    ).toEqual([]);
+    expect(planTitleFieldUpgrade([{ name: "comingSoon" }]).map((field) => field.name)).toEqual(["releaseDate", "releaseOrdinal"]);
   });
 });

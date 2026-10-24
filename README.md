@@ -33,8 +33,9 @@ npm run search:index                     # load the sample catalog into Typesens
 npm run dev                              # http://localhost:3000, with hot reload
 ```
 
-Pages read the sample catalog in `src/lib/catalog.ts` until the Movies catalog card moves them to
-Postgres and Typesense, so `npm run dev` works even before the database is up.
+Without `TYPESENSE_API_KEY`, pages read the sample catalog in `src/lib/catalog.ts`. With that key set,
+catalog reads use Typesense and do not create or fill the collection; run `npm run search:index` for a
+local sample index. A configured failure stays an error instead of switching to sample titles.
 
 To run the whole site the way staging does, in containers:
 
