@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { FEATURED_MOVIES, FEATURED_SHOWS, HERO_IMAGE } from "@/components/marketing/figma-assets";
+import { TitleCard } from "@/components/TitleCard";
+import type { Title } from "@/lib/catalog";
+import { FEATURED_SHOWS, HERO_IMAGE } from "@/components/marketing/figma-assets";
 import { HomeFaq } from "./HomeFaq";
 import styles from "./home.module.css";
 
@@ -45,7 +47,7 @@ const BENEFITS = [
   },
 ];
 
-export function HomePage() {
+export function HomePage({ movies }: { movies: Title[] }) {
   return (
     <>
       <section className={styles.hero} aria-labelledby="home-hero-title">
@@ -99,16 +101,17 @@ export function HomePage() {
             See All Movies <Arrow />
           </Link>
         </div>
-        <div className={styles.movies}>
-          {FEATURED_MOVIES.map((movie) => (
-            <Link key={movie.title} href={`/product-type/movies?s=${encodeURIComponent(movie.title)}`} className={styles.movie}>
-              <span className={styles.poster}>
-                <img src={movie.src} alt={`${movie.title} poster`} />
-              </span>
-              <p className={styles.movieTitle}>{movie.title}</p>
-            </Link>
-          ))}
-        </div>
+        {movies.length > 0 ? (
+          <div className={styles.movies}>
+            {movies.map((movie) => <TitleCard key={movie.slug} title={movie} />)}
+          </div>
+        ) : (
+          <div className={styles.emptyMovies}>
+            <h3>No featured movies yet</h3>
+            <p>The movie catalog is empty right now.</p>
+            <Link href="/product-type/movies" className="btn">Browse movies</Link>
+          </div>
+        )}
       </section>
 
       <section className={`${styles.section} ${styles.shows}`} aria-labelledby="featured-shows-title">

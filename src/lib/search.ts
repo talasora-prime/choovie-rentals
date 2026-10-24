@@ -220,26 +220,31 @@ export async function findTitles(
   if (!process.env.TYPESENSE_API_KEY) {
     return selectTitles(titles, { query, format, audience, limit: size, ...options });
   }
-  const api = client ?? search();
-  if (client) await ensureTitlesIndexed(client);
-  else await ensureTitlesReady();
-  const fields = await indexedFields(api);
-  const q = query.trim();
-  const paging = Boolean(options.pageSize && options.pageSize > 0);
-  const perPage = paging ? Math.min(250, Math.max(1, Math.floor(options.pageSize ?? size))) : size;
-  const page = paging ? Math.max(1, Math.floor(options.page && Number.isFinite(options.page) ? options.page : 1)) : 1;
-  const filterBy = filterClause(format, audience, options, fields);
-  const sortBy = sortClause(options.orderby, q, fields);
-  const res = await api.collections(titlesCollection.name).documents().search({
-    q: q || "*",
-    query_by: "name",
-    prefix: true,
-    num_typos: q ? 1 : 0,
-    per_page: perPage,
-    page,
-    ...(filterBy ? { filter_by: filterBy } : {}),
-    ...(sortBy ? { sort_by: sortBy } : {}),
-  });
-  const items = readHits(res);
-  return { items, total: res.found ?? items.length };
+  try {
+    const api = client ?? search();
+    if (client) await ensureTitlesIndexed(client);
+    else await ensureTitlesReady();
+    const fields = await indexedFields(api);
+    const q = query.trim();
+    const paging = Boolean(options.pageSize && options.pageSize > 0);
+    const perPage = paging ? Math.min(250, Math.max(1, Math.floor(options.pageSize ?? size))) : size;
+    const page = paging ? Math.max(1, Math.floor(options.page && Number.isFinite(options.page) ? options.page : 1)) : 1;
+    const filterBy = filterClause(format, audience, options, fields);
+    const sortBy = sortClause(options.orderby, q, fields);
+    const res = await api.collections(titlesCollection.name).documents().search({
+      q: q || "*",
+      query_by: "name",
+      prefix: true,
+      num_typos: q ? 1 : 0,
+      per_page: perPage,
+      page,
+      ...(filterBy ? { filter_by: filterBy } : {}),
+      ...(sortBy ? { sort_by: sortBy } : {}),
+    });
+    const items = readHits(res);
+    return { items, total: res.found ?? items.length };
+  } catch (error) {
+    if (client || process.env.NODE_ENV !== "development") throw error;
+    return selectTitles(titles, { query, format, audience, limit: size, ...options });
+  }
 }
