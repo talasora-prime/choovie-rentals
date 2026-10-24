@@ -31,6 +31,12 @@ export async function receiveAccountWebhook(event: AccountStripeEvent): Promise<
   if (!event.id.startsWith("evt_")) return { updated: false, duplicate: false };
   if (await alreadyProcessed(event.id)) return { updated: false, duplicate: true };
 
+  if (event.type === "checkout.session.completed" || event.type === "customer.subscription.created") {
+    const result = await applyStripeSubscriptionEvent(event);
+    await rememberEvent(event.id, event.type);
+    return { updated: result.updated, duplicate: false };
+  }
+
   if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
     const result = await applyStripeSubscriptionEvent(event);
     await rememberEvent(event.id, event.type);

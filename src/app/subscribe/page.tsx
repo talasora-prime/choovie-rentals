@@ -76,10 +76,11 @@ export function SubscribePlans({ price = "monthly" }: { price?: "monthly" | "fir
                   ))}
                 </ul>
               </div>
-              <Link href={`/my-account?plan=${plan.slug}`} className={`btn ${styles.cta}`}>
-                Get This Plan
-                <ArrowRight size={16} aria-hidden="true" />
-              </Link>
+              <form action="/api/subscribe" method="post">
+                <input type="hidden" name="plan" value={plan.slug} />
+                {price === "first-month" ? <input type="hidden" name="discount" value="20off" /> : null}
+                <button type="submit" className={`btn ${styles.cta}`}>Get This Plan <ArrowRight size={16} aria-hidden="true" /></button>
+              </form>
             </article>
           ))}
         </div>
