@@ -26,7 +26,17 @@ async function main() {
   for (const t of titles) {
     const [row] = await database
       .insert(titlesTable)
-      .values({ slug: t.slug, name: t.name, kind: t.kind, year: t.year, synopsis: t.synopsis, rating: t.rating, genres: t.genres })
+      .values({
+        slug: t.slug,
+        name: t.name,
+        kind: t.kind,
+        year: t.year,
+        synopsis: t.synopsis,
+        rating: t.rating,
+        genres: t.genres,
+        comingSoon: t.comingSoon === true,
+        releaseDate: t.releaseDate ? new Date(`${t.releaseDate}T00:00:00.000Z`) : null,
+      })
       .onConflictDoNothing()
       .returning({ id: titlesTable.id });
     if (row) await database.insert(discs).values(t.formats.map((format) => ({ titleId: row.id, format })));
