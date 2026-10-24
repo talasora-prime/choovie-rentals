@@ -1,0 +1,10 @@
+{
+  "method": "Guest HTTP GET via Python urllib; body inspected for only Next/font-error/Laravel markers, not persisted",
+  "process": {"pid": 734952, "cwd": "/mnt/storage_pool/Projects/choovie-rentals", "url": "http://localhost:3000", "ownership": "Existing process reused by parent instruction after verified cwd; not started or stopped by baseline reviewer"},
+  "observations": [
+    {"time": "2026-10-23T22:05:57.230737+00:00", "url": "http://localhost:3000/", "status": 500, "contentType": "text/html; charset=utf-8", "nextMarker": true, "fontModuleError": true, "laravelMarker": false, "bodyCharacters": 6672},
+    {"time": "2026-10-23T22:06:03.793224+00:00", "url": "http://localhost:3000/product-type/movies", "status": 500, "contentType": "text/html; charset=utf-8", "nextMarker": true, "fontModuleError": true, "laravelMarker": false, "bodyCharacters": 6672},
+    {"time": "2026-10-23T22:06:04.177697+00:00", "url": "http://localhost:3000/subscribe", "status": 500, "contentType": "text/html; charset=utf-8", "nextMarker": true, "fontModuleError": true, "laravelMarker": false, "bodyCharacters": 6672}
+  ],
+  "failedOwnedLaunch": {"command": "npm run dev -- --port 3100", "cwd": "/mnt/storage_pool/Projects/choovie-rentals", "jobId": "job-2", "exitCode": 1, "reason": "Existing Next dev server PID734952 holds this repository dev lock; no process killed, no config changed"}
+}

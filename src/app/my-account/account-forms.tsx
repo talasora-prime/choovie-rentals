@@ -10,7 +10,7 @@ import type { SessionMember } from "@/lib/account/member";
 import { emailError, passwordError, usernameError } from "@/lib/auth/identifiers";
 import { AccountIcon } from "./account-icon";
 import { useRetainOnError } from "./retain-form";
-import { accountFieldClass, accountLabelClass, accountPanelClass } from "./ui";
+import { accountFieldClass, accountLabelClass, accountMotionClass, accountPanelClass } from "./ui";
 
 const countries = ["United States", "Canada", "United Kingdom", "Australia"];
 
@@ -149,10 +149,10 @@ function FormActions({ pending, pendingText, state, cancelHref }: { pending: boo
       <div className="grid gap-3">
         <Feedback state={state} pending={pending} pendingText={pendingText} />
         <div className="flex flex-wrap items-center justify-end gap-3">
-          <Link href={cancelHref} className="inline-flex h-11 items-center justify-center rounded-lg border border-white/15 bg-[#03002b] px-6 text-sm font-medium text-white">
+          <Link href={cancelHref} className={`inline-flex h-11 items-center justify-center rounded-lg border border-white/15 bg-[#03002b] px-6 text-sm font-medium text-white hover:border-[#ce9143] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] active:scale-[0.98] ${accountMotionClass}`}>
             Cancel
           </Link>
-          <button type="submit" className="btn h-11 justify-center rounded px-6" disabled={pending} aria-busy={pending}>
+          <button type="submit" className={`btn h-11 justify-center rounded px-6 hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 ${accountMotionClass}`} disabled={pending} aria-busy={pending}>
             Save changes
           </button>
         </div>

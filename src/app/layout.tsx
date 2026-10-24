@@ -1,22 +1,38 @@
 import type { Metadata } from "next";
-import { Libre_Franklin, Sora } from "next/font/google";
+import localFont from "next/font/local";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { readHeaderAccountLink } from "@/lib/account/member";
 import "./globals.css";
 
-const libreFranklin = Libre_Franklin({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const libreFranklin = localFont({
+  src: "../../public/figma/fonts/libre-franklin-latin.woff2",
   variable: "--font-libre",
   display: "swap",
+  weight: "100 900",
+  style: "normal",
+  adjustFontFallback: "Arial",
+  fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
 });
 
-const sora = Sora({
-  subsets: ["latin"],
-  weight: ["300", "400", "600", "700"],
+const sora = localFont({
+  src: "../../public/figma/fonts/sora-latin.woff2",
   variable: "--font-sora",
   display: "swap",
+  weight: "100 800",
+  style: "normal",
+  adjustFontFallback: "Arial",
+  fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
+});
+
+const inter = localFont({
+  src: "../../public/figma/fonts/inter-latin.woff2",
+  variable: "--font-inter",
+  display: "swap",
+  weight: "100 900",
+  style: "normal",
+  adjustFontFallback: "Arial",
+  fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
 });
 
 export const metadata: Metadata = {
@@ -31,7 +47,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // The cart slice wires getHeaderCartCount. Until then the badge stays at zero.
   const cartCount = 0;
   return (
-    <html lang="en" className={`${libreFranklin.variable} ${sora.variable}`}>
+    <html lang="en" className={`${libreFranklin.variable} ${sora.variable} ${inter.variable}`}>
       <body className="flex min-h-dvh flex-col">
         <SiteHeader accountLabel={link.label} signedIn={link.signedIn} cartCount={cartCount} />
         <main className="min-w-0 flex-1">{children}</main>

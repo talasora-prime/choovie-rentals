@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { AddressRecord } from "@/lib/account/addresses";
 import { AccountIcon } from "./account-icon";
+import { accountMotionClass } from "./ui";
 
 function AddressLines({ address }: { address: AddressRecord }) {
   return (
@@ -56,7 +57,7 @@ function Panel({ kind, address }: { kind: "billing" | "shipping"; address: Addre
           <p className="text-sm font-light leading-[23px] text-[#c2bfd0]">You have not set up this type of address yet.</p>
         </div>
       )}
-      <Link href={href} className="btn mt-auto h-[52px] justify-center rounded-lg">
+      <Link href={href} className={`btn mt-auto h-[52px] justify-center rounded-lg hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] active:scale-[0.98] ${accountMotionClass}`}>
         {address ? `Edit ${kind} address` : `Add ${kind} address`}
       </Link>
     </article>

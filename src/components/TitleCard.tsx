@@ -1,32 +1,39 @@
 import Link from "next/link";
 import type { Title } from "@/lib/catalog";
+import { Artwork } from "@/components/marketing/Artwork";
+import { posterForTitle } from "@/components/marketing/figma-assets";
 
 export function Poster({ title, className = "" }: { title: Title; className?: string }) {
+  const src = posterForTitle(title.name, title.year);
   return (
-    <span
-      className={`flex aspect-[2/3] items-end break-words rounded-md p-3 text-sm font-semibold shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)] ${className}`}
-      style={{ background: `linear-gradient(160deg, ${title.poster[0]}, ${title.poster[1]})` }}
-    >
-      {title.name}
+    <span className={["title-poster", className].filter(Boolean).join(" ")}>
+      <Artwork
+        src={src}
+        alt={src ? `${title.name} poster` : ""}
+        title={title.name}
+      />
     </span>
   );
 }
 
-/** The catalog's card: poster, title and year, formats, runtime, rating, More Info. */
+/** The catalog's card: poster, title and year, synopsis, rental price, formats, runtime, rating, genres, and More Info. */
 export function TitleCard({ title }: { title: Title }) {
   return (
-    <article className="grid gap-3">
-      <Link href={`/product/${title.slug}`}>
+    <article className="grid min-w-0 gap-3">
+      <Link href={`/product/${title.slug}`} aria-label={`${title.name} poster`}>
         <Poster title={title} />
       </Link>
-      <div className="grid gap-1">
+      <div className="grid min-w-0 gap-2">
         <h3 className="break-words font-semibold">
-          {title.name} <span className="font-normal text-muted">({title.year})</span>
+          {title.name}
+          {title.year > 0 ? <span className="font-normal text-muted"> ({title.year})</span> : null}
         </h3>
-        <p className="break-words text-xs text-muted">
-          {title.formats.join(", ")} · {title.runtime} · {title.rating}
+        {title.synopsis ? <p className="line-clamp-3 break-words text-sm leading-6 text-white/80">{title.synopsis}</p> : null}
+        <p className="text-sm font-semibold text-gold">$0.00</p>
+        <p className="break-words text-xs leading-5 text-muted">
+          {[title.formats.join(", "), title.runtime, title.rating, title.genres.join(", ")].filter(Boolean).join(" · ")}
         </p>
-        <Link href={`/product/${title.slug}`} className="text-sm font-semibold text-gold hover:text-gold-soft">
+        <Link href={`/product/${title.slug}`} className="w-fit text-sm font-semibold text-gold hover:text-gold-soft">
           More Info
         </Link>
       </div>

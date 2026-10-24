@@ -1,5 +1,6 @@
 // A small sample catalog so every page renders before the database is wired in.
 // The Movies catalog card swaps these for Postgres and Typesense. Titles are placeholders.
+import { featuredMovies } from "./featured-movies";
 
 export type Format = "4K UHD" | "Blu-Ray" | "Blu-Ray + Blu-Ray 3D" | "DVD";
 
@@ -13,22 +14,25 @@ export type Title = {
   runtime: string;
   genres: string[];
   formats: Format[];
+  director?: string;
+  cast?: string[];
   /** Poster stand-in: two colours for a gradient until real posters are stored. */
   poster: [string, string];
 };
 
-export const titles: Title[] = [
+export const titles: Title[] = [...featuredMovies,
   {
     slug: "made",
     name: "Made",
     kind: "movie",
-    year: 2026,
-    synopsis: "Sample synopsis. Replace with the title's real synopsis from the catalog import.",
-    rating: "PG-13",
-    runtime: "1h 52m",
-    genres: ["Drama"],
-    formats: ["4K UHD", "Blu-Ray", "DVD"],
-    poster: ["#6b3fa0", "#1b0f3a"],
+    year: 2001,
+    synopsis: "Two aspiring boxers and lifelong friends become involved in a money-laundering scheme.",
+    rating: "R",
+    runtime: "1h 35m",
+    genres: ["Comedy", "Crime", "Drama"],
+    formats: ["4K UHD", "Blu-Ray"],
+    director: "Jon Favreau",
+    cast: ["Vince Vaughn", "Jon Favreau", "Sean Combs"],
   },
   {
     slug: "night-harbor",

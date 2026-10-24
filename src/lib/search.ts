@@ -124,25 +124,31 @@ export async function findTitles(
     const hits = searchTitles(query, format);
     return { items: hits.slice(0, size), total: hits.length };
   }
-  const api = client ?? search();
-  if (client) await ensureTitlesIndexed(client);
-  else await ensureTitlesReady();
-  const q = query.trim();
-  const res = await api
-    .collections(titlesCollection.name)
-    .documents()
-    .search({
-      q: q || "*",
-      query_by: "name",
-      prefix: true,
-      num_typos: q ? 1 : 0,
-      per_page: size,
-      ...(format ? { filter_by: `formats:=\`${format.replaceAll("`", "")}\`` } : {}),
-      ...(q ? {} : { sort_by: "year:desc" }),
+  try {
+    const api = client ?? search();
+    if (client) await ensureTitlesIndexed(client);
+    else await ensureTitlesReady();
+    const q = query.trim();
+    const res = await api
+      .collections(titlesCollection.name)
+      .documents()
+      .search({
+        q: q || "*",
+        query_by: "name",
+        prefix: true,
+        num_typos: q ? 1 : 0,
+        per_page: size,
+        ...(format ? { filter_by: `formats:=\`${format.replaceAll("`", "")}\`` } : {}),
+        ...(q ? {} : { sort_by: "year:desc" }),
+      });
+    const items = (res.hits ?? []).flatMap((hit) => {
+      const title = toTitle(hit.document as Record<string, unknown> | undefined);
+      return title ? [title] : [];
     });
-  const items = (res.hits ?? []).flatMap((hit) => {
-    const title = toTitle(hit.document as Record<string, unknown> | undefined);
-    return title ? [title] : [];
-  });
-  return { items, total: res.found ?? items.length };
+    return { items, total: res.found ?? items.length };
+  } catch (error) {
+    if (client || process.env.NODE_ENV !== "development") throw error;
+    const hits = searchTitles(query, format);
+    return { items: hits.slice(0, size), total: hits.length };
+  }
 }
