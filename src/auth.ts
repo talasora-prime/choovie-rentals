@@ -21,6 +21,10 @@ declare module "@auth/core/jwt" {
   }
 }
 
+if (process.env.NODE_ENV === "development" && !process.env.AUTH_SECRET) {
+  process.env.AUTH_SECRET = "choovie-local-development-secret";
+}
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   session: { strategy: "jwt", maxAge: REMEMBER_MAX_AGE_SECONDS },

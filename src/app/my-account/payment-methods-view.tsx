@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { PaymentMethodRecord } from "@/lib/account/payment-methods";
 import { AccountIcon } from "./account-icon";
+import { accountMotionClass } from "./ui";
 
 export function PaymentMethodsView({ methods }: { methods: PaymentMethodRecord[] }) {
   return (
@@ -19,7 +20,7 @@ export function PaymentMethodsView({ methods }: { methods: PaymentMethodRecord[]
           <div className="grid gap-4 py-4">
             <p className="text-[22px] font-semibold leading-[30px]">No saved methods found.</p>
             <p className="text-sm font-light leading-[23px] text-muted">Add a credit or debit card for future payments.</p>
-            <Link href="/my-account/payment-methods/add" className="btn h-[46px] w-full justify-center rounded sm:w-fit">
+            <Link href="/my-account/payment-methods/add" className={`btn h-[46px] w-full justify-center rounded hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] active:scale-[0.98] sm:w-fit ${accountMotionClass}`}>
               Add payment method
             </Link>
           </div>
@@ -39,7 +40,7 @@ export function PaymentMethodsView({ methods }: { methods: PaymentMethodRecord[]
                 </li>
               ))}
             </ul>
-            <Link href="/my-account/payment-methods/add" className="btn h-[46px] w-full justify-center rounded sm:w-fit">
+            <Link href="/my-account/payment-methods/add" className={`btn h-[46px] w-full justify-center rounded hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] active:scale-[0.98] sm:w-fit ${accountMotionClass}`}>
               Add payment method
             </Link>
           </div>

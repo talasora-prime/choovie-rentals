@@ -12,11 +12,6 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-vi.mock("next/font/google", () => ({
-  Inter: () => ({ variable: "font-auth-inter", className: "font-auth-inter" }),
-  Libre_Franklin: () => ({ variable: "font-auth-libre", className: "font-auth-libre" }),
-  Sora: () => ({ variable: "font-sora", className: "font-sora" }),
-}));
 
 import { AddPaymentForm, AddressForm, DetailsForm } from "../../app/my-account/account-forms";
 import { addressSavedNotice, AddressesView } from "../../app/my-account/addresses-view";

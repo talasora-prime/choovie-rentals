@@ -1,0 +1,152 @@
+{
+  "verifiedAt": "2026-10-23T22:16:35.274826+00:00",
+  "browser": "Chrome/153.0.8010.36",
+  "evidenceIntegrity": "9/9 actual PNGs decode and match recorded hashes, viewport dimensions, current URL, visible error state and document HTTP500",
+  "guestUiQa": "INCONCLUSIVE: build error prevents application review",
+  "files": [
+    {
+      "file": "home-390.png",
+      "pngVerified": true,
+      "dimensions": [
+        390,
+        844
+      ],
+      "hashMatches": true,
+      "currentUrlVerified": true,
+      "errorStateVerified": true,
+      "httpStatus": 500,
+      "pageLevelOverflow": false,
+      "consoleErrors": 4,
+      "exceptions": 1,
+      "focusSamples": 3
+    },
+    {
+      "file": "home-768.png",
+      "pngVerified": true,
+      "dimensions": [
+        768,
+        1024
+      ],
+      "hashMatches": true,
+      "currentUrlVerified": true,
+      "errorStateVerified": true,
+      "httpStatus": 500,
+      "pageLevelOverflow": false,
+      "consoleErrors": 3,
+      "exceptions": 1,
+      "focusSamples": 3
+    },
+    {
+      "file": "home-1440.png",
+      "pngVerified": true,
+      "dimensions": [
+        1440,
+        1000
+      ],
+      "hashMatches": true,
+      "currentUrlVerified": true,
+      "errorStateVerified": true,
+      "httpStatus": 500,
+      "pageLevelOverflow": false,
+      "consoleErrors": 3,
+      "exceptions": 1,
+      "focusSamples": 3
+    },
+    {
+      "file": "movies-390.png",
+      "pngVerified": true,
+      "dimensions": [
+        390,
+        844
+      ],
+      "hashMatches": true,
+      "currentUrlVerified": true,
+      "errorStateVerified": true,
+      "httpStatus": 500,
+      "pageLevelOverflow": false,
+      "consoleErrors": 3,
+      "exceptions": 1,
+      "focusSamples": 3
+    },
+    {
+      "file": "movies-768.png",
+      "pngVerified": true,
+      "dimensions": [
+        768,
+        1024
+      ],
+      "hashMatches": true,
+      "currentUrlVerified": true,
+      "errorStateVerified": true,
+      "httpStatus": 500,
+      "pageLevelOverflow": false,
+      "consoleErrors": 3,
+      "exceptions": 1,
+      "focusSamples": 3
+    },
+    {
+      "file": "movies-1440.png",
+      "pngVerified": true,
+      "dimensions": [
+        1440,
+        1000
+      ],
+      "hashMatches": true,
+      "currentUrlVerified": true,
+      "errorStateVerified": true,
+      "httpStatus": 500,
+      "pageLevelOverflow": false,
+      "consoleErrors": 3,
+      "exceptions": 1,
+      "focusSamples": 3
+    },
+    {
+      "file": "subscribe-390.png",
+      "pngVerified": true,
+      "dimensions": [
+        390,
+        844
+      ],
+      "hashMatches": true,
+      "currentUrlVerified": true,
+      "errorStateVerified": true,
+      "httpStatus": 500,
+      "pageLevelOverflow": false,
+      "consoleErrors": 3,
+      "exceptions": 1,
+      "focusSamples": 3
+    },
+    {
+      "file": "subscribe-768.png",
+      "pngVerified": true,
+      "dimensions": [
+        768,
+        1024
+      ],
+      "hashMatches": true,
+      "currentUrlVerified": true,
+      "errorStateVerified": true,
+      "httpStatus": 500,
+      "pageLevelOverflow": false,
+      "consoleErrors": 3,
+      "exceptions": 1,
+      "focusSamples": 3
+    },
+    {
+      "file": "subscribe-1440.png",
+      "pngVerified": true,
+      "dimensions": [
+        1440,
+        1000
+      ],
+      "hashMatches": true,
+      "currentUrlVerified": true,
+      "errorStateVerified": true,
+      "httpStatus": 500,
+      "pageLevelOverflow": false,
+      "consoleErrors": 8,
+      "exceptions": 1,
+      "focusSamples": 3
+    }
+  ]
+}

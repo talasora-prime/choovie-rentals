@@ -1,5 +1,6 @@
 // A small sample catalog so every page renders before the database is wired in.
 // The Movies catalog card swaps these for Postgres and Typesense. Titles are placeholders.
+import { featuredMovies } from "./featured-movies";
 
 export type Format = "4K UHD" | "Blu-Ray" | "Blu-Ray + Blu-Ray 3D" | "DVD";
 
@@ -14,6 +15,10 @@ export type Title = {
   runtime: string;
   genres: string[];
   formats: Format[];
+  sound?: string;
+  boutique?: string;
+  director?: string;
+  cast?: string[];
   /** Poster stand-in: two colours for a gradient until real posters are stored. */
   poster: [string, string];
   /** Supplied demo catalog date, YYYY-MM-DD. Not the film's release date. */
@@ -33,7 +38,7 @@ export type Title = {
   related?: string[];
 };
 
-export const titles: Title[] = [
+export const titles: Title[] = [...featuredMovies,
   {
     slug: "made",
     name: "Made",
@@ -45,6 +50,7 @@ export const titles: Title[] = [
     runtime: "1h 35m",
     genres: ["Comedy", "Crime", "Drama"],
     formats: ["4K UHD", "Blu-Ray"],
+
     poster: ["#6b3fa0", "#1b0f3a"],
     catalogDate: "2026-09-15",
     sound: "TBA",
@@ -322,6 +328,6 @@ export function findTitle(slug: string) {
 export function searchTitles(query: string, format?: string) {
   const q = query.trim().toLowerCase();
   return titles.filter(
-    (t) => (!q || t.name.toLowerCase().includes(q)) && (!format || t.formats.includes(format as Format)),
+    (title) => (!q || title.name.toLowerCase().includes(q)) && (!format || title.formats.includes(format as Format)),
   );
 }

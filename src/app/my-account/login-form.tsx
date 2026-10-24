@@ -84,17 +84,17 @@ export function LoginForm({
         <FieldMessage id="login-password-error" message={passwordMessage} />
       </div>
       <div className="flex items-center justify-between gap-3 text-xs">
-        <label htmlFor="login-remember" className="inline-flex items-center gap-2 font-light leading-4 text-[#d5c4af] [font-family:var(--font-auth-libre),ui-sans-serif,sans-serif]">
+        <label htmlFor="login-remember" className="inline-flex items-center gap-2 font-light leading-4 text-[#d5c4af] [font-family:var(--font-libre),ui-sans-serif,sans-serif]">
           <input
             id="login-remember"
             name="remember"
             type="checkbox"
             value="1"
-            className="size-4 shrink-0 appearance-none rounded-[2.5px] border-2 border-[#ce9143] bg-transparent checked:border-[#ce9143] checked:bg-[#ce9143] checked:bg-[length:10px_10px] checked:bg-center checked:bg-no-repeat checked:[background-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 12 12%22%3E%3Cpath fill=%22none%22 stroke=%22%23694500%22 stroke-width=%222%22 d=%22M2 6.2 4.6 9 10 3%22/%3E%3C/svg%3E')]"
+            className="size-4 shrink-0 appearance-none rounded-[2.5px] border-2 border-[#ce9143] bg-transparent transition-[background-color,border-color] duration-200 ease-out checked:border-[#ce9143] checked:bg-[#ce9143] checked:bg-[length:10px_10px] checked:bg-center checked:bg-no-repeat checked:[background-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 12 12%22%3E%3Cpath fill=%22none%22 stroke=%22%23694500%22 stroke-width=%222%22 d=%22M2 6.2 4.6 9 10 3%22/%3E%3C/svg%3E')] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] motion-reduce:transition-none"
           />
           Remember me
         </label>
-        <a href={authHref("/my-account/lost-password", plan, nextPath)} className="font-normal leading-4 text-[#feba55] [font-family:var(--font-auth-libre),ui-sans-serif,sans-serif]">
+        <a href={authHref("/my-account/lost-password", plan, nextPath)} className="font-normal leading-4 text-[#feba55] underline-offset-2 transition-colors duration-200 ease-out hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] motion-reduce:transition-none [font-family:var(--font-libre),ui-sans-serif,sans-serif]">
           Forgot password?
         </a>
       </div>
