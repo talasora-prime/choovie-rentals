@@ -1,4 +1,5 @@
 import { ResendSender } from "./resend";
+import { SmtpConfigError, SmtpSender, smtpConfigFromEnv } from "./smtp";
 
 /** Provider-neutral outgoing email. */
 export type EmailMessage = {
@@ -29,7 +30,19 @@ export function setEmailSender(sender: EmailSender | null | undefined): void {
   override = sender;
 }
 
+const ALLOWED_PROVIDERS = ["resend", "smtp", "none", "fake"] as const;
+
+/** Printable, length-capped copy of the provider name for logs (it is a selector, not a secret). */
+function safeProviderLabel(value: string): string {
+  return value.replace(/[^\x20-\x7e]/g, "?").replace(/"/g, "'").slice(0, 32);
+}
+
 const warned = new Set<string>();
+function errorOnce(message: string): void {
+  if (warned.has(message)) return;
+  warned.add(message);
+  console.error(message);
+}
 function warnOnce(message: string): void {
   if (warned.has(message)) return;
   warned.add(message);
@@ -42,8 +55,10 @@ function warnOnce(message: string): void {
  * EMAIL_PROVIDER:
  * - unset/empty: "resend" when RESEND_API_KEY is set, otherwise no sender.
  * - "resend": needs RESEND_API_KEY and EMAIL_FROM, otherwise no sender.
+ * - "smtp": needs SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and EMAIL_FROM, otherwise no sender
+ *   plus a warning naming the missing variables (never their values). See ./smtp.ts.
  * - "none" or "fake": no sender. A fake sender is only available to tests via setEmailSender.
- * - anything else: no sender, plus a server-side warning.
+ * - anything else: no sender, plus a server-side console.error naming the bad value and the allowed values.
  */
 export function emailSender(): EmailSender | null {
   if (override !== undefined) return override;
@@ -62,6 +77,16 @@ export function emailSender(): EmailSender | null {
         return null;
       }
       return new ResendSender(apiKey, from);
+    case "smtp":
+      try {
+        return new SmtpSender(smtpConfigFromEnv());
+      } catch (err) {
+        if (err instanceof SmtpConfigError) {
+          warnOnce(`${err.message} No email will be sent.`);
+          return null;
+        }
+        throw err;
+      }
     case "none":
       return null;
     case "fake":
@@ -70,7 +95,9 @@ export function emailSender(): EmailSender | null {
       }
       return null;
     default:
-      warnOnce("EMAIL_PROVIDER is set to an unrecognized value (allowed: resend, none, fake). No email will be sent.");
+      errorOnce(
+        `EMAIL_PROVIDER has an unrecognized value "${safeProviderLabel(provider)}" (allowed: ${ALLOWED_PROVIDERS.join(", ")}). No email will be sent.`,
+      );
       return null;
   }
 }
