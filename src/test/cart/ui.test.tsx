@@ -121,6 +121,37 @@ describe("cart page", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("tells the shopper when the cart update finishes, and does not stack messages", async () => {
+    await addCartLine({ memberId: FIXTURE_MEMBER_ID, slug: "made", format: "Blu-Ray" }, rental);
+    let release: (value: { ok: boolean; json: () => Promise<unknown> }) => void = () => {};
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<{ ok: boolean; json: () => Promise<unknown> }>((resolve) => {
+          release = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(await CartPage());
+    const button = screen.getByRole("button", { name: "Update cart" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(screen.getByRole("button", { name: "Updating cart…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Updating cart…" })).toHaveAttribute("aria-busy", "true");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    release({ ok: true, json: async () => ({ count: 1 }) });
+    expect(await screen.findByRole("status")).toHaveTextContent("Cart updated.");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Update cart" })).toBeEnabled();
+
+    fetchMock.mockImplementationOnce(async () => ({ ok: false, json: async () => ({ error: "nope" }) }));
+    fireEvent.click(screen.getByRole("button", { name: "Update cart" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The cart could not be updated. Try again.");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it("shows an error and leaves the line when removal fails", async () => {
     await addCartLine({ memberId: FIXTURE_MEMBER_ID, slug: "made", format: "Blu-Ray" }, rental);
     vi.stubGlobal(
@@ -135,6 +166,19 @@ describe("cart page", () => {
 });
 
 describe("checkout page", () => {
+  it("renders checkout when crypto.randomUUID is missing", async () => {
+    await addCartLine({ memberId: FIXTURE_MEMBER_ID, slug: "paper-moons", format: "DVD" }, rental);
+    const randomUUID = globalThis.crypto.randomUUID;
+    Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: undefined });
+    try {
+      render(await CheckoutPage());
+      expect(screen.getByRole("heading", { name: "Checkout" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Place order" })).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: randomUUID });
+    }
+  });
+
   it("sends an empty checkout back to the cart", async () => {
     await expect(CheckoutPage()).rejects.toThrow(/REDIRECT \/cart/);
   });

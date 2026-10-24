@@ -20,6 +20,21 @@ const cardClass = "rounded-xl border border-line bg-panel p-4 sm:p-5";
 
 type Draft = PostalAddress;
 
+/** Idempotency key for this checkout. randomUUID is missing on plain HTTP origins that are not localhost. */
+function createIdempotencyKey(): string {
+  const webCrypto = globalThis.crypto;
+  if (webCrypto && typeof webCrypto.randomUUID === "function") return webCrypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (webCrypto && typeof webCrypto.getRandomValues === "function") webCrypto.getRandomValues(bytes);
+  else {
+    for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 function blankAddress(): Draft {
   return {
     fullName: "",
@@ -263,7 +278,7 @@ export function CheckoutForm({
   const formId = useId();
   const alertRef = useRef<HTMLParagraphElement>(null);
   const submitting = useRef(false);
-  const [idempotencyKey] = useState(() => resume?.idempotencyKey ?? crypto.randomUUID());
+  const [idempotencyKey] = useState(() => resume?.idempotencyKey ?? createIdempotencyKey());
   const [billing, setBilling] = useState<Draft>(initialBilling ?? blankAddress());
   const [delivery, setDelivery] = useState<Draft>(initialDelivery ?? blankAddress());
   const [differentAddress, setDifferentAddress] = useState(() => {
