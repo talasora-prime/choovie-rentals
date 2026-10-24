@@ -88,8 +88,10 @@ describe("ensureTitlesIndexed", () => {
 
 describe("findTitles", () => {
   it("searches the sample catalog when Typesense is not configured", async () => {
-    const result = await findTitles("bridge");
-    expect(result.items.map((item) => item.name)).toEqual([]);
+    const absent = await findTitles("not-in-this-sample");
+    expect(absent.items).toEqual([]);
+    const bridge = await findTitles("bridge");
+    expect(bridge.items.map((item) => item.name)).toEqual(["A Bridge Too Far"]);
     const made = await findTitles("made");
     expect(made.items.map((item) => item.name)).toEqual(["Made"]);
     expect(made.total).toBe(1);
