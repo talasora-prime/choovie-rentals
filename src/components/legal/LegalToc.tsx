@@ -3,7 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { List } from "lucide-react";
 
-export type TocItem = { id: string; label: string };
+export type TocItem = {
+  id: string;
+  label: string;
+  /** Shorter chip shown on small screens. The full label stays on desktop. */
+  shortLabel?: string;
+  /** Drop this entry from the horizontal chip row. It stays in the desktop list. */
+  mobileHidden?: boolean;
+};
 
 // A section is "current" once its top edge passes this line (px from the top of
 // the window). Keep it a bit larger than the sections' scroll-mt-24 (96px) so a
@@ -83,21 +90,21 @@ export function LegalToc({ items }: { items: TocItem[] }) {
   }, [active]);
 
   return (
-      <nav aria-label="Table of contents" className="min-w-0 rounded-xl border border-line bg-panel/90 p-4 lg:p-5">      
-      <div className="mb-3 flex items-center justify-between max-lg:flex-col max-lg:gap-1">        
+    <nav aria-label="Table of contents">
+      <div className="mb-3 flex items-center justify-between gap-3">
         <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gold">
-          <List size={14} aria-hidden="true" /> Table of contents
+          <List size={14} className="shrink-0" aria-hidden="true" /> Table of contents
         </p>
-        <span className="text-[11px] text-muted lg:hidden">Scroll horizontally →</span>
+        <span className="shrink-0 whitespace-nowrap text-[11px] text-muted lg:hidden">Scroll horizontally →</span>
       </div>
       <ul
         ref={listRef}
-          className="relative flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-col lg:gap-1 lg:overflow-visible"
-          >
+        className="relative flex min-w-0 gap-2.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-col lg:gap-1 lg:overflow-visible"
+      >
         {items.map((item) => {
           const isActive = active === item.id;
           return (
-            <li key={item.id} className="shrink-0">
+            <li key={item.id} className={item.mobileHidden ? "shrink-0 max-lg:hidden" : "shrink-0"}>
               <a
                 href={`#${item.id}`}
                 aria-current={isActive ? "location" : undefined}
@@ -106,13 +113,20 @@ export function LegalToc({ items }: { items: TocItem[] }) {
                   setActive(item.id);
                   armSettle();
                 }}
-                className={`block rounded-md border-l-2 px-3 py-1.5 text-sm leading-5 transition max-lg:whitespace-nowrap max-lg:rounded-full max-lg:border max-lg:border-l ${
+                className={`block rounded-md border-l-2 px-3 py-1.5 text-sm leading-5 transition max-lg:whitespace-nowrap max-lg:rounded-lg max-lg:border max-lg:border-l max-lg:px-[13px] max-lg:py-[7px] max-lg:text-xs max-lg:leading-4 ${
                   isActive
                     ? "border-gold bg-white/5 text-white max-lg:border-gold"
                     : "border-transparent text-muted hover:text-white max-lg:border-line"
                 }`}
               >
-                {item.label}
+                {item.shortLabel ? (
+                  <>
+                    <span className="lg:hidden">{item.shortLabel}</span>
+                    <span className="max-lg:hidden">{item.label}</span>
+                  </>
+                ) : (
+                  item.label
+                )}
               </a>
             </li>
           );

@@ -15,18 +15,18 @@ export function LegalSection({
     <section
       id={id}
       aria-labelledby={`${id}-heading`}
-      className="scroll-mt-24 rounded-2xl border border-line bg-panel/50 p-5 sm:p-8"
+      className="scroll-mt-24 rounded-2xl border border-line bg-panel/50 p-4 lg:p-8"
     >
-      <div className="flex items-center gap-3 max-lg:flex-col max-lg:text-center">
+      <div className="flex items-center gap-2.5 lg:gap-3">
         <span
           aria-hidden="true"
-          className="grid size-8 shrink-0 place-items-center rounded-lg border border-gold/30 bg-gold/10 text-sm font-bold text-gold"
+          className="grid size-6 shrink-0 place-items-center rounded-lg border border-gold/30 bg-gold/10 text-xs font-bold text-gold lg:size-8 lg:text-sm"
         >
           {n}
         </span>
-        <h2 id={`${id}-heading`} className="text-xl font-bold sm:text-2xl">{title}</h2>
+        <h2 id={`${id}-heading`} className="text-base font-bold leading-6 lg:text-2xl lg:leading-8">{title}</h2>
       </div>
-      <div className="mt-5 space-y-4 leading-7 text-white/80 max-lg:text-center">{children}</div>
+      <div className="mt-4 space-y-3 text-sm leading-6 text-white/80 lg:mt-5 lg:space-y-4 lg:text-base lg:leading-7">{children}</div>
     </section>
   );
 }
@@ -37,8 +37,8 @@ export function LegalList({ children }: { children: ReactNode }) {
 
 export function LegalRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <li className="flex gap-3 rounded-xl border border-line/60 bg-white/[0.04] p-4 max-lg:flex-col max-lg:items-center max-lg:gap-2 max-lg:text-center">
-      <span aria-hidden="true" className="mt-2.5 size-2 shrink-0 rounded-full bg-gold max-lg:mt-0" />
+    <li className="flex gap-3 rounded-xl border border-line/60 bg-white/[0.04] p-4">
+      <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-gold lg:mt-2.5 lg:size-2" />
       <p className="min-w-0 [overflow-wrap:anywhere]">
         <strong className="font-semibold text-white">{label}:</strong> {children}
       </p>
