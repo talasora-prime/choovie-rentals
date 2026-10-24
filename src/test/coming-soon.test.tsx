@@ -115,13 +115,26 @@ describe("coming soon ordering", () => {
 });
 
 describe("featured row", () => {
-  it("keeps the original movies and leaves coming soon titles in search", () => {
+  it("keeps movies that are not coming soon, including the title-page samples", () => {
     render(<Home />);
     const featured = within(document.getElementById("featured")!);
-    for (const name of ["Made (2026)", "Night Harbor (2025)", "Paper Moons (2024)", "The Long Field (2023)", "Signal (2026)", "Glasshouse (2022)"]) {
+    for (const name of [
+      "Made (2001)",
+      "Night Harbor (2025)",
+      "Paper Moons (2024)",
+      "The Long Field (2023)",
+      "Signal (2026)",
+      "Glasshouse (2022)",
+      "Johnny Handsome (1989)",
+      "Undisputed (2002)",
+      "Eddington (2025)",
+      "A Bridge Too Far (1977)",
+      "Night of the Juggler (1980)",
+      "Toy Story 5 (2026)",
+    ]) {
       expect(featured.getByRole("heading", { name })).toBeInTheDocument();
     }
-    expect(featured.getAllByRole("heading", { level: 3 })).toHaveLength(6);
+    expect(featured.getAllByRole("heading", { level: 3 })).toHaveLength(12);
     expect(screen.queryByRole("heading", { name: /Mutiny/ })).toBeNull();
     expect(screen.queryByAltText("Mutiny")).toBeNull();
     expect(screen.queryByAltText("Ice Cream Man")).toBeNull();
