@@ -8,6 +8,7 @@ import { STRIPE_TEST_NOT_CONFIGURED } from "@/lib/checkout/types";
 
 const refresh = vi.fn();
 const replace = vi.fn();
+const priorityProps = vi.hoisted(() => vi.fn());
 
 vi.mock("next/link", () => ({
   default: ({ href, className, children }: { href: string; className?: string; children?: ReactNode }) => (
@@ -22,20 +23,33 @@ vi.mock("@/components/cart/PriorityCard", () => ({
     onDeclined,
     billing,
     delivery,
+    autoFocus,
+    paymentIntentId,
+    idempotencyKey,
+    agreed,
   }: {
     onDeclined?: () => void;
     billing?: { fullName?: string; line1?: string };
     delivery?: { fullName?: string; line1?: string };
-  }) => (
-    <section>
-      <p>Test card</p>
-      <p>Card billing {billing?.fullName}</p>
-      <p>Card delivery {delivery?.line1}</p>
-      <button type="button" onClick={() => onDeclined?.()}>
-        Simulate decline
-      </button>
-    </section>
-  ),
+    autoFocus?: boolean;
+    paymentIntentId?: string;
+    idempotencyKey?: string;
+    agreed?: boolean;
+  }) => {
+    priorityProps({ autoFocus, paymentIntentId, idempotencyKey, agreed });
+    return (
+      <section>
+        <p>Test card</p>
+        <p>Card billing {billing?.fullName}</p>
+        <p>Card delivery {delivery?.line1}</p>
+        <p>Intent {paymentIntentId}</p>
+        <p>Terms {agreed ? "accepted" : "missing"}</p>
+        <button type="button" onClick={() => onDeclined?.()}>
+          Simulate decline
+        </button>
+      </section>
+    );
+  },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -57,6 +71,7 @@ beforeEach(() => {
   setCartMemberForTests(FIXTURE_MEMBER_ID);
   refresh.mockClear();
   replace.mockClear();
+  priorityProps.mockClear();
 });
 
 const billing = {
@@ -267,7 +282,11 @@ describe("checkout page", () => {
     const confirmed = await screen.findByRole("status");
     expect(confirmed).toHaveTextContent("Order Confirmed!");
     expect(confirmed).toHaveTextContent("Thank you for your purchase.");
+    expect(confirmed).toHaveTextContent("Order reference:");
     expect(confirmed).toHaveTextContent("order-1");
+    expect(confirmed.textContent).not.toContain("#order-1");
+    expect(confirmed.className).toContain("max-w-[672px]");
+    expect(confirmed.querySelector(".size-20")).not.toBeNull();
     expect(confirmed).toHaveTextContent("These discs have not been shipped. No email was sent.");
     await waitFor(() => expect(confirmed).toHaveFocus());
     expect(screen.getByRole("link", { name: "Go to Movie Queue" })).toHaveAttribute("href", "/movie-que");
@@ -354,19 +373,18 @@ describe("checkout page", () => {
     fireEvent.click(screen.getByRole("radio", { name: /USPS Priority Mail/ }));
     fireEvent.click(screen.getByRole("button", { name: "Place order" }));
     expect(await screen.findByText("Test card")).toBeInTheDocument();
+    expect(priorityProps).toHaveBeenLastCalledWith(expect.objectContaining({ autoFocus: false, paymentIntentId: "pi_test" }));
     expect(screen.queryByLabelText(/card number/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Place order" })).not.toBeInTheDocument();
   });
 
   it("keeps both addresses after a decline and blanks only the card", async () => {
     await addCartLine({ memberId: FIXTURE_MEMBER_ID, slug: "paper-moons", format: "DVD" }, rental);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => ({
-        ok: false,
-        json: async () => ({ code: "payment_required", clientSecret: "secret", paymentIntentId: "pi_test", error: "Confirm the test card" }),
-      })),
-    );
+    const fetchMock = vi.fn(async () => ({
+      ok: false,
+      json: async () => ({ code: "payment_required", clientSecret: "secret", paymentIntentId: "pi_test", error: "Confirm the test card" }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
     render(await CheckoutPage());
     fillCheckout();
     fireEvent.change(billingGroup().getByLabelText("Street address"), { target: { value: "9 Billing Lane" } });
@@ -375,24 +393,45 @@ describe("checkout page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Place order" }));
     expect(await screen.findByText("Card billing Ada Lovelace")).toBeInTheDocument();
     expect(screen.getByText("Card delivery 2 Compiler Way")).toBeInTheDocument();
+    const opened = priorityProps.mock.calls.at(-1)?.[0] as { idempotencyKey: string };
     fireEvent.click(screen.getByRole("button", { name: "Simulate decline" }));
     const declined = await screen.findByRole("alert");
     expect(declined).toHaveTextContent("Card Declined");
+    expect(declined).toHaveTextContent("Payment unsuccessful");
     expect(declined).toHaveTextContent("No charge was made, and no order was created.");
+    expect(declined.className).toContain("max-w-[576px]");
+    expect(declined.querySelector(".size-20")).not.toBeNull();
     expect(declined).toHaveFocus();
-    expect(screen.getByRole("button", { name: "Retry payment" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry payment +$4.99" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Use a different card" })).toBeInTheDocument();
     expect(screen.queryByText(/ERROR 000/)).not.toBeInTheDocument();
     expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
+    expect(screen.queryByText("256-bit Encrypted")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Lee Ty/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/card number/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Order Confirmed!" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Use a different card" }));
-    expect(await screen.findByText("Test card")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry payment +$4.99" }));
+    const payment = await screen.findByRole("region", { name: "Payment Options" });
+    await waitFor(() => expect(payment).toHaveFocus());
+    expect(screen.getByText("Intent pi_test")).toBeInTheDocument();
+    expect(screen.getByText("Terms accepted")).toBeInTheDocument();
+    expect(priorityProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({ autoFocus: true, paymentIntentId: "pi_test", idempotencyKey: opened.idempotencyKey, agreed: true }),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("radio", { name: /USPS Priority Mail/ })).toBeChecked();
+    expect(screen.getByLabelText("Order notes (optional)")).toHaveValue("Gate code 12");
     expect(billingGroup().getByLabelText("Street address")).toHaveValue("9 Billing Lane");
     expect(deliveryGroup().getByLabelText("Street address")).toHaveValue("2 Compiler Way");
+    fireEvent.click(screen.getByRole("button", { name: "Simulate decline" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Card Declined");
+    fireEvent.click(screen.getByRole("button", { name: "Use a different card" }));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Payment Options" })).toHaveFocus());
+    expect(screen.getByText("Intent pi_test")).toBeInTheDocument();
     expect(billingGroup().getByLabelText("Email")).toHaveValue("ada@example.com");
     expect(deliveryGroup().getByLabelText("Email")).toHaveValue("grace@example.com");
     expect(screen.queryByRole("alert", { name: "Card Declined" })).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("reloads the same order confirmation and ignores another member's id", async () => {
@@ -427,7 +466,9 @@ describe("checkout page", () => {
     render(await CheckoutPage({ searchParams: Promise.resolve({ order: id }) }));
     const confirmed = await screen.findByRole("status");
     expect(confirmed).toHaveTextContent("Order Confirmed!");
-    expect(confirmed).toHaveTextContent(id);
+    expect(confirmed).toHaveTextContent(`Order reference: ${id}`);
+    expect(confirmed.textContent).not.toContain(`#${id}`);
+    expect(confirmed.textContent).not.toContain("XXX-0000000");
     expect(confirmed).toHaveFocus();
     expect(screen.queryByText(/dispatched/i)).not.toBeInTheDocument();
 

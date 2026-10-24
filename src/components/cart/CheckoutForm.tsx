@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { Ban, ChevronRight, CircleCheck, Lock, ShieldCheck } from "lucide-react";
+import { ChevronRight, CircleCheck, CreditCard, Lock, ShieldCheck } from "lucide-react";
 import type { CartLine } from "@/lib/cart/types";
 import { dollars } from "@/lib/plans";
 import { PriorityCard } from "@/components/cart/PriorityCard";
@@ -173,14 +173,20 @@ function rememberOrder(orderId: string) {
 function OutcomeCard({
   titleId,
   title,
+  titleClassName,
   live,
+  widthClass,
   badge,
+  kicker,
   children,
 }: {
   titleId: string;
   title: string;
+  titleClassName: string;
   live: "status" | "alert";
+  widthClass: string;
   badge: ReactNode;
+  kicker?: ReactNode;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -191,16 +197,17 @@ function OutcomeCard({
     if (typeof node.scrollIntoView === "function") node.scrollIntoView({ block: "center" });
   }, []);
   return (
-    <section className="flex w-full justify-center px-4 py-10 sm:py-16 xl:px-28">
+    <section className="flex w-full justify-center px-4 py-10 sm:py-16">
       <div
         ref={ref}
         tabIndex={-1}
         role={live}
         aria-labelledby={titleId}
-        className="w-full max-w-lg rounded-xl border border-line bg-panel px-6 py-10 text-center outline-none"
+        className={`w-full rounded-2xl border border-[rgba(28,36,67,0.6)] bg-[#0d1226] px-6 py-10 text-center shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)] outline-none focus:outline-none focus-visible:!outline-none sm:px-10 ${widthClass}`}
       >
         {badge}
-        <h2 id={titleId} className="mt-5 text-3xl font-bold">
+        {kicker}
+        <h2 id={titleId} className={titleClassName}>
           {title}
         </h2>
         {children}
@@ -209,51 +216,86 @@ function OutcomeCard({
   );
 }
 
+function OutcomeBadge({ tone }: { tone: "confirmed" | "declined" }) {
+  const confirmed = tone === "confirmed";
+  return (
+    <div
+      className={`mx-auto flex size-20 items-center justify-center rounded-full ${confirmed ? "bg-[#141b36]" : "bg-[#361415]"}`}
+      aria-hidden="true"
+    >
+      <span
+        className={`flex size-14 items-center justify-center rounded-full ${confirmed ? "bg-[rgba(16,185,129,0.1)] text-[#10b981]" : "bg-[rgba(185,16,19,0.1)] text-[#fb7185]"}`}
+      >
+        {confirmed ? (
+          <CircleCheck size={26} />
+        ) : (
+          <span className="relative">
+            <CreditCard size={26} />
+            <span className="absolute left-1/2 top-1/2 h-0.5 w-7 -translate-x-1/2 -translate-y-1/2 -rotate-45 rounded-full bg-[#fb7185]" />
+          </span>
+        )}
+      </span>
+    </div>
+  );
+}
+
 function OrderConfirmed({ order }: { order: RentalOrder }) {
   return (
     <OutcomeCard
       titleId="order-confirmed-title"
       title="Order Confirmed!"
+      titleClassName="mt-6 text-[24px] font-semibold leading-[29px] tracking-[-0.9px] sm:text-[36px] sm:leading-[51px]"
       live="status"
-      badge={
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#12362a] text-[#3DDC97]" aria-hidden="true">
-          <CircleCheck size={32} />
-        </div>
-      }
+      widthClass="max-w-[672px]"
+      badge={<OutcomeBadge tone="confirmed" />}
     >
-      <p className="mt-2 text-xl font-semibold text-gold">Thank you for your purchase.</p>
-      <p className="mt-5 break-all text-sm text-muted">Order reference: {order.id}</p>
-      <p className="mt-4 text-sm">These discs have not been shipped. No email was sent.</p>
-      <Link href="/movie-que" className="btn mt-6 justify-center">
+      <p className="bg-gradient-to-r from-[#fde68a] via-[#fbbf24] to-[#f59e0b] bg-clip-text text-[24px] font-semibold leading-[29px] tracking-[-0.9px] text-transparent sm:text-[36px] sm:leading-[51px]">
+        Thank you for your purchase.
+      </p>
+      <p className="mx-auto mt-5 inline-flex min-h-[30px] max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-lg border border-[#1c2443] bg-[#070914] px-4 py-1.5">
+        <span className="font-heading text-[11px] font-normal uppercase leading-4 tracking-[0.55px] text-[#9ca3af]">Order reference:</span>{" "}
+        <span className="break-all text-left font-sans text-[12px] leading-4 tracking-[-0.3px] text-[#fbbf24]">{order.id}</span>
+      </p>
+      <p className="mx-auto mt-4 max-w-[522px] font-sans text-[16px] leading-6 text-[#9ca3af]">
+        These discs have not been shipped. No email was sent.
+      </p>
+      <Link href="/movie-que" className="btn mt-6 min-h-12 justify-center">
         Go to Movie Queue
+        <ChevronRight size={16} aria-hidden="true" className="sm:hidden" />
       </Link>
     </OutcomeCard>
   );
 }
 
-function CardDeclined({ onRetry, onChangeCard }: { onRetry: () => void; onChangeCard: () => void }) {
+export function CardDeclined({ onRetry, onChangeCard }: { onRetry: () => void; onChangeCard: () => void }) {
   return (
     <OutcomeCard
       titleId="card-declined-title"
       title="Card Declined"
+      titleClassName="mt-3 text-[30px] font-semibold leading-9 tracking-[-0.75px]"
       live="alert"
-      badge={
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#3a1420] text-[#f87171]" aria-hidden="true">
-          <Ban size={28} />
-        </div>
+      widthClass="max-w-[576px]"
+      badge={<OutcomeBadge tone="declined" />}
+      kicker={
+        <p className="mx-auto mt-6 inline-flex h-6 items-center gap-2 rounded-full bg-[#141b36] px-3 font-heading text-xs font-semibold uppercase leading-4 tracking-[0.6px] text-[#fb7185]">
+          <span className="size-1.5 rounded-full bg-[#f43f5e]" aria-hidden="true" />
+          Payment unsuccessful
+        </p>
       }
     >
-      <p className="mt-4 text-sm">Your card was declined. No charge was made, and no order was created.</p>
-      <button type="button" className="btn mt-6 w-full justify-center" onClick={onRetry}>
-        Retry payment
+      <p className="mx-auto mt-3 max-w-[494px] font-sans text-sm leading-5 text-[#9ca3af]">
+        Your card was declined. No charge was made, and no order was created.
+      </p>
+      <button type="button" className="btn mt-6 min-h-12 w-full justify-center" onClick={onRetry}>
+        Retry payment {PRIORITY_SHIPPING.amountLabel}
       </button>
-      <button type="button" className="btn-outline mt-3 w-full justify-center" onClick={onChangeCard}>
+      <button
+        type="button"
+        className="btn-outline mt-3 min-h-12 w-full justify-center sm:mt-4 sm:min-h-0 sm:w-auto sm:border-transparent sm:bg-transparent sm:px-0 sm:py-0 sm:text-xs sm:font-normal sm:text-[#94a3b8] sm:hover:border-transparent sm:hover:bg-transparent"
+        onClick={onChangeCard}
+      >
         Use a different card
       </button>
-      <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted">
-        <Lock size={12} aria-hidden="true" className="text-[#3DDC97]" />
-        256-bit Encrypted
-      </p>
     </OutcomeCard>
   );
 }
@@ -377,6 +419,7 @@ export function CheckoutForm({
 }) {
   const formId = useId();
   const alertRef = useRef<HTMLParagraphElement>(null);
+  const paymentRef = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
   const [idempotencyKey] = useState(() => resume?.idempotencyKey ?? createIdempotencyKey());
   const [billing, setBilling] = useState<Draft>(initialBilling ?? blankAddress());
@@ -392,6 +435,7 @@ export function CheckoutForm({
   const [error, setError] = useState("");
   const [order, setOrder] = useState<RentalOrder | null>(placedOrder);
   const [declined, setDeclined] = useState(false);
+  const [focusPayment, setFocusPayment] = useState(false);
   const [cardEpoch, setCardEpoch] = useState(0);
   const [card, setCard] = useState<{ clientSecret: string; paymentIntentId: string } | null>(
     resume ? { clientSecret: resume.clientSecret, paymentIntentId: resume.paymentIntentId } : null,
@@ -405,9 +449,15 @@ export function CheckoutForm({
     if (order) rememberOrder(order.id);
   }, [order]);
 
+  useEffect(() => {
+    if (!focusPayment) return;
+    paymentRef.current?.focus();
+  }, [focusPayment, cardEpoch]);
+
   function returnToPayment() {
     setDeclined(false);
     setError("");
+    setFocusPayment(true);
     setCardEpoch((current) => current + 1);
   }
 
@@ -600,15 +650,22 @@ export function CheckoutForm({
             </p>
           </fieldset>
 
-          <div className={`order-6 lg:col-start-1 ${cardClass}`}>
+          <div
+            ref={paymentRef}
+            tabIndex={-1}
+            role="region"
+            aria-labelledby={`${formId}-payment`}
+            className={`order-6 lg:col-start-1 ${cardClass} outline-none`}
+          >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-lg font-semibold">Payment Options</h2>
+              <h2 id={`${formId}-payment`} className="text-lg font-semibold">Payment Options</h2>
               <p className="text-xs text-muted">Visa · Mastercard · American Express · Discover</p>
             </div>
             {showCard ? (
               <div className="mt-4">
                 <PriorityCard
                   key={`${card.paymentIntentId}-${cardEpoch}`}
+                  autoFocus={focusPayment}
                   publishableKey={publishableKey}
                   clientSecret={card.clientSecret}
                   idempotencyKey={idempotencyKey}

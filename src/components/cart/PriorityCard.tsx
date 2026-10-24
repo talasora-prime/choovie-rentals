@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CardElement, Elements, useElements, useStripe } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
 import type { PostalAddress, RentalOrder } from "@/lib/checkout/types";
@@ -23,6 +23,7 @@ export function PriorityCard({
   billing,
   delivery,
   agreed,
+  autoFocus = false,
   onOrder,
   onDeclined,
   onMessage,
@@ -35,6 +36,7 @@ export function PriorityCard({
   billing: PostalAddress;
   delivery: PostalAddress;
   agreed: boolean;
+  autoFocus?: boolean;
   onOrder: (order: RentalOrder) => void;
   onDeclined?: () => void;
   onMessage: (message: string) => void;
@@ -53,6 +55,7 @@ export function PriorityCard({
         billing={billing}
         delivery={delivery}
         agreed={agreed}
+        autoFocus={autoFocus}
         onOrder={onOrder}
         onDeclined={onDeclined}
         onMessage={onMessage}
@@ -70,6 +73,7 @@ function CardFields({
   billing,
   delivery,
   agreed,
+  autoFocus = false,
   onOrder,
   onDeclined,
   onMessage,
@@ -81,6 +85,7 @@ function CardFields({
   billing: PostalAddress;
   delivery: PostalAddress;
   agreed: boolean;
+  autoFocus?: boolean;
   onOrder: (order: RentalOrder) => void;
   onDeclined?: () => void;
   onMessage: (message: string) => void;
@@ -89,6 +94,11 @@ function CardFields({
   const stripe = useStripe();
   const elements = useElements();
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    if (!autoFocus) return;
+    elements?.getElement(CardElement)?.focus();
+  }, [autoFocus, elements]);
 
   async function pay() {
     if (!agreed) {
