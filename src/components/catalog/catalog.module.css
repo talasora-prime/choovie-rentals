@@ -498,6 +498,7 @@
 }
 
 .synopsis {
+  margin-block: 1.25rem;
   max-width: 46rem;
   color: rgb(255 255 255 / 82%);
   line-height: 1.6;
