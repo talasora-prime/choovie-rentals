@@ -23,9 +23,6 @@ export type Title = {
   poster: [string, string];
   /** Supplied demo catalog date, YYYY-MM-DD. Not the film's release date. */
   catalogDate?: string;
-  sound?: string;
-  director?: string;
-  cast?: string[];
   /** Official trailer. Absent when this sample has no verified link. */
   trailerUrl?: string;
   /** Public Choovie product page for this sample. Absent when no listing URL was supplied. */

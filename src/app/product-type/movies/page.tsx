@@ -10,8 +10,7 @@ export default async function Movies({ searchParams }: { searchParams: Promise<P
   const { items, total } = await findTitles(query.s, query.format || undefined, 250, undefined, "movies", {
     genres: query.genres,
     ratings: query.ratings,
-    from: query.from,
-    to: query.to,
+    year: query.from || query.to ? `${query.from || "1908"}-${query.to || "2026"}` : undefined,
     orderby: query.orderby,
   });
   return <MovieBrowser items={items} total={total} query={query} />;
