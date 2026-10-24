@@ -2,11 +2,10 @@ import Typesense from "typesense";
 import { findTitle, titles, type Format, type Title } from "./catalog";
 import {
   calendarReleaseDate,
-  isDefaultYear,
   normalizeSort,
-  parseYearRange,
   releaseOrdinal,
   selectTitles,
+  yearFilter,
   type Audience,
   type TitleSearchOptions,
 } from "./coming-soon";
@@ -45,6 +44,31 @@ export function search() {
 }
 
 type SearchClient = ReturnType<typeof search>;
+
+export type CatalogFailureCode = "unavailable" | "not-ready" | "incompatible";
+
+/** A configured catalog failure. Callers must not replace it with sample titles. */
+export class CatalogError extends Error {
+  readonly code: CatalogFailureCode;
+
+  constructor(code: CatalogFailureCode, message: string) {
+    super(message);
+    this.name = "CatalogError";
+    this.code = code;
+  }
+}
+
+const OPTIONAL_TITLE_FIELDS = [
+  { name: "comingSoon", type: "bool" as const, facet: true, optional: true },
+  { name: "releaseDate", type: "string" as const, optional: true },
+  { name: "releaseOrdinal", type: "int64" as const, optional: true },
+];
+
+/** Fields to add. Never drops a field or a document. An empty list means the schema already has them. */
+export function planTitleFieldUpgrade(fields: CollectionField[]) {
+  const present = fieldNames(fields);
+  return OPTIONAL_TITLE_FIELDS.filter((field) => !present.has(field.name));
+}
 
 const FORMATS = new Set<string>(["4K UHD", "Blu-Ray", "Blu-Ray + Blu-Ray 3D", "DVD"]);
 const NEUTRAL: [string, string] = ["#2a2552", "#0b0826"];
@@ -96,17 +120,6 @@ export async function ensureTitlesIndexed(client: SearchClient = search()): Prom
   return "indexed";
 }
 
-let indexing: Promise<"ready" | "indexed"> | null = null;
-
-/** One index check per process. A failed check is retried on the next search. */
-export function ensureTitlesReady(): Promise<"ready" | "indexed"> {
-  indexing ??= ensureTitlesIndexed().catch((err) => {
-    indexing = null;
-    throw err;
-  });
-  return indexing;
-}
-
 function asFormats(values: unknown): Format[] {
   if (!Array.isArray(values)) return [];
   return values.filter((value): value is Format => typeof value === "string" && FORMATS.has(value));
@@ -126,23 +139,19 @@ function fieldNames(fields: CollectionField[]) {
   return new Set(fields.flatMap((field) => (field.name ? [field.name] : [])));
 }
 
-async function indexedFields(api: SearchClient) {
-  const info = await api.collections(titlesCollection.name).retrieve();
-  return fieldNames((info as { fields?: CollectionField[] }).fields ?? []);
-}
-
 function filterClause(format: string | undefined, audience: Audience, options: TitleSearchOptions, fields: Set<string>) {
   const parts: string[] = [];
   const formats = options.formats?.length ? options.formats : format ? [format] : [];
   if (formats.length) parts.push(`formats:=[${formats.map(quoteFilter).join(",")}]`);
   if (options.genres?.length) parts.push(`genres:=[${options.genres.map(quoteFilter).join(",")}]`);
   if (options.ratings?.length) parts.push(`rating:=[${options.ratings.map(quoteFilter).join(",")}]`);
-  const year = isDefaultYear(options.year) ? null : parseYearRange(options.year);
-  if (year && year.from <= year.to) parts.push(`year:>=${year.from} && year:<=${year.to}`);
-  if (year && year.from > year.to) parts.push("year:=-1");
+  const year = yearFilter(options.year);
+  if (year === "none") parts.push("year:=-1");
+  else if (year !== "all") parts.push(`year:>=${year.from} && year:<=${year.to}`);
   if (audience === "coming-soon") {
     if (!fields.has("comingSoon")) {
-      throw new Error(
+      throw new CatalogError(
+        "incompatible",
         "The titles collection has no comingSoon field. The existing collection was left unchanged, so Coming soon cannot be filtered until that field is indexed.",
       );
     }
@@ -163,7 +172,8 @@ function sortClause(orderby: string | undefined, query: string, fields: Set<stri
     const direction = sort === "release-date-asc" ? "asc" : "desc";
     const key = fields.has("releaseOrdinal") ? "releaseOrdinal" : fields.has("releaseDate") ? "releaseDate" : "";
     if (!key) {
-      throw new Error(
+      throw new CatalogError(
+        "incompatible",
         "The titles collection has no release date field. The existing collection was left unchanged, so release-date order is unavailable until that field is indexed.",
       );
     }
@@ -201,7 +211,18 @@ function readHits(res: { hits?: Array<{ document?: unknown }> }) {
   });
 }
 
-/** Typesense when it is configured, including creating the sample index if it is empty. Otherwise the in-memory catalog. */
+function catalogFailure(err: unknown): CatalogError {
+  if (err instanceof CatalogError) return err;
+  const status = httpStatus(err);
+  if (status === 404) {
+    return new CatalogError("not-ready", "The titles collection is missing. The read path did not create it or load sample titles.");
+  }
+  // Status only. Typesense errors can echo the request, so the raw message stays off this path.
+  console.error(`catalog read failed (${status ?? "no-status"})`);
+  return new CatalogError("unavailable", "The catalog did not respond. Sample titles were not substituted.");
+}
+
+/** Typesense when it is configured. A read never creates or fills the collection. Otherwise the in-memory catalog. */
 export async function findTitles(
   query = "",
   format?: string,
@@ -215,25 +236,36 @@ export async function findTitles(
     return selectTitles(titles, { query, format, audience, limit: size, ...options });
   }
   const api = client ?? search();
-  if (client) await ensureTitlesIndexed(client);
-  else await ensureTitlesReady();
-  const fields = await indexedFields(api);
+  let info: { num_documents?: number; fields?: CollectionField[] };
+  try {
+    info = await api.collections(titlesCollection.name).retrieve();
+  } catch (err) {
+    throw catalogFailure(err);
+  }
+  if (!info.num_documents) {
+    throw new CatalogError("not-ready", "The titles collection has no documents. The read path did not load sample titles.");
+  }
+  const fields = fieldNames(info.fields ?? []);
   const q = query.trim();
   const paging = Boolean(options.pageSize && options.pageSize > 0);
   const perPage = paging ? Math.min(250, Math.max(1, Math.floor(options.pageSize ?? size))) : size;
   const page = paging ? Math.max(1, Math.floor(options.page && Number.isFinite(options.page) ? options.page : 1)) : 1;
   const filterBy = filterClause(format, audience, options, fields);
   const sortBy = sortClause(options.orderby, q, fields);
-  const res = await api.collections(titlesCollection.name).documents().search({
-    q: q || "*",
-    query_by: "name",
-    prefix: true,
-    num_typos: q ? 1 : 0,
-    per_page: perPage,
-    page,
-    ...(filterBy ? { filter_by: filterBy } : {}),
-    ...(sortBy ? { sort_by: sortBy } : {}),
-  });
-  const items = readHits(res);
-  return { items, total: res.found ?? items.length };
+  try {
+    const res = await api.collections(titlesCollection.name).documents().search({
+      q: q || "*",
+      query_by: "name",
+      prefix: true,
+      num_typos: q ? 1 : 0,
+      per_page: perPage,
+      page,
+      ...(filterBy ? { filter_by: filterBy } : {}),
+      ...(sortBy ? { sort_by: sortBy } : {}),
+    });
+    const items = readHits(res);
+    return { items, total: res.found ?? items.length };
+  } catch (err) {
+    throw catalogFailure(err);
+  }
 }

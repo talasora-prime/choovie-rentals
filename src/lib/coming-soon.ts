@@ -132,6 +132,14 @@ export function isDefaultYear(value: string | undefined) {
   return !value?.trim() || (range?.from === YEAR_MIN && range.to === YEAR_MAX);
 }
 
+/** `all` keeps every year. `none` is an unusable range, including text that is not a year. */
+export function yearFilter(value: string | undefined): "all" | "none" | { from: number; to: number } {
+  if (isDefaultYear(value)) return "all";
+  const range = parseYearRange(value);
+  if (!range || range.from > range.to) return "none";
+  return range;
+}
+
 export function matchesAudience(title: Title, audience: Audience = "all") {
   if (audience === "movies") return title.comingSoon !== true;
   if (audience === "coming-soon") return title.comingSoon === true;
@@ -177,7 +185,7 @@ export function selectTitles(
   } = {},
 ) {
   const formats = criteria.formats?.length ? criteria.formats : criteria.format ? [criteria.format] : [];
-  const year = isDefaultYear(criteria.year) ? null : parseYearRange(criteria.year);
+  const year = yearFilter(criteria.year);
   const q = criteria.query?.trim().toLowerCase() ?? "";
   const hits = source.filter((title) => {
     if (!matchesAudience(title, criteria.audience ?? "all")) return false;
@@ -185,7 +193,8 @@ export function selectTitles(
     if (formats.length && !formats.some((format) => title.formats.includes(format as Format))) return false;
     if (criteria.genres?.length && !criteria.genres.some((genre) => title.genres.includes(genre))) return false;
     if (criteria.ratings?.length && !criteria.ratings.includes(title.rating)) return false;
-    if (year && (year.from > year.to || title.year < year.from || title.year > year.to)) return false;
+    if (year === "none") return false;
+    if (year !== "all" && (title.year < year.from || title.year > year.to)) return false;
     return true;
   });
   if (criteria.orderby) hits.sort(compareTitles(criteria.orderby));
@@ -212,6 +221,27 @@ export function parseComingSoonQuery(raw: RawQuery): ComingSoonQuery {
     page: Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1,
     orderby: normalizeSort(first(raw.orderby)),
   };
+}
+
+/** The address the browser actually requested, including defaults the page will drop. */
+export function requestedComingSoonPath(raw: RawQuery) {
+  const params = new URLSearchParams();
+  const append = (key: string, value: string | string[] | undefined) => {
+    const values = Array.isArray(value) ? value : value == null || value === "" ? [] : [value];
+    for (const item of values) {
+      if (item !== "") params.append(key, item);
+    }
+  };
+  append("s", raw.s);
+  append("format", raw.format);
+  append("genre", raw.genre);
+  append("rating", raw.rating);
+  append("year", raw.year);
+  append("view", raw.view);
+  append("orderby", raw.orderby);
+  append("page", raw.page);
+  const qs = params.toString();
+  return qs ? `/product-type/coming-soon?${qs}` : "/product-type/coming-soon";
 }
 
 export function comingSoonPath(query: ComingSoonQuery, patch: Partial<ComingSoonQuery> = {}) {

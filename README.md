@@ -33,8 +33,40 @@ npm run search:index                     # load the sample catalog into Typesens
 npm run dev                              # http://localhost:3000, with hot reload
 ```
 
-Pages read the sample catalog in `src/lib/catalog.ts` until the Movies catalog card moves them to
-Postgres and Typesense, so `npm run dev` works even before the database is up.
+Without `TYPESENSE_API_KEY`, pages read the sample catalog in `src/lib/catalog.ts`. With that key set,
+catalog reads use Typesense and do not create or fill the collection; run `npm run search:index` for a
+local sample index. A configured failure stays an error instead of switching to sample titles.
+Catalog pages do not run the upgrade below.
+
+## Legacy Coming Soon fields
+
+`npm run search:upgrade` reads the Typesense `titles` collection. It is a dry run unless
+`TYPESENSE_FIELD_UPGRADE=apply`. A dry run does not change the collection.
+
+Apply adds only missing optional `comingSoon`, `releaseDate`, and `releaseOrdinal` fields. It does not
+drop fields, delete documents, or recreate the collection. If an existing field has a different type,
+the run stops and leaves that definition in place. Adding the fields does not fill them. A schema-only
+apply can still return no Coming Soon rows; that empty result is not a completed backfill.
+
+Set `TYPESENSE_BACKFILL_SOURCE` to update existing document ids. The match key is a unique slug. A
+duplicate slug, a conflicting value, or an unknown document is reported and left unchanged. A later
+apply finishes only the documents that still differ.
+
+- `postgres` reads `titles.coming_soon` and `titles.release_date`. A false/null row is default-shaped.
+  `npm run db:seed` uses `onConflictDoNothing`, so it does not repair those rows, and this upgrade does
+  not write them into the index. `coming_soon` true, or an exact midnight release timestamp, is
+  established. Apply refuses when every row is default-shaped.
+- `known-sample` is a local demo. It maps existing documents onto `src/lib/catalog.ts` by exact slug and
+  does not insert the sample catalog. Apply also requires `TYPESENSE_KNOWN_SAMPLE_DEMO=local`. Do not
+  point it at a shared catalog.
+
+Apply and `TYPESENSE_FIELD_UPGRADE=restore` require `TYPESENSE_UPGRADE_SNAPSHOT` to be an absolute path
+outside this repository. The snapshot is written before any change. Restore copies only the snapshotted
+`comingSoon`, `releaseDate`, and `releaseOrdinal` values back onto documents that still exist. It does
+not delete documents added later, does not recreate removed documents, and does not revert other fields.
+Dropping a field is not a rollback: a drop removes that field's values from every document.
+
+A non-loopback Typesense host is refused unless `TYPESENSE_UPGRADE_REVIEWED=yes`.
 
 To run the whole site the way staging does, in containers:
 
