@@ -144,9 +144,8 @@ export function TitleFormatProvider({ slug, formats, children }: { slug: string;
   );
 }
 
-function visibleFormat(item: Format, layout: "mobile" | "desktop") {
+function visibleFormat(item: Format) {
   if (item === "4K UHD") return "4k UHD";
-  if (item === "Blu-Ray") return layout === "mobile" ? "Blu-ray" : "Blu-Ray";
   return item;
 }
 
@@ -351,8 +350,9 @@ export function TitleActions({
   }
 
   const inCart = format !== "" && held.includes(format);
-  const label = pending ? "Adding…" : inCart ? "Added to Cart" : layout === "mobile" ? "Add to cart" : "Add to Cart";
-  const formatControl = `inline-flex cursor-pointer items-center justify-center rounded-[4px] border bg-[#03002b] text-[14px] font-medium leading-5 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold ${
+  const label = pending ? "Adding…" : inCart ? "Added to Cart" : "Add to Cart";
+  // #362621 is the flat selected fill in the 24 Oct QA comparison. The format component's Figma variables had navy and gold, not this fill.
+  const formatControl = `inline-flex cursor-pointer items-center justify-center rounded-[4px] border text-[14px] font-medium leading-5 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold-soft ${
     layout === "desktop" ? "h-12 min-w-[calc(50%-0.375rem)] flex-1 px-2" : "h-11 w-[100px] shrink-0 px-1"
   }`;
   const actionText = "h-12 justify-center whitespace-nowrap rounded-[4px] py-0 text-[14px] font-medium leading-5";
@@ -367,7 +367,7 @@ export function TitleActions({
         ) : (
           <div className={layout === "desktop" ? "flex min-h-12 flex-wrap gap-3" : "flex flex-wrap gap-3"} role="radiogroup" aria-label="Select format">
             {formats.map((item) => (
-              <label key={item} className={`${formatControl} ${format === item ? "border-gold" : "border-[rgba(255,255,255,0.13)]"}`}>
+              <label key={item} className={`${formatControl} ${format === item ? "border-gold bg-[#362621] text-gold" : "border-[rgba(255,255,255,0.13)] bg-[#03002b] text-white hover:border-gold"}`}>
                 <input
                   type="radio"
                   name={`${slug}-format-${groupName}`}
@@ -376,7 +376,7 @@ export function TitleActions({
                   onChange={() => choose(item)}
                   className="sr-only"
                 />
-                {visibleFormat(item, layout)}
+                {visibleFormat(item)}
               </label>
             ))}
           </div>

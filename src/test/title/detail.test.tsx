@@ -51,20 +51,31 @@ describe("Made sample", () => {
     expect(made?.related).toContain("johnny-handsome");
   });
 
-  it("links the supplied Made listing with the desktop and mobile labels", async () => {
+  it("shows the demo date as Release date and omits the original listing", async () => {
     render(await TitleDetail({ params: Promise.resolve({ slug: "made" }) }));
-    const desktop = screen.getByRole("link", { name: "View original listing on Choovie" });
-    const mobile = screen.getByRole("link", { name: "View original listing" });
-    for (const link of [desktop, mobile]) {
-      expect(link).toHaveAttribute("href", "https://www.choovierentals.com/product/made/");
-      expect(link).toHaveAttribute("target", "_blank");
-      expect(link).toHaveAttribute("rel", "noreferrer");
-    }
+    expect(screen.queryByRole("link", { name: /original listing/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "← Back to Movies" })).toHaveAttribute("href", "/product-type/movies");
+    expect(screen.getByRole("link", { name: "Johnny Handsome (1989)" })).toHaveAttribute("href", "/product/johnny-handsome");
     expect(screen.queryByText(/Native design preview/)).not.toBeInTheDocument();
     expect(screen.queryByText(/simulated/)).not.toBeInTheDocument();
-    expect(screen.getAllByText("Catalog date").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Release date").length).toBeGreaterThan(0);
     expect(screen.getAllByText("09/15/2026").length).toBeGreaterThan(0);
-    expect(screen.queryByText("Release date")).not.toBeInTheDocument();
+    expect(screen.queryByText("Catalog date")).not.toBeInTheDocument();
+  });
+
+  it("does not invent a release date for titles that have no demo catalog date", async () => {
+    render(await TitleDetail({ params: Promise.resolve({ slug: "night-harbor" }) }));
+    expect(screen.getAllByText("Release date").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Not in this sample").length).toBeGreaterThan(0);
+    expect(screen.queryByText("09/15/2026")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /original listing/i })).not.toBeInTheDocument();
+    const { unmount } = render(await TitleDetail({ params: Promise.resolve({ slug: "little-nicky" }) }));
+    expect(screen.queryByText("11/10/2000")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { name: "Little Nicky (2000)" }).length).toBeGreaterThan(0);
+    unmount();
+    render(await TitleDetail({ params: Promise.resolve({ slug: "johnny-handsome" }) }));
+    expect(screen.getAllByRole("heading", { name: "Johnny Handsome (1989)" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("No format is available for this sample yet.").length).toBeGreaterThan(0);
   });
 
   it("leaves a title with no formats unavailable", async () => {
@@ -105,9 +116,9 @@ describe("title actions", () => {
     );
     expect(screen.getByText("Movie format")).toBeInTheDocument();
     expect(screen.getByText("Movie actions")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add to cart" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add to Cart" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "4k UHD", checked: true })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Blu-ray" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Blu-Ray" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Play Trailer" }).querySelector("svg")).toBeNull();
     expect(screen.queryByText("Choose your preferred format")).not.toBeInTheDocument();
   });
@@ -124,13 +135,23 @@ describe("title actions", () => {
     );
     const names = new Set(screen.getAllByRole("radio").map((radio) => radio.getAttribute("name")));
     expect(names.size).toBe(2);
-    fireEvent.click(screen.getByText("Blu-Ray"));
+    fireEvent.click(screen.getAllByText("Blu-Ray")[0]);
     const selected = screen.getAllByRole("radio", { checked: true });
     expect(selected.map((radio) => radio.getAttribute("value"))).toEqual(["Blu-Ray", "Blu-Ray"]);
-    for (const label of [...screen.getAllByText("Blu-ray"), ...screen.getAllByText("Blu-Ray")].map((node) => node.closest("label"))) {
+    for (const label of screen.getAllByText("Blu-Ray").map((node) => node.closest("label"))) {
       expect(label?.className).toContain("border-gold");
+      expect(label?.className).toContain("bg-[#362621]");
+      expect(label?.className).toContain("text-gold");
+      expect(label?.className).toContain("outline-offset-2");
+      expect(label?.className).toContain("outline-gold-soft");
     }
-    expect(screen.getAllByText("4k UHD").map((node) => node.closest("label")?.className).join(" ")).not.toContain("border-gold");
+    for (const label of screen.getAllByText("4k UHD").map((node) => node.closest("label"))) {
+      const names = new Set(label?.className.split(/\s+/) ?? []);
+      expect(names.has("border-gold")).toBe(false);
+      expect(names.has("bg-[#362621]")).toBe(false);
+      expect(names.has("text-gold")).toBe(false);
+      expect(names.has("hover:border-gold")).toBe(true);
+    }
     fireEvent.click(screen.getAllByRole("button", { name: "Add to Cart" })[0]);
     expect(await screen.findAllByText("Blu-Ray was added to your cart.")).toHaveLength(2);
     expect(fetchMock).toHaveBeenCalledWith(
@@ -139,8 +160,7 @@ describe("title actions", () => {
     );
     fireEvent.click(screen.getAllByText("4k UHD")[0]);
     expect(screen.queryByText("Blu-Ray was added to your cart.")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add to cart" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Add to Cart" })).toBeEnabled();
+    expect(screen.getAllByRole("button", { name: "Add to Cart" })).toHaveLength(2);
     unmount();
 
     render(
@@ -208,17 +228,45 @@ describe("title actions", () => {
     expect(screen.getByRole("button", { name: "Add to Cart" })).toBeEnabled();
   });
 
-  it("keeps the approved idle casing on desktop and mobile", () => {
+  it("uses Add to Cart and Blu-Ray on desktop and mobile", () => {
     render(
       <TitleFormatProvider slug="made" formats={["4K UHD", "Blu-Ray"]}>
         <TitleActions slug="made" formats={["4K UHD", "Blu-Ray"]} layout="mobile" />
         <TitleActions slug="made" formats={["4K UHD", "Blu-Ray"]} layout="desktop" />
       </TitleFormatProvider>,
     );
-    expect(screen.getByRole("button", { name: "Add to cart" })).toBeEnabled();
+    const adds = screen.getAllByRole("button", { name: "Add to Cart" });
+    expect(adds).toHaveLength(2);
+    for (const button of adds) expect(button).toBeEnabled();
+    expect(screen.getAllByRole("radio", { name: "Blu-Ray" })).toHaveLength(2);
+    expect(screen.queryByRole("radio", { name: "Blu-ray" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add to cart" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Added to Cart" })).not.toBeInTheDocument();
+    const selected = screen.getAllByRole("radio", { name: "4k UHD" })[0];
+    selected.focus();
+    expect(document.activeElement).toBe(selected);
+    expect(selected.closest("label")?.className).toContain("outline-gold-soft");
+  });
+
+  it("sends the canonical format to the movie queue without marking the cart", async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") return cartResponse({});
+      return cartResponse({ lines: [], count: 0 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <TitleFormatProvider slug="made" formats={["4K UHD", "Blu-Ray"]}>
+        <TitleActions slug="made" formats={["4K UHD", "Blu-Ray"]} />
+      </TitleFormatProvider>,
+    );
+    fireEvent.click(screen.getByText("Blu-Ray"));
+    fireEvent.click(screen.getByRole("button", { name: "Add to Movie Queue" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Blu-Ray is in your movie queue.");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/queue",
+      expect.objectContaining({ body: JSON.stringify({ slug: "made", format: "Blu-Ray" }) }),
+    );
     expect(screen.getByRole("button", { name: "Add to Cart" })).toBeEnabled();
-    expect(screen.getByRole("radio", { name: "Blu-ray" })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Blu-Ray" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Added to Cart" })).not.toBeInTheDocument();
   });
 
@@ -238,7 +286,7 @@ describe("title actions", () => {
         <TitleActions slug="made" formats={["4K UHD", "Blu-Ray"]} layout="desktop" />
       </TitleFormatProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Add to Cart" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Add to Cart" })[0]);
     const added = await screen.findAllByRole("button", { name: "Added to Cart" });
     expect(added).toHaveLength(2);
     for (const button of added) expect(button.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
@@ -249,8 +297,7 @@ describe("title actions", () => {
     expect(refresh).toHaveBeenCalled();
     fireEvent.click(screen.getAllByText("Blu-Ray")[0]);
     expect(screen.queryByText("Made (4K UHD) was added to your cart.")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add to cart" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Add to Cart" })).toBeEnabled();
+    expect(screen.getAllByRole("button", { name: "Add to Cart" })).toHaveLength(2);
     fireEvent.click(screen.getAllByText("4k UHD")[0]);
     expect(screen.getAllByRole("button", { name: "Added to Cart" })).toHaveLength(2);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
@@ -272,8 +319,8 @@ describe("title actions", () => {
         <TitleActions slug="made" formats={["4K UHD", "Blu-Ray"]} layout="desktop" />
       </TitleFormatProvider>,
     );
-    fireEvent.click(screen.getByText("Blu-Ray"));
-    fireEvent.click(screen.getByRole("button", { name: "Add to Cart" }));
+    fireEvent.click(screen.getAllByText("Blu-Ray")[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Add to Cart" })[0]);
     expect(await screen.findAllByText("Made (Blu-Ray) is already in your cart.")).toHaveLength(2);
     const added = screen.getAllByRole("button", { name: "Added to Cart" });
     expect(added).toHaveLength(2);
@@ -307,8 +354,8 @@ describe("title actions", () => {
         <TitleActions slug="made" formats={["4K UHD", "Blu-Ray"]} layout="desktop" />
       </TitleFormatProvider>,
     );
-    expect(screen.getByRole("button", { name: "Add to cart" })).toBeEnabled();
-    fireEvent.click(screen.getByText("Blu-Ray"));
+    expect(screen.getAllByRole("button", { name: "Add to Cart" })[0]).toBeEnabled();
+    fireEvent.click(screen.getAllByText("Blu-Ray")[0]);
     const added = await screen.findAllByRole("button", { name: "Added to Cart" });
     expect(added).toHaveLength(2);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
@@ -331,13 +378,12 @@ describe("title actions", () => {
         <TitleActions slug="made" formats={["4K UHD", "Blu-Ray"]} layout="desktop" />
       </TitleFormatProvider>,
     );
-    fireEvent.click(screen.getByText("Blu-Ray"));
+    fireEvent.click(screen.getAllByText("Blu-Ray")[0]);
     expect(await screen.findAllByRole("button", { name: "Added to Cart" })).toHaveLength(2);
     lines = [];
     restoredPageShow(true);
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Add to cart" })).toBeEnabled();
-      expect(screen.getByRole("button", { name: "Add to Cart" })).toBeEnabled();
+      expect(screen.getAllByRole("button", { name: "Add to Cart" })).toHaveLength(2);
     });
     expect(screen.queryByRole("button", { name: "Added to Cart" })).not.toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
@@ -424,8 +470,7 @@ describe("title actions", () => {
       </TitleFormatProvider>,
     );
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Add to cart" })).toBeEnabled();
-      expect(screen.getByRole("button", { name: "Add to Cart" })).toBeEnabled();
+      expect(screen.getAllByRole("button", { name: "Add to Cart" })).toHaveLength(2);
     });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();

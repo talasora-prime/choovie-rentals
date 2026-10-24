@@ -80,23 +80,6 @@ function formatFact(formats: Title["formats"]) {
   return formats.map((item) => (item === "4K UHD" ? "4k UHD" : item)).join(", ");
 }
 
-function OriginalListing({ title, layout }: { title: Title; layout: "mobile" | "desktop" }) {
-  if (!title.listingUrl) return null;
-  const label = layout === "desktop" ? "View original listing on Choovie" : "View original listing";
-  return (
-    <div className={`border-t pt-4 ${hairline}`}>
-      <a
-        href={title.listingUrl}
-        target="_blank"
-        rel="noreferrer"
-        className="btn-outline inline-flex h-11 items-center justify-center rounded-[4px] border-[rgba(255,255,255,0.13)] bg-[#03002b] px-6 text-[14px] font-medium leading-5"
-      >
-        {label}
-      </a>
-    </div>
-  );
-}
-
 function Credits({ title, layout }: { title: Title; layout: "mobile" | "desktop" }) {
   return (
     <>
@@ -142,7 +125,7 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
             <div className="flex items-start gap-4">
               <Poster title={title} compact />
               <dl className="flex min-w-0 flex-1 flex-col gap-3">
-                <Fact label="Catalog date" value={catalogDate} valueClass="text-[13px]" />
+                <Fact label="Release date" value={catalogDate} valueClass="text-[13px]" />
                 <Fact label="Runtime / rating" value={runtime} valueClass="text-[13px]" preserve />
                 <Fact label="Formats" value={formats} tone="gold" />
               </dl>
@@ -157,7 +140,6 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
               <div className={`flex flex-col gap-2 border-t pt-4 text-[14px] leading-5 ${hairline}`}>
                 <Credits title={title} layout="mobile" />
               </div>
-              <OriginalListing title={title} layout="mobile" />
             </div>
           </div>
 
@@ -172,7 +154,7 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
               </div>
               <p className={`text-[16px] font-normal leading-[26px] ${mutedCopy}`}>{title.synopsis}</p>
               <dl className="flex w-full flex-wrap gap-x-8 gap-y-4">
-                <Fact label="Catalog date" value={catalogDate} width="w-[120px]" />
+                <Fact label="Release date" value={catalogDate} width="w-[120px]" />
                 <Fact label="Runtime / rating" value={runtime} width="w-[140px]" preserve />
                 <Fact label="Available formats" value={formats} tone="gold" width="w-[180px]" />
                 <Fact label="Sound Technology & Dynamic Range" value={sound} tone="gold" width="w-[200px] whitespace-nowrap" />
@@ -181,7 +163,6 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
               <div className={`flex flex-col gap-2 border-t pt-4 text-[14px] font-medium leading-5 ${hairline}`}>
                 <Credits title={title} layout="desktop" />
               </div>
-              <OriginalListing title={title} layout="desktop" />
             </div>
           </div>
 
