@@ -10,6 +10,8 @@ export function LegalPage({
   crumb,
   intro,
   toc,
+  help,
+  backLabel,
   closing,
   children,
 }: {
@@ -17,13 +19,15 @@ export function LegalPage({
   crumb: string;
   intro: string;
   toc: TocItem[];
+  help: string;
+  backLabel: string;
   closing: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="shell py-10 sm:py-14">
-      <nav aria-label="Breadcrumb" className="text-xs text-muted">
-        <ol className="flex items-center justify-center gap-2 lg:justify-start">
+    <div className="shell py-7 lg:py-14">
+      <nav aria-label="Breadcrumb" className="hidden text-xs text-muted lg:block">
+        <ol className="flex items-center gap-2">
           <li>
             <Link href="/" className="hover:text-gold">Home</Link>
           </li>
@@ -32,51 +36,62 @@ export function LegalPage({
         </ol>
       </nav>
 
-      <h1 className="mt-6 text-center text-3xl font-bold uppercase tracking-tight sm:text-5xl">{title}</h1>
-      <p className="mx-auto mt-8 max-w-3xl rounded-xl border border-line bg-panel/60 p-5 text-center leading-7 text-white/80">
+      <h1 className="text-center text-3xl font-bold uppercase tracking-tight lg:mt-6 lg:text-5xl">{title}</h1>
+      <p className="mx-auto mt-6 max-w-3xl rounded-xl border border-line bg-panel/60 px-[17px] py-4 text-center text-xs leading-5 text-white/80 lg:mt-8 lg:p-5 lg:text-base lg:leading-7">
         {intro}
       </p>
 
-      <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:mt-12 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
         <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:sticky lg:top-12">
+          <div className="min-w-0 rounded-xl border border-line bg-panel/90 p-3 lg:p-5">
             <LegalToc items={toc} />
-            <div className="rounded-xl border border-line bg-panel/60 p-4 max-lg:text-center lg:p-5">
-              <p className="flex items-center gap-2 text-sm font-semibold max-lg:justify-center">
-                <Scale size={16} className="text-gold" aria-hidden="true" /> Legal Department
-                </p>
-                <p className="mt-2 text-xs leading-5 text-muted">
-                Have specific questions regarding our subscriber terms?
-                </p>
-                <a
+            <div className="-mx-2 mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-line bg-panel/60 px-2.5 py-[13px] lg:hidden">
+              <p className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-semibold text-white/80">
+                <Mail size={16} className="text-gold" aria-hidden="true" /> Legal inquiries?
+              </p>
+              <a
                 href={`mailto:${SUPPORT_EMAIL}`}
-                className="mt-3 block text-[11px] font-medium tracking-tight text-gold underline [overflow-wrap:anywhere]"
-                >
+                className="whitespace-nowrap text-[11px] tracking-tight text-gold underline"
+              >
                 {SUPPORT_EMAIL}
-                </a>
+              </a>
             </div>
+          </div>
+          <div className="hidden rounded-xl border border-line bg-panel/60 p-5 lg:block">
+            <p className="flex items-center gap-2 text-sm font-semibold">
+              <Scale size={16} className="text-gold" aria-hidden="true" /> Legal Department
+            </p>
+            <p className="mt-2 text-xs leading-5 text-muted">{help}</p>
+            <a
+              href={`mailto:${SUPPORT_EMAIL}`}
+              className="mt-3 block text-[11px] font-medium tracking-tight text-gold underline [overflow-wrap:anywhere]"
+            >
+              {SUPPORT_EMAIL}
+            </a>
+          </div>
         </aside>
 
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-4 lg:space-y-6">
           {children}
           <section
             id="contact"
             aria-labelledby="contact-heading"
-            className="scroll-mt-24 rounded-2xl border border-gold/40 bg-night p-6 shadow-2xl sm:p-8"
+            className="scroll-mt-24 rounded-2xl border border-gold/40 bg-night p-5 shadow-2xl lg:p-8"
           >
             <h2 id="contact-heading" className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold">
               <Mail size={16} aria-hidden="true" /> Subscriber Agreement &amp; Inquiries
             </h2>
 
-            <p className="mt-4 leading-7 text-white/90 [overflow-wrap:anywhere]">{closing}</p>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <p className="mt-4 text-sm leading-6 text-white/90 [overflow-wrap:anywhere] lg:text-base lg:leading-7">{closing}</p>
+            <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:flex-wrap">
               <a
                 href={`mailto:${SUPPORT_EMAIL}`}
-                className="btn w-full items-center !justify-center text-center uppercase tracking-wide sm:w-auto"
+                className="btn w-full items-center !justify-center text-center uppercase tracking-wide lg:w-auto"
               >
                 <Mail size={16} aria-hidden="true" /> Contact support team
               </a>
-              <a href="#top" className="btn-outline w-full !justify-center text-center sm:w-auto">
-                <ArrowUp size={16} aria-hidden="true" /> Back to top
+              <a href="#top" className="btn-outline w-full !justify-center text-center lg:w-auto">
+                <ArrowUp size={16} aria-hidden="true" /> {backLabel}
               </a>
             </div>
           </section>

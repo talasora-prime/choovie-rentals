@@ -195,6 +195,7 @@ export function TitleActions({
   const formatsRef = useRef(formats);
   formatsRef.current = formats;
   const [pending, setPending] = useState(false);
+  const [queuePending, setQueuePending] = useState(false);
   const [error, setError] = useState("");
   const noteLocalRestore = usePageRestore(
     slug,
@@ -306,6 +307,49 @@ export function TitleActions({
     }
   }
 
+  async function addToQueue() {
+    if (queuePending) return;
+    if (!format) {
+      setError("Choose a format.");
+      clearStatus();
+      return;
+    }
+    const chosen = format;
+    setQueuePending(true);
+    setError("");
+    try {
+      const response = await fetch("/api/queue", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug, format: chosen }),
+      });
+      const body = (await response.json().catch(() => null)) as { error?: string; redirectTo?: string; code?: string } | null;
+      if (response.status === 401 || response.status === 403) {
+        router.push(body?.redirectTo || (response.status === 401 ? `/my-account?next=${encodeURIComponent(`/product/${slug}`)}` : "/subscribe"));
+        return;
+      }
+      if (formatRef.current !== chosen) return;
+      if (response.status === 409) {
+        clearStatus();
+        setError(body?.error ?? "Queue limit reached");
+        return;
+      }
+      if (!response.ok) {
+        clearStatus();
+        setError(body?.error ?? "The disc could not be added to your queue. Try again.");
+        return;
+      }
+      showStatus(`${chosen} is in your movie queue.`);
+      router.refresh();
+    } catch {
+      if (formatRef.current !== chosen) return;
+      clearStatus();
+      setError("The disc could not be added to your queue. Try again.");
+    } finally {
+      setQueuePending(false);
+    }
+  }
+
   const inCart = format !== "" && held.includes(format);
   const label = pending ? "Adding…" : inCart ? "Added to Cart" : layout === "mobile" ? "Add to cart" : "Add to Cart";
   const formatControl = `inline-flex cursor-pointer items-center justify-center rounded-[4px] border bg-[#03002b] text-[14px] font-medium leading-5 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold ${
@@ -362,9 +406,15 @@ export function TitleActions({
             {label === "Added to Cart" ? <ShoppingCart size={14} aria-hidden="true" className="shrink-0" /> : null}
             {label}
           </button>
-          <a href="/movie-que" className={layout === "mobile" ? `w-full px-6 ${secondary}` : `w-[210px] shrink-0 px-6 ${secondary}`}>
-            Add to Movie Queue
-          </a>
+          <button
+            type="button"
+            className={layout === "mobile" ? `w-full px-6 ${secondary}` : `w-[210px] shrink-0 px-6 ${secondary}`}
+            onClick={addToQueue}
+            disabled={queuePending || formats.length === 0}
+            aria-busy={queuePending}
+          >
+            {queuePending ? "Adding…" : "Add to Movie Queue"}
+          </button>
           {trailerUrl ? (
             <a href={trailerUrl} className={layout === "mobile" ? `w-full ${secondary}` : `w-[154px] shrink-0 px-3 ${secondary}`} target="_blank" rel="noreferrer">
               {layout === "desktop" ? <PlayIcon /> : null}

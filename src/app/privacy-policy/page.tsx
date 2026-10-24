@@ -6,13 +6,13 @@ export const metadata: Metadata = { title: "Privacy Policy – Choovie Rentals" 
 
 const toc = [
   { id: "information-we-collect", label: "1. Information We Collect" },
-  { id: "how-we-use-information", label: "2. How We Use Information" },
-  { id: "information-sharing", label: "3. Information Sharing" },
-  { id: "data-security", label: "4. Data Security" },
-  { id: "user-controls", label: "5. User Controls and Choices" },
-  { id: "childrens-privacy", label: "6. Children’s Privacy" },
+  { id: "how-we-use-information", label: "2. How We Use Information", shortLabel: "2. How We Use Info" },
+  { id: "information-sharing", label: "3. Information Sharing", shortLabel: "3. Sharing" },
+  { id: "data-security", label: "4. Data Security", shortLabel: "4. Security" },
+  { id: "user-controls", label: "5. User Controls and Choices", shortLabel: "5. Controls" },
+  { id: "childrens-privacy", label: "6. Children’s Privacy", shortLabel: "6. Children" },
   { id: "policy-changes", label: "7. Policy Changes" },
-  { id: "contact", label: "Direct Inquiries & Support" },
+  { id: "contact", label: "Direct Inquiries & Support", mobileHidden: true },
 ];
 
 export default function PrivacyPolicyPage() {
@@ -22,6 +22,8 @@ export default function PrivacyPolicyPage() {
       crumb="Privacy Policy"
       intro="Welcome to Choovie, LLC. where your cinematic experience is our priority. This Privacy Policy outlines how we collect, use, and protect your information. By using Choovie, LLC. you consent to the practices described in this policy."
       toc={toc}
+      help="Have specific data requests or questions regarding our subscriber terms?"
+      backLabel="Back to top of policy"
       closing="By using Choovie, LLC. you acknowledge and agree to the terms outlined in this Privacy Policy. If you have any questions or concerns, please contact us at customersupport@choovierentals.com. Thank you for choosing Choovie, LLC. — where every frame is a masterpiece."
     >
       <LegalSection id="information-we-collect" n={1} title="Information We Collect">

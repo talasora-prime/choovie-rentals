@@ -1,17 +1,31 @@
 import Typesense from "typesense";
-import { findTitle, searchTitles, titles, type Format, type Title } from "./catalog";
+import { findTitle, titles, type Format, type Title } from "./catalog";
+import {
+  calendarReleaseDate,
+  isDefaultYear,
+  normalizeSort,
+  parseYearRange,
+  releaseOrdinal,
+  selectTitles,
+  type Audience,
+  type TitleSearchOptions,
+} from "./coming-soon";
 
 /** The Typesense collection behind the catalog's checkbox and year filters. */
 export const titlesCollection = {
   name: "titles",
   fields: [
-    { name: "slug", type: "string" as const },
-    { name: "name", type: "string" as const },
+    { name: "slug", type: "string" as const, sort: true },
+    { name: "name", type: "string" as const, sort: true },
     { name: "kind", type: "string" as const, facet: true },
     { name: "year", type: "int32" as const, facet: true },
     { name: "formats", type: "string[]" as const, facet: true },
     { name: "genres", type: "string[]" as const, facet: true },
     { name: "rating", type: "string" as const, facet: true },
+    { name: "comingSoon", type: "bool" as const, facet: true, optional: true },
+    { name: "releaseDate", type: "string" as const, optional: true },
+    // Set only for a real calendar date. Missing values sort last, so impossible dates stay undated.
+    { name: "releaseOrdinal", type: "int64" as const, optional: true },
   ],
   default_sorting_field: "year",
 };
@@ -44,15 +58,21 @@ function httpStatus(err: unknown): number | undefined {
 }
 
 function titleDocuments() {
-  return titles.map((title) => ({
-    slug: title.slug,
-    name: title.name,
-    kind: title.kind,
-    year: title.year,
-    formats: title.formats,
-    genres: title.genres,
-    rating: title.rating,
-  }));
+  return titles.map((title) => {
+    const releaseDate = calendarReleaseDate(title.releaseDate);
+    const ordinal = releaseOrdinal(title.releaseDate);
+    return {
+      slug: title.slug,
+      name: title.name,
+      kind: title.kind,
+      year: title.year,
+      formats: title.formats,
+      genres: title.genres,
+      rating: title.rating,
+      comingSoon: title.comingSoon === true,
+      ...(releaseDate && ordinal !== null ? { releaseDate, releaseOrdinal: ordinal } : {}),
+    };
+  });
 }
 
 /**
@@ -92,6 +112,66 @@ function asFormats(values: unknown): Format[] {
   return values.filter((value): value is Format => typeof value === "string" && FORMATS.has(value));
 }
 
+function listedReleaseDate(value: unknown) {
+  return typeof value === "string" ? calendarReleaseDate(value) : null;
+}
+
+type CollectionField = { name?: string };
+
+function quoteFilter(value: string) {
+  return `\`${value.replaceAll("`", "")}\``;
+}
+
+function fieldNames(fields: CollectionField[]) {
+  return new Set(fields.flatMap((field) => (field.name ? [field.name] : [])));
+}
+
+async function indexedFields(api: SearchClient) {
+  const info = await api.collections(titlesCollection.name).retrieve();
+  return fieldNames((info as { fields?: CollectionField[] }).fields ?? []);
+}
+
+function filterClause(format: string | undefined, audience: Audience, options: TitleSearchOptions, fields: Set<string>) {
+  const parts: string[] = [];
+  const formats = options.formats?.length ? options.formats : format ? [format] : [];
+  if (formats.length) parts.push(`formats:=[${formats.map(quoteFilter).join(",")}]`);
+  if (options.genres?.length) parts.push(`genres:=[${options.genres.map(quoteFilter).join(",")}]`);
+  if (options.ratings?.length) parts.push(`rating:=[${options.ratings.map(quoteFilter).join(",")}]`);
+  const year = isDefaultYear(options.year) ? null : parseYearRange(options.year);
+  if (year && year.from <= year.to) parts.push(`year:>=${year.from} && year:<=${year.to}`);
+  if (year && year.from > year.to) parts.push("year:=-1");
+  if (audience === "coming-soon") {
+    if (!fields.has("comingSoon")) {
+      throw new Error(
+        "The titles collection has no comingSoon field. The existing collection was left unchanged, so Coming soon cannot be filtered until that field is indexed.",
+      );
+    }
+    parts.push("comingSoon:=true");
+  } else if (audience === "movies" && fields.has("comingSoon")) {
+    parts.push("comingSoon:!=true");
+  }
+  return parts.join(" && ");
+}
+
+function sortClause(orderby: string | undefined, query: string, fields: Set<string>) {
+  const tie = fields.has("slug") ? ",slug:asc" : "";
+  if (!orderby) return query.trim() ? undefined : "year:desc";
+  const sort = normalizeSort(orderby);
+  if (sort === "name") return `name:asc${tie}`;
+  if (sort === "release-year-asc") return `year:asc${tie}`;
+  if (sort === "release-date-asc" || sort === "release-date-desc") {
+    const direction = sort === "release-date-asc" ? "asc" : "desc";
+    const key = fields.has("releaseOrdinal") ? "releaseOrdinal" : fields.has("releaseDate") ? "releaseDate" : "";
+    if (!key) {
+      throw new Error(
+        "The titles collection has no release date field. The existing collection was left unchanged, so release-date order is unavailable until that field is indexed.",
+      );
+    }
+    return `${key}(missing_values: last):${direction}${tie}`;
+  }
+  return `year:desc${tie}`;
+}
+
 function toTitle(document: Record<string, unknown> | undefined): Title | null {
   const slug = typeof document?.slug === "string" ? document.slug : "";
   const name = typeof document?.name === "string" ? document.name : "";
@@ -109,7 +189,16 @@ function toTitle(document: Record<string, unknown> | undefined): Title | null {
     genres: Array.isArray(document?.genres) ? document.genres.filter((genre): genre is string => typeof genre === "string") : [],
     formats: asFormats(document?.formats),
     poster: NEUTRAL,
+    comingSoon: document?.comingSoon === true,
+    releaseDate: listedReleaseDate(document?.releaseDate),
   };
+}
+
+function readHits(res: { hits?: Array<{ document?: unknown }> }) {
+  return (res.hits ?? []).flatMap((hit) => {
+    const title = toTitle(hit.document as Record<string, unknown> | undefined);
+    return title ? [title] : [];
+  });
 }
 
 /** Typesense when it is configured, including creating the sample index if it is empty. Otherwise the in-memory catalog. */
@@ -118,31 +207,33 @@ export async function findTitles(
   format?: string,
   limit = 48,
   client?: SearchClient,
+  audience: Audience = "all",
+  options: TitleSearchOptions = {},
 ): Promise<{ items: Title[]; total: number }> {
   const size = Number.isFinite(limit) ? Math.min(250, Math.max(1, Math.floor(limit))) : 48;
   if (!process.env.TYPESENSE_API_KEY) {
-    const hits = searchTitles(query, format);
-    return { items: hits.slice(0, size), total: hits.length };
+    return selectTitles(titles, { query, format, audience, limit: size, ...options });
   }
   const api = client ?? search();
   if (client) await ensureTitlesIndexed(client);
   else await ensureTitlesReady();
+  const fields = await indexedFields(api);
   const q = query.trim();
-  const res = await api
-    .collections(titlesCollection.name)
-    .documents()
-    .search({
-      q: q || "*",
-      query_by: "name",
-      prefix: true,
-      num_typos: q ? 1 : 0,
-      per_page: size,
-      ...(format ? { filter_by: `formats:=\`${format.replaceAll("`", "")}\`` } : {}),
-      ...(q ? {} : { sort_by: "year:desc" }),
-    });
-  const items = (res.hits ?? []).flatMap((hit) => {
-    const title = toTitle(hit.document as Record<string, unknown> | undefined);
-    return title ? [title] : [];
+  const paging = Boolean(options.pageSize && options.pageSize > 0);
+  const perPage = paging ? Math.min(250, Math.max(1, Math.floor(options.pageSize ?? size))) : size;
+  const page = paging ? Math.max(1, Math.floor(options.page && Number.isFinite(options.page) ? options.page : 1)) : 1;
+  const filterBy = filterClause(format, audience, options, fields);
+  const sortBy = sortClause(options.orderby, q, fields);
+  const res = await api.collections(titlesCollection.name).documents().search({
+    q: q || "*",
+    query_by: "name",
+    prefix: true,
+    num_typos: q ? 1 : 0,
+    per_page: perPage,
+    page,
+    ...(filterBy ? { filter_by: filterBy } : {}),
+    ...(sortBy ? { sort_by: sortBy } : {}),
   });
+  const items = readHits(res);
   return { items, total: res.found ?? items.length };
 }

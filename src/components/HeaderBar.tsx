@@ -15,7 +15,7 @@ function NavLink({ item, pathname, className = "", hover = true }: { item: NavIt
       href={item.href}
       aria-current={active ? "page" : undefined}
       {...(item.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-      className={`group relative flex h-11 shrink-0 items-center whitespace-nowrap font-display rounded-[4px] px-3 text-[13px] outline-none! focus-visible:ring-2 focus-visible:ring-gold ${
+      className={`group relative flex h-12 shrink-0 items-center whitespace-nowrap rounded-[4px] px-3 font-display text-base outline-none! focus-visible:ring-2 focus-visible:ring-gold ${
         active ? "font-semibold text-gold" : hover ? "text-white/80 hover:text-white" : "text-white/80"
       } ${className}`}
     >
@@ -90,11 +90,11 @@ function PrimaryNav({ pathname }: { pathname: string }) {
     <nav aria-label="Main" className="relative order-2 hidden min-w-0 md:block md:w-0 md:flex-1">
       <ul ref={measureRef} aria-hidden="true" className="pointer-events-none invisible fixed left-0 top-0 flex w-max gap-2">
         {nav.map((item) => (
-          <li key={item.href} data-nav-item className="flex h-11 items-center px-3 font-display text-[13px] font-semibold">
+          <li key={item.href} data-nav-item className="flex h-12 items-center px-3 font-display text-base font-semibold">
             {item.label}
           </li>
         ))}
-        <li ref={moreMeasureRef} className="flex h-11 items-center px-3 font-display text-[13px]">
+        <li ref={moreMeasureRef} className="flex h-12 items-center px-3 font-display text-base">
           More
         </li>
       </ul>
@@ -115,7 +115,7 @@ function PrimaryNav({ pathname }: { pathname: string }) {
                 onKeyDown={(e) => {
                   if (e.key === "Escape") setMoreOpen(false);
                 }}
-                className={`group flex h-11 items-center rounded-[4px] px-3 font-display text-[13px] outline-none! focus-visible:ring-2 focus-visible:ring-gold ${tail.some((t) => isActive(pathname, t)) ? "font-semibold text-gold" : "text-white/80 hover:text-gold"}`}
+                className={`group flex h-12 items-center rounded-[4px] px-3 font-display text-base outline-none! focus-visible:ring-2 focus-visible:ring-gold ${tail.some((t) => isActive(pathname, t)) ? "font-semibold text-gold" : "text-white/80 hover:text-gold"}`}
               >
                 <span className="relative">
                   More
@@ -217,22 +217,22 @@ export function HeaderBar({
 
   return (
     <header id="top" className="relative z-40 border-b border-white/13 bg-navy">
-      <div className="relative mx-auto flex w-full max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-3 px-6 py-4 lg:gap-x-4 lg:px-12 lg:py-5">
-        <Link href="/" aria-label="Choovie Rentals home" className="order-1 flex min-w-20 flex-1 items-center md:w-[150px] md:flex-none md:shrink-0 lg:w-[180px]">
-          <Logo className="h-auto w-full max-w-[140px] lg:max-w-[180px]" />
+      <div className="relative mx-auto flex w-full max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-3 px-6 py-5 lg:gap-x-4 lg:px-12 lg:py-6">
+        <Link href="/" aria-label="Choovie Rentals home" className="order-1 flex min-w-20 flex-1 items-center md:w-[168px] md:flex-none md:shrink-0 lg:w-[200px]">
+          <Logo className="h-auto w-full max-w-[156px] lg:max-w-[200px]" />
         </Link>
 
         <PrimaryNav pathname={pathname} />
 
-        <SearchBox className="order-6 w-full md:order-3 md:w-56 md:shrink-0" />
+        <SearchBox className="order-6 w-full md:order-3 md:w-72 md:shrink-0" />
 
         <Link
           href="/my-account"
           aria-label={accountLabel}
-          className="order-3 flex h-11 max-w-44 shrink-0 items-center gap-2 font-display text-[13px] text-white/85 hover:text-gold md:order-4"
+          className="order-3 flex h-12 max-w-44 shrink-0 items-center gap-2 font-display text-sm text-white/85 hover:text-gold md:order-4"
         >
           <span className="truncate">{accountLabel}</span>
-          <UserRound size={18} aria-hidden="true" className="hidden shrink-0 md:block" />
+          <UserRound size={20} aria-hidden="true" className="hidden shrink-0 md:block" />
         </Link>
 
         {/* contents so the panel anchors to the header bar, not the cart button */}
@@ -244,9 +244,9 @@ export function HeaderBar({
               aria-controls="cart-panel"
               aria-label={`Cart, ${count} ${count === 1 ? "movie" : "movies"}`}
               onClick={() => setCartOpen((o) => !o)}
-              className="relative grid h-11 w-11 place-items-center hover:text-gold"
+              className="relative grid h-12 w-12 place-items-center hover:text-gold"
             >
-              <ShoppingCart size={20} aria-hidden="true" />
+              <ShoppingCart size={22} aria-hidden="true" />
               <span className="absolute right-0.5 top-1 grid size-4 place-items-center rounded-full bg-gold text-[10px] font-semibold text-black">{count}</span>
             </button>
           </div>
@@ -259,7 +259,7 @@ export function HeaderBar({
           aria-expanded={menuOpen}
           aria-controls="mobile-menu"
           onClick={() => setMenuOpen(true)}
-          className="order-5 flex h-11 w-[52px] shrink-0 items-center justify-center font-display text-[13px] text-white/76 hover:text-white md:hidden"
+          className="order-5 flex h-12 w-14 shrink-0 items-center justify-center font-display text-sm text-white/76 hover:text-white md:hidden"
         >
           Menu
         </button>
@@ -277,7 +277,7 @@ export function HeaderBar({
             }}
             className="absolute inset-x-0 top-full z-40 flex flex-col gap-2 border-y border-white/13 bg-navy p-6 shadow-2xl md:hidden"
           >
-            <div className="flex h-11 items-start justify-between">
+            <div className="flex h-12 items-start justify-between">
               <p className="font-display text-base font-semibold">Menu</p>
               <button
                 ref={menuClose}
@@ -286,13 +286,13 @@ export function HeaderBar({
                   setMenuOpen(false);
                   menuBtn.current?.focus();
                 }}
-                className="flex h-11 w-14 items-center justify-center text-[13px] text-white/76"
+                className="flex h-12 w-14 items-center justify-center text-sm text-white/76"
               >
                 Close
               </button>
             </div>
             {nav.map((item) => (
-              <NavLink key={item.href} item={item} pathname={pathname} hover={false} className="h-11 w-full px-3" />
+              <NavLink key={item.href} item={item} pathname={pathname} hover={false} className="h-12 w-full px-3" />
             ))}
           </div>
         )}
