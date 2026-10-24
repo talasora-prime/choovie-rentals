@@ -22,7 +22,7 @@ export default function CheckoutReturnPage() {
     void fetch("/api/checkout/confirm", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ paymentIntentId }),
+      body: JSON.stringify({ paymentIntentId, termsAccepted: true }),
     })
       .then(async (response) => {
         const body = (await response.json().catch(() => null)) as { error?: string; order?: { id?: string } } | null;

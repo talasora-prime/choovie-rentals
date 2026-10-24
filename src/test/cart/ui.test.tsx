@@ -7,6 +7,7 @@ import { MemoryRentalStore, setRentalStoreForTests } from "@/lib/cart/store";
 import { STRIPE_TEST_NOT_CONFIGURED } from "@/lib/checkout/types";
 
 const refresh = vi.fn();
+const replace = vi.fn();
 
 vi.mock("next/link", () => ({
   default: ({ href, className, children }: { href: string; className?: string; children?: ReactNode }) => (
@@ -41,11 +42,12 @@ vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
     throw new Error(`REDIRECT ${path}`);
   },
-  useRouter: () => ({ refresh }),
+  useRouter: () => ({ refresh, replace }),
 }));
 
 import CartPage from "@/app/cart/page";
 import CheckoutPage from "@/app/checkout/page";
+import CheckoutReturnPage from "@/app/checkout/return/page";
 
 let rental: MemoryRentalStore;
 
@@ -54,6 +56,7 @@ beforeEach(() => {
   setRentalStoreForTests(rental);
   setCartMemberForTests(FIXTURE_MEMBER_ID);
   refresh.mockClear();
+  replace.mockClear();
 });
 
 const billing = {
@@ -446,5 +449,50 @@ describe("checkout page", () => {
       createdAt: new Date().toISOString(),
     });
     await expect(CheckoutPage({ searchParams: Promise.resolve({ order: otherId }) })).rejects.toThrow(/REDIRECT \/cart/);
+  });
+});
+
+describe("checkout return", () => {
+  function returnUrl(search: string) {
+    window.history.pushState({}, "", `/checkout/return${search}`);
+  }
+
+  it("posts the payment intent and accepted terms after a succeeded redirect", async () => {
+    returnUrl("?payment_intent=pi_3ds&redirect_status=succeeded");
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ order: { id: "11111111-1111-4111-8111-111111111111" } }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<CheckoutReturnPage />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/checkout/confirm",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ paymentIntentId: "pi_3ds", termsAccepted: true }),
+      }),
+    );
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/checkout?order=11111111-1111-4111-8111-111111111111"));
+  });
+
+  it("does not confirm a failed redirect", async () => {
+    returnUrl("?payment_intent=pi_3ds&redirect_status=failed");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    render(<CheckoutReturnPage />);
+    expect(await screen.findByText("The card was not charged. Your cart and address are unchanged.")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("does not confirm when the payment intent is missing", async () => {
+    returnUrl("?redirect_status=succeeded");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    render(<CheckoutReturnPage />);
+    expect(await screen.findByText("The payment could not be found.")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   });
 });
