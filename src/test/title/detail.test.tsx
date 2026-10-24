@@ -315,6 +315,101 @@ describe("title actions", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  function restoredPageShow(persisted: boolean) {
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted }));
+  }
+
+  it("clears Added to Cart when a restored page no longer has that disc", async () => {
+    let lines: { slug: string; title: string; format: string }[] = [{ slug: "made", title: "Made", format: "Blu-Ray" }];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => cartResponse({ lines, count: lines.length })),
+    );
+    render(
+      <TitleFormatProvider slug="made" formats={["4K UHD", "Blu-Ray"]}>
+        <TitleActions slug="made" formats={["4K UHD", "Blu-Ray"]} layout="mobile" />
+        <TitleActions slug="made" formats={["4K UHD", "Blu-Ray"]} layout="desktop" />
+      </TitleFormatProvider>,
+    );
+    fireEvent.click(screen.getByText("Blu-Ray"));
+    expect(await screen.findAllByRole("button", { name: "Added to Cart" })).toHaveLength(2);
+    lines = [];
+    restoredPageShow(true);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Add to cart" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Add to Cart" })).toBeEnabled();
+    });
+    expect(screen.queryByRole("button", { name: "Added to Cart" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("clears a restored page when the cart read is signed out", async () => {
+    let status = 200;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => cartResponse(status === 200 ? { lines: [{ slug: "made", format: "Blu-Ray" }], count: 1 } : { error: "Sign in to continue." }, status)),
+    );
+    render(<TitleActions slug="made" formats={["4K UHD", "Blu-Ray"]} />);
+    fireEvent.click(screen.getByText("Blu-Ray"));
+    expect(await screen.findByRole("button", { name: "Added to Cart" })).toBeEnabled();
+    status = 401;
+    restoredPageShow(true);
+    expect(await screen.findByRole("button", { name: "Add to Cart" })).toBeEnabled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("keeps Added to Cart when the restored page still has the disc and drops the old sentence", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "POST") return cartResponse({ line: { title: "Made", format: "Blu-Ray" }, count: 1, alreadyPresent: false });
+        return cartResponse({ lines: [{ slug: "made", title: "Made", format: "Blu-Ray" }], count: 1 });
+      }),
+    );
+    render(
+      <TitleFormatProvider slug="made" formats={["4K UHD", "Blu-Ray"]}>
+        <TitleActions slug="made" formats={["4K UHD", "Blu-Ray"]} />
+      </TitleFormatProvider>,
+    );
+    fireEvent.click(screen.getByText("Blu-Ray"));
+    fireEvent.click(screen.getByRole("button", { name: "Add to Cart" }));
+    expect(await screen.findByText("Made (Blu-Ray) was added to your cart.")).toBeInTheDocument();
+    restoredPageShow(true);
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Added to Cart" })).toBeEnabled();
+  });
+
+  it("does not reread the cart for a pageshow that is not a restoration", async () => {
+    const fetchMock = vi.fn(async () => cartResponse({ lines: [{ slug: "made", format: "Blu-Ray" }], count: 1 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<TitleActions slug="made" formats={["4K UHD", "Blu-Ray"]} />);
+    fireEvent.click(screen.getByText("Blu-Ray"));
+    expect(await screen.findByRole("button", { name: "Added to Cart" })).toBeEnabled();
+    const calls = fetchMock.mock.calls.length;
+    restoredPageShow(false);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(fetchMock.mock.calls.length).toBe(calls);
+    expect(screen.getByRole("button", { name: "Added to Cart" })).toBeEnabled();
+  });
+
+  it("leaves Added to Cart in place when the restored cart read fails", async () => {
+    let fail = false;
+    const fetchMock = vi.fn(async () => {
+      if (fail) throw new Error("offline");
+      return cartResponse({ lines: [{ slug: "made", format: "Blu-Ray" }], count: 1 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<TitleActions slug="made" formats={["4K UHD", "Blu-Ray"]} />);
+    fireEvent.click(screen.getByText("Blu-Ray"));
+    expect(await screen.findByRole("button", { name: "Added to Cart" })).toBeEnabled();
+    fail = true;
+    const calls = fetchMock.mock.calls.length;
+    restoredPageShow(true);
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(calls));
+    expect(screen.getByRole("button", { name: "Added to Cart" })).toBeEnabled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("still offers add when the cart read fails", async () => {
     vi.stubGlobal(
       "fetch",

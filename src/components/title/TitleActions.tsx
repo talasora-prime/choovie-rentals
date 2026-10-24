@@ -34,11 +34,81 @@ type CartPayload = {
   alreadyPresent?: unknown;
 };
 
+function heldFromLines(slug: string, formats: readonly string[], lines: readonly CartLinePayload[]) {
+  const allowed = new Set(formats);
+  const next: string[] = [];
+  for (const line of lines) {
+    if (line.slug !== slug || typeof line.format !== "string" || !allowed.has(line.format) || next.includes(line.format)) continue;
+    next.push(line.format);
+  }
+  return next;
+}
+
+/** Re-read the cart when the browser restores this document. A soft navigation remounts instead. */
+function usePageRestore(slug: string, formats: readonly string[], replaceHeld: (formats: string[]) => void, clearStatus: () => void, enabled: boolean) {
+  const formatsRef = useRef(formats);
+  formatsRef.current = formats;
+  const replaceRef = useRef(replaceHeld);
+  replaceRef.current = replaceHeld;
+  const clearRef = useRef(clearStatus);
+  clearRef.current = clearStatus;
+  const resumeAdds = useRef(new Set<string>());
+  const generation = useRef(0);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    let disposed = false;
+
+    async function reload(requestGeneration: number) {
+      try {
+        const response = await fetch("/api/cart", { signal: controller.signal });
+        if (disposed || requestGeneration !== generation.current) return;
+        if (response.status === 401) {
+          replaceRef.current([...resumeAdds.current].filter((format) => formatsRef.current.includes(format)));
+          return;
+        }
+        if (!response.ok) return;
+        const body = (await response.json().catch(() => null)) as CartPayload | null;
+        if (disposed || requestGeneration !== generation.current || !Array.isArray(body?.lines)) return;
+        const next = new Set(heldFromLines(slug, formatsRef.current, body.lines));
+        for (const format of resumeAdds.current) {
+          if (formatsRef.current.includes(format)) next.add(format);
+        }
+        for (const format of next) resumeAdds.current.delete(format);
+        replaceRef.current([...next]);
+      } catch {
+        // A failed or aborted restore read leaves the restored button in place.
+      }
+    }
+
+    function onPageShow(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      clearRef.current();
+      resumeAdds.current.clear();
+      generation.current += 1;
+      void reload(generation.current);
+    }
+
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      disposed = true;
+      controller.abort();
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, [slug, enabled]);
+
+  return (format: string) => {
+    resumeAdds.current.add(format);
+  };
+}
+
 /** One format choice, and one cart result, for the mobile and desktop copies of a title page. */
 export function TitleFormatProvider({ slug, formats, children }: { slug: string; formats: Format[]; children: ReactNode }) {
   const [format, setFormat] = useState<Format | "">(formats[0] ?? "");
   const [held, setHeld] = useState<string[]>([]);
   const [status, setStatus] = useState("");
+  const noteRestore = usePageRestore(slug, formats, setHeld, () => setStatus(""), true);
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem(storageKey(slug));
@@ -57,6 +127,7 @@ export function TitleFormatProvider({ slug, formats, children }: { slug: string;
     }
   }
   function hold(next: string) {
+    noteRestore(next);
     setHeld((current) => (current.includes(next) ? current : [...current, next]));
   }
   const notice: CartNotice = {
@@ -125,12 +196,24 @@ export function TitleActions({
   formatsRef.current = formats;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const noteLocalRestore = usePageRestore(
+    slug,
+    formats,
+    setLocalHeld,
+    () => {
+      if (!noticeRef.current) setLocalStatus("");
+    },
+    notice === null,
+  );
 
   function remember(next: string) {
     if (!formatsRef.current.includes(next as Format)) return;
     const sharedNotice = noticeRef.current;
     if (sharedNotice) sharedNotice.hold(next);
-    else setLocalHeld((current) => (current.includes(next) ? current : [...current, next]));
+    else {
+      noteLocalRestore(next);
+      setLocalHeld((current) => (current.includes(next) ? current : [...current, next]));
+    }
   }
 
   function showStatus(message: string) {
