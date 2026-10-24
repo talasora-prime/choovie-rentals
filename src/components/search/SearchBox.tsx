@@ -78,7 +78,7 @@ export function SearchBox({ className = "" }: { className?: string }) {
         if (!wrapRef.current?.contains(e.relatedTarget as Node | null)) close();
       }}
     >
-      <form role="search" onSubmit={onSubmit} className="flex h-11 items-center gap-2 rounded-[4px] border border-white/13 bg-night px-3 focus-within:border-gold focus-within:ring-1 focus-within:ring-gold">
+      <form role="search" onSubmit={onSubmit} className="flex h-12 items-center gap-2 rounded-[4px] border border-white/13 bg-night px-3 focus-within:border-gold focus-within:ring-1 focus-within:ring-gold">
         <input
           ref={inputRef}
           type="text"
