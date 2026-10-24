@@ -106,7 +106,7 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
   const runtime = `${title.runtime}  ·  ${title.rating}`;
 
   return (
-    <TitleFormatProvider slug={title.slug} formats={title.formats}>
+    <TitleFormatProvider key={title.slug} slug={title.slug} formats={title.formats}>
       <article className="w-full px-6 py-6 sm:py-10 xl:px-12">
         <p className="mb-8 sm:mb-10">
           <Link href="/product-type/movies" className="btn-outline">

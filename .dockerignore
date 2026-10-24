@@ -10,6 +10,7 @@ npm-debug.log*
 .env
 .env.*
 !.env.example
+.talasora-local
 Dockerfile
 .dockerignore
 compose*.yaml

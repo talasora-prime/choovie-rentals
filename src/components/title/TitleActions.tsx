@@ -21,6 +21,16 @@ function storageKey(slug: string) {
   return `choovie-format:${slug}`;
 }
 
+function storedFormat(slug: string, formats: readonly Format[]): Format | null {
+  try {
+    const saved = sessionStorage.getItem(storageKey(slug));
+    if (saved && formats.includes(saved as Format)) return saved as Format;
+  } catch {
+    // Storage can be blocked. The in-memory choice still works.
+  }
+  return null;
+}
+
 type CartLinePayload = {
   slug?: string;
   title?: string;
@@ -108,14 +118,17 @@ export function TitleFormatProvider({ slug, formats, children }: { slug: string;
   const [format, setFormat] = useState<Format | "">(formats[0] ?? "");
   const [held, setHeld] = useState<string[]>([]);
   const [status, setStatus] = useState("");
+  const [scope, setScope] = useState(slug);
+  if (scope !== slug) {
+    setScope(slug);
+    setHeld([]);
+    setStatus("");
+    setFormat(storedFormat(slug, formats) ?? formats[0] ?? "");
+  }
   const noteRestore = usePageRestore(slug, formats, setHeld, () => setStatus(""), true);
   useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem(storageKey(slug));
-      if (saved && formats.includes(saved as Format)) setFormat(saved as Format);
-    } catch {
-      // Storage can be blocked. The in-memory choice still works.
-    }
+    const saved = storedFormat(slug, formats);
+    if (saved) setFormat(saved);
   }, [slug, formats]);
   function choose(next: Format) {
     setFormat(next);
@@ -349,7 +362,7 @@ export function TitleActions({
     }
   }
 
-  const inCart = format !== "" && held.includes(format);
+  const inCart = format !== "" && formats.includes(format) && held.includes(format);
   const label = pending ? "Adding…" : inCart ? "Added to Cart" : "Add to Cart";
   // #362621 is the flat selected fill in the 24 Oct QA comparison. The format component's Figma variables had navy and gold, not this fill.
   const formatControl = `inline-flex cursor-pointer items-center justify-center rounded-[4px] border text-[14px] font-medium leading-5 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold-soft ${
@@ -398,9 +411,9 @@ export function TitleActions({
         <div className={layout === "mobile" ? "flex flex-col gap-3" : "flex flex-wrap gap-3"}>
           <button
             type="button"
-            className={layout === "mobile" ? `btn w-full px-6 ${actionText}` : `btn w-max min-w-[148px] shrink-0 px-6 ${actionText}`}
+            className={layout === "mobile" ? `btn w-full px-6 disabled:cursor-not-allowed disabled:opacity-50 ${actionText}` : `btn w-max min-w-[148px] shrink-0 px-6 disabled:cursor-not-allowed disabled:opacity-50 ${actionText}`}
             onClick={addToCart}
-            disabled={pending || formats.length === 0}
+            disabled={pending || formats.length === 0 || !format}
             aria-busy={pending}
           >
             {label === "Added to Cart" ? <ShoppingCart size={14} aria-hidden="true" className="shrink-0" /> : null}
@@ -408,9 +421,9 @@ export function TitleActions({
           </button>
           <button
             type="button"
-            className={layout === "mobile" ? `w-full px-6 ${secondary}` : `w-[210px] shrink-0 px-6 ${secondary}`}
+            className={layout === "mobile" ? `w-full px-6 disabled:cursor-not-allowed disabled:opacity-50 ${secondary}` : `w-[210px] shrink-0 px-6 disabled:cursor-not-allowed disabled:opacity-50 ${secondary}`}
             onClick={addToQueue}
-            disabled={queuePending || formats.length === 0}
+            disabled={queuePending || formats.length === 0 || !format}
             aria-busy={queuePending}
           >
             {queuePending ? "Adding…" : "Add to Movie Queue"}

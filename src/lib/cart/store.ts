@@ -9,6 +9,7 @@ export interface RentalStore {
   removeLine(memberId: string, lineId: string): Promise<boolean>;
   clearLines(memberId: string, lineIds?: string[]): Promise<void>;
   findOrder(memberId: string, idempotencyKey: string): Promise<RentalOrder | null>;
+  findOrderById(memberId: string, orderId: string): Promise<RentalOrder | null>;
   findOrderByPaymentIntent(memberId: string, paymentIntentId: string): Promise<RentalOrder | null>;
   saveOrder(order: RentalOrder): Promise<RentalOrder>;
   listPayments(memberId: string): Promise<CheckoutPayment[]>;
@@ -62,6 +63,11 @@ export class MemoryRentalStore implements RentalStore {
 
   async findOrder(memberId: string, idempotencyKey: string): Promise<RentalOrder | null> {
     const found = this.orders.find((order) => order.memberId === memberId && order.idempotencyKey === idempotencyKey);
+    return found ? copy(found) : null;
+  }
+
+  async findOrderById(memberId: string, orderId: string): Promise<RentalOrder | null> {
+    const found = this.orders.find((order) => order.memberId === memberId && order.id === orderId);
     return found ? copy(found) : null;
   }
 

@@ -9,6 +9,7 @@ import { discs, queueItems, titles, users } from "../../src/db/schema";
 import { QueueError } from "../../src/lib/queue/order";
 import { addDisc, listQueue, moveDiscToTop, removeDisc, setQueueOrder } from "../../src/lib/queue/queue";
 import { emptyAccountTables, finishDatabase, migrateLoginDatabase } from "../auth/db";
+import { requireDisposableTarget } from "../disposable-target";
 
 before(async () => {
   await migrateLoginDatabase();
@@ -45,8 +46,7 @@ async function disc(slug: string, format: "4K UHD" | "Blu-Ray" | "DVD") {
 }
 
 function otherConnection() {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not set.");
+  const url = requireDisposableTarget(process.env.DATABASE_URL);
   const sql = postgres(url, { max: 1 });
   return { sql, database: drizzle(sql, { schema }) };
 }
