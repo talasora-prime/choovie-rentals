@@ -2,7 +2,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { closeDb, db } from "../../src/db";
-import { addresses, cartLines, passwordResetOutbox, passwordResetTokens, paymentMethods, rentalOrderLines, rentalOrders, shipments, stripeEvents, subscriptions, users } from "../../src/db/schema";
+import { addresses, cartLines, checkoutPayments, passwordResetOutbox, passwordResetTokens, paymentMethods, rentalOrderLines, rentalOrders, shipments, stripeEvents, subscriptions, users } from "../../src/db/schema";
 
 export async function migrateLoginDatabase() {
   const url = process.env.DATABASE_URL;
@@ -17,6 +17,7 @@ export async function migrateLoginDatabase() {
 }
 
 export async function emptyAccountTables() {
+  await db().delete(checkoutPayments);
   await db().delete(rentalOrderLines);
   await db().delete(rentalOrders);
   await db().delete(cartLines);

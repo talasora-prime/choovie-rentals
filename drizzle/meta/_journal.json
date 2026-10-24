@@ -29,6 +29,27 @@
       "when": 1792666800000,
       "tag": "0003_stripe_events",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792666800001,
+      "tag": "0004_priority_shipping",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792666800002,
+      "tag": "0005_checkout_snapshot",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792666800010,
+      "tag": "0006_password_reset_delivery",
+      "breakpoints": true
     }
   ]
 }

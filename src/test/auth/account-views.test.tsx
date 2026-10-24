@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AccountDashboard } from "@/lib/account/dashboard";
 import { idleForm } from "@/lib/account/form-state";
@@ -19,7 +19,7 @@ vi.mock("next/font/google", () => ({
 }));
 
 import { AddPaymentForm, AddressForm, DetailsForm } from "../../app/my-account/account-forms";
-import { AddressesView } from "../../app/my-account/addresses-view";
+import { addressSavedNotice, AddressesView } from "../../app/my-account/addresses-view";
 import { DashboardView } from "../../app/my-account/dashboard-view";
 import { LoginScreen } from "../../app/my-account/login-screen";
 import { PaymentMethodsView } from "../../app/my-account/payment-methods-view";
@@ -238,7 +238,9 @@ describe("account sections", () => {
     expect(screen.getByLabelText("Display name")).toBeInTheDocument();
     expect(screen.getByLabelText("Username *")).toHaveValue("ada");
     expect(screen.getByLabelText("Email address *")).toHaveValue("ada@example.com");
-    expect(screen.getByLabelText("Current password *")).toBeRequired();
+    expect(screen.getByLabelText("Current password")).not.toBeRequired();
+    expect(screen.getByLabelText("Current password")).toHaveAttribute("aria-describedby", "details-password-help");
+    expect(screen.getByText(/Enter your current password when you change your email or password/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Show current password" })).toBeInTheDocument();
     expect(screen.queryByText(/demo@choovie.example/)).not.toBeInTheDocument();
 
@@ -277,5 +279,74 @@ describe("account sections", () => {
     expect(email).toHaveValue("dhan@");
     expect(email).toHaveAttribute("aria-invalid", "true");
     expect(email).toHaveAttribute("aria-describedby", "details-email-error");
+  });
+
+  it("saves a username without asking for the current password", async () => {
+    const action = vi.fn(async () => ({ status: "success" as const, message: "Account details saved." }));
+    render(<DetailsForm member={emptyDashboard.member} action={action} />);
+    fireEvent.change(screen.getByLabelText("Username *"), { target: { value: "ada2" } });
+    expect(screen.getByLabelText("Current password")).not.toBeRequired();
+    fireEvent.submit(screen.getByRole("button", { name: "Save changes" }).closest("form")!);
+    await waitFor(() => expect(action).toHaveBeenCalled());
+    expect(screen.queryByText("Enter your current password.")).not.toBeInTheDocument();
+  });
+
+  it("announces saved account details and ignores other query values", async () => {
+    render(<DetailsForm member={emptyDashboard.member} action={noop} notice="Account details saved." />);
+    const notice = screen.getByRole("status");
+    expect(notice).toHaveTextContent("Account details saved.");
+    expect(notice).toHaveAttribute("id", "details-saved");
+    expect(notice).toHaveAttribute("tabindex", "-1");
+    await waitFor(() => expect(notice).toHaveFocus());
+    expect(screen.getByLabelText("Username *")).toHaveValue("ada");
+    cleanup();
+    render(<DetailsForm member={emptyDashboard.member} action={noop} notice={null} />);
+    expect(screen.queryByText("Account details saved.")).not.toBeInTheDocument();
+  });
+
+  it("requires the current password for an email or password change", () => {
+    const action = vi.fn(async () => idleForm);
+    render(<DetailsForm member={emptyDashboard.member} action={action} />);
+    fireEvent.change(screen.getByLabelText("Email address *"), { target: { value: "ada2@example.com" } });
+    const current = screen.getByLabelText("Current password *");
+    expect(current).toBeRequired();
+    fireEvent.submit(current.closest("form")!);
+    expect(action).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter your current password.");
+
+    fireEvent.change(screen.getByLabelText("Current password *"), { target: { value: "password-1" } });
+    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "password-2" } });
+    fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "password-3" } });
+    fireEvent.submit(screen.getByLabelText("New password").closest("form")!);
+    expect(action).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter the same new password in both fields.");
+  });
+
+  it("keeps a failed address in the editor", async () => {
+    const action = vi.fn(async () => ({ status: "error" as const, message: "The address could not be saved. Try again." }));
+    render(<AddressForm kind="shipping" address={null} action={action} />);
+    fireEvent.change(screen.getByLabelText("First name *"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Last name *"), { target: { value: "Lovelace" } });
+    fireEvent.change(screen.getByLabelText("Street Address *"), { target: { value: "1 Analytical Way" } });
+    fireEvent.change(screen.getByLabelText("Town / City *"), { target: { value: "London" } });
+    fireEvent.change(screen.getByLabelText("State *"), { target: { value: "LDN" } });
+    fireEvent.change(screen.getByLabelText("Zip Code *"), { target: { value: "W1" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Save changes" }).closest("form")!);
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("The address could not be saved. Try again."));
+    expect(screen.getByLabelText("Street Address *")).toHaveValue("1 Analytical Way");
+    expect(screen.getByRole("heading", { name: "Shipping Details" })).toBeInTheDocument();
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it("announces a saved address on the summary and ignores other query values", async () => {
+    render(<AddressesView addresses={[]} notice={addressSavedNotice("shipping")} />);
+    const notice = screen.getByRole("status");
+    expect(notice).toHaveTextContent("Shipping address saved.");
+    expect(notice).toHaveAttribute("tabindex", "-1");
+    await waitFor(() => expect(notice).toHaveFocus());
+    expect(addressSavedNotice("billing")).toBe("Billing address saved.");
+    expect(addressSavedNotice("shipping")).toBe("Shipping address saved.");
+    expect(addressSavedNotice("other")).toBeNull();
+    expect(addressSavedNotice(undefined)).toBeNull();
   });
 });

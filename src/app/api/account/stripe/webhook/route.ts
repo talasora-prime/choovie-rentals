@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { stripeNotConfiguredMessage } from "@/lib/account/stripe-billing";
 import { receiveAccountWebhook } from "@/lib/account/stripe-events";
+import { settlePriorityFromWebhook } from "@/lib/checkout/service";
 import { stripe, stripeTestConfigured } from "@/lib/stripe";
 
 export async function POST(request: Request) {
@@ -18,8 +19,15 @@ export async function POST(request: Request) {
   const payload = await request.text();
   try {
     const event = stripe().webhooks.constructEvent(payload, signature, secret);
-    // Priority payment settlement arrives with the cart slice. Do not mark it handled.
+    // Cart settles PaymentIntents. Do not store those event ids, or a replay would skip settlement.
     if (event.type.startsWith("payment_intent.")) {
+      if (event.type === "payment_intent.succeeded") {
+        const result = await settlePriorityFromWebhook(event.data.object.id);
+        if (!result.ok && (result.code === "payment_processing" || result.code === "payment_action_required")) {
+          return NextResponse.json({ error: result.error, code: result.code }, { status: 503 });
+        }
+        if (result.ok) return NextResponse.json({ updated: true, duplicate: false, code: "placed" });
+      }
       return NextResponse.json({ updated: false, duplicate: false });
     }
     const result = await receiveAccountWebhook({
