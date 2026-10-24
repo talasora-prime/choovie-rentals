@@ -37,6 +37,7 @@ async function main() {
         comingSoon: t.comingSoon === true,
         releaseDate: t.releaseDate ? new Date(`${t.releaseDate}T00:00:00.000Z`) : null,
       })
+      // Existing slugs stay as they are. This does not refresh coming_soon or release_date.
       .onConflictDoNothing()
       .returning({ id: titlesTable.id });
     if (row && t.formats.length > 0) {
