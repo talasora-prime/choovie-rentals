@@ -1,8 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { passwordResetOutbox, passwordResetTokens, users } from "@/db/schema";
+import { appUrl, emailProvider, emailSender } from "@/lib/email";
+import { passwordResetEmail } from "@/lib/email/password-reset-template";
 import { passwordError } from "./identifiers";
+import { allowResetRequest } from "./rate-limit";
 import { hashPassword } from "./password";
 import { findUserByIdentifier } from "./users";
 
@@ -10,7 +13,7 @@ import { findUserByIdentifier } from "./users";
 export const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 
 export const RESET_REQUEST_MESSAGE =
-  "If an account matches that username or email, a reset link is stored for local testing. No email is sent.";
+  "If an account matches that username or email, we will email a reset link to the address on file. The link expires in 60 minutes.";
 
 export const RESET_COMPLETE_FAILURE = "This reset link is invalid or expired.";
 
@@ -43,36 +46,104 @@ export async function storeResetToken(
 }
 
 /**
- * Records the usable reset path in a private outbox. Callers must not put that
- * path in an HTTP response or a log line.
+ * Records the usable reset path in a private outbox, then emails it when a
+ * sender is configured (see emailSender in @/lib/email; plus APP_URL). Without one,
+ * the row stays unsent and nothing is emailed (local testing behaviour).
+ * Callers must not put that path in an HTTP response or a log line.
+ * Never throws for a send failure: the result is recorded on the outbox row.
  */
-export async function deliverResetLink(userId: string, rawToken: string): Promise<void> {
+export async function deliverResetLink(userId: string, rawToken: string, email?: string | null): Promise<void> {
   const resetPath = `/my-account/reset?token=${encodeURIComponent(rawToken)}`;
-  await db().insert(passwordResetOutbox).values({ userId, resetPath });
-}
-
-/** Latest private reset path for tests and the local browser check. Not an HTTP route. */
-export async function readLatestResetPath(userId: string): Promise<string | null> {
   const [row] = await db()
-    .select({ resetPath: passwordResetOutbox.resetPath })
-    .from(passwordResetOutbox)
-    .where(eq(passwordResetOutbox.userId, userId))
-    .orderBy(desc(passwordResetOutbox.createdAt))
-    .limit(1);
-  return row?.resetPath ?? null;
+    .insert(passwordResetOutbox)
+    .values({ userId, resetPath })
+    .returning({ id: passwordResetOutbox.id });
+
+  const sender = emailSender();
+  if (!row) return;
+  if (!sender) {
+    // Leave a visible marker unless email was deliberately switched off.
+    if (emailProvider() !== "none") await markNotConfigured(row.id);
+    return;
+  }
+  if (!email) return;
+  const origin = appUrl();
+  if (!origin) {
+    await recordDeliveryFailure(row.id, "APP_URL is not set or invalid");
+    return;
+  }
+
+  try {
+    const message = passwordResetEmail(new URL(resetPath, origin).toString(), RESET_TOKEN_TTL_MS / 60_000);
+    const result = await sender.send({ to: email, ...message }, { idempotencyKey: `password-reset/${row.id}` });
+    if (result.ok) {
+      await db()
+        .update(passwordResetOutbox)
+        .set({ sentAt: new Date(), attempts: sql`${passwordResetOutbox.attempts} + 1`, lastError: null })
+        .where(eq(passwordResetOutbox.id, row.id));
+    } else {
+      await recordDeliveryFailure(row.id, result.error);
+    }
+  } catch (err) {
+    await recordDeliveryFailure(row.id, err instanceof Error ? `${err.name}: ${err.message}` : "Unknown send error");
+  }
 }
 
-/** Always accepts. Does not report whether the identifier matches an account. */
-export async function requestPasswordReset(identifier: string): Promise<{ accepted: true }> {
-  const user = await findUserByIdentifier(identifier);
-  if (user) {
-    const rawToken = randomBytes(32).toString("base64url");
-    await storeResetToken(user.id, rawToken);
-    await deliverResetLink(user.id, rawToken);
-  } else {
-    hashResetToken(randomBytes(32).toString("base64url"));
+async function markNotConfigured(outboxId: string): Promise<void> {
+  try {
+    await db().update(passwordResetOutbox).set({ lastError: "email not configured" }).where(eq(passwordResetOutbox.id, outboxId));
+  } catch {
+    // Keep the request response generic even if bookkeeping fails.
   }
-  return { accepted: true };
+}
+
+async function recordDeliveryFailure(outboxId: string, error: string): Promise<void> {
+  // Provider errors do not include our token, but strip anything that looks like one to be safe.
+  const safe = error.replace(/token=[^\s&"']+/g, "token=[redacted]").slice(0, 500);
+  console.error(`Password reset email failed for outbox ${outboxId}: ${safe}`);
+  try {
+    await db()
+      .update(passwordResetOutbox)
+      .set({ attempts: sql`${passwordResetOutbox.attempts} + 1`, lastError: safe })
+      .where(eq(passwordResetOutbox.id, outboxId));
+  } catch {
+    // Keep the request response generic even if bookkeeping fails.
+  }
+}
+
+const pendingDeliveries = new Set<Promise<void>>();
+
+/** Tests only: wait until every reset email started so far has been sent or recorded. */
+export async function waitForResetDeliveries(): Promise<void> {
+  while (pendingDeliveries.size > 0) await Promise.all([...pendingDeliveries]);
+}
+
+/**
+ * Always accepts. Does not report whether the identifier matches an account.
+ * The token is stored before returning; the outbox insert and email send run in
+ * the background and are returned as `delivery` (never rejects) so the route can
+ * hand it to `after()` and known accounts do not respond slower than unknown ones.
+ */
+export async function requestPasswordReset(
+  identifier: string,
+  options?: { ip?: string | null },
+): Promise<{ accepted: true; delivery: Promise<void> | null }> {
+  const user = await findUserByIdentifier(identifier);
+  if (!allowResetRequest(identifier, options?.ip ?? null, Date.now(), user?.id ?? null)) {
+    return { accepted: true, delivery: null };
+  }
+  if (!user) return { accepted: true, delivery: null };
+  const rawToken = randomBytes(32).toString("base64url");
+  await storeResetToken(user.id, rawToken);
+  const delivery: Promise<void> = deliverResetLink(user.id, rawToken, user.email)
+    .catch((err: unknown) => {
+      console.error(`Password reset delivery failed: ${err instanceof Error ? err.name : "Unknown error"}`);
+    })
+    .finally(() => {
+      pendingDeliveries.delete(delivery);
+    });
+  pendingDeliveries.add(delivery);
+  return { accepted: true, delivery };
 }
 
 export async function completePasswordReset(

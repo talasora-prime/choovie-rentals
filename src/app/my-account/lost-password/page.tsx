@@ -23,7 +23,7 @@ export default async function LostPasswordPage({ searchParams }: { searchParams:
       heading="Forgot Password"
       lede={
         <span className="font-normal text-white/66">
-          Enter your username or email. If an account matches, a reset link is stored for local testing. No email is sent.
+          Enter your username or email. If an account matches, we will email you a link to choose a new password.
         </span>
       }
       after={
