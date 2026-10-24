@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { after, before, beforeEach, test } from "node:test";
+import { db } from "../../src/db";
+import { users } from "../../src/db/schema";
+import { listMemberOrders } from "../../src/lib/account/orders";
+import { addCartLine, getCart } from "../../src/lib/cart/service";
+import { PostgresRentalStore } from "../../src/lib/cart/postgres-store";
+import { setRentalStoreForTests } from "../../src/lib/cart/store";
+import { placeOrder } from "../../src/lib/checkout/service";
+import { emptyAccountTables, finishDatabase, migrateLoginDatabase } from "../auth/db";
+
+const billing = {
+  fullName: "Ada Lovelace",
+  email: "ada@example.com",
+  line1: "1 Analytical Engine",
+  line2: "",
+  city: "Milwaukee",
+  region: "WI",
+  postalCode: "53202",
+  country: "United States",
+  phone: "(608) 555-0192",
+};
+
+const delivery = { ...billing, fullName: "Grace Hopper", line1: "2 Compiler Way" };
+
+before(async () => {
+  await migrateLoginDatabase();
+});
+
+beforeEach(async () => {
+  await emptyAccountTables();
+  setRentalStoreForTests(null);
+});
+
+after(async () => {
+  setRentalStoreForTests(null);
+  await finishDatabase();
+});
+
+async function member(username: string) {
+  const [row] = await db()
+    .insert(users)
+    .values({ email: `${username}@example.com`, username, passwordHash: "not-a-login-secret" })
+    .returning({ id: users.id });
+  assert.ok(row);
+  return row.id;
+}
+
+test("postgres keeps a cart across store instances and isolates members", async () => {
+  const ada = await member("ada-cart");
+  const bey = await member("bey-cart");
+  const first = new PostgresRentalStore();
+  const line = await addCartLine({ memberId: ada, slug: "paper-moons", format: "DVD" }, first);
+  const second = new PostgresRentalStore();
+  const cart = await getCart(ada, second);
+  assert.deepEqual(cart.lines.map((item) => item.format), ["DVD"]);
+  assert.equal(cart.lines[0]?.priceCents, 0);
+  assert.equal(cart.lines[0]?.id, line.id);
+  assert.deepEqual(await getCart(bey, second), { memberId: bey, lines: [], count: 0, subtotalCents: 0 });
+  assert.equal(await second.removeLine(bey, line.id), false);
+  assert.equal((await getCart(ada, second)).count, 1);
+});
+
+test("a placed rental order survives a new store and stays unshipped", async () => {
+  const ada = await member("ada-order");
+  const bey = await member("bey-order");
+  const rental = new PostgresRentalStore();
+  await addCartLine({ memberId: ada, slug: "made", format: "4K UHD" }, rental);
+  await addCartLine({ memberId: bey, slug: "night-harbor", format: "Blu-Ray" }, rental);
+  const input = {
+    memberId: ada,
+    idempotencyKey: "ground-once",
+    shippingMethod: "ground",
+    billing,
+    delivery,
+    termsAccepted: true,
+    notes: "Gate code 12",
+  };
+  const [first, second] = await Promise.all([placeOrder(input, rental), placeOrder(input, rental)]);
+  assert.equal(first.ok && second.ok, true);
+  if (!first.ok || !second.ok) return;
+  assert.equal(first.order.id, second.order.id);
+  assert.equal(first.replayed || second.replayed, true);
+  assert.equal((await getCart(ada, new PostgresRentalStore())).count, 0);
+  assert.equal((await getCart(bey, rental)).count, 1);
+
+  const orders = await listMemberOrders(ada);
+  assert.equal(orders.length, 1);
+  assert.equal(orders[0]?.status, "placed");
+  assert.equal(orders[0]?.shipped, false);
+  assert.equal(orders[0]?.totalCents, 0);
+  assert.equal((await listMemberOrders(bey)).length, 0);
+
+  const replay = await placeOrder(input, new PostgresRentalStore());
+  assert.equal(replay.ok, true);
+  if (!replay.ok) return;
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.order.id, first.order.id);
+  assert.equal(replay.order.shipped, false);
+  assert.equal(replay.order.emailSent, false);
+  assert.equal(replay.order.notes, "Gate code 12");
+  assert.equal(replay.order.billing.phone, "(608) 555-0192");
+});
