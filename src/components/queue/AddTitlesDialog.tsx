@@ -33,7 +33,7 @@ export function AddTitlesDialog({
     <dialog
       ref={dialog}
       aria-labelledby={label}
-      className="m-auto max-h-[min(860px,calc(100%-2rem))] w-[min(720px,calc(100%-2rem))] overflow-hidden rounded-md border border-line bg-navy p-4 text-white backdrop:bg-black/70"
+      className="m-auto max-h-[min(860px,calc(100%-2rem))] w-[min(720px,calc(100%-2rem))] overflow-hidden rounded-md border border-line bg-navy p-4 text-white backdrop:bg-black/70 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       onClose={onClose}
     >
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -44,7 +44,7 @@ export function AddTitlesDialog({
           ×
         </button>
       </div>
-      <ul className="grid max-h-[70vh] gap-3 overflow-auto sm:grid-cols-2">
+      <ul className="grid max-h-[70vh] gap-3 overflow-y-auto [scrollbar-width:none] sm:grid-cols-2 [&::-webkit-scrollbar]:hidden">
         {catalog.filter((title) => title.formats.length > 0).map((title) => {
           const chosen = (formats[title.slug] ?? title.formats[0] ?? "") as CatalogChoice["formats"][number];
           const taken = queued.some((item) => item.slug === title.slug && item.format === chosen);

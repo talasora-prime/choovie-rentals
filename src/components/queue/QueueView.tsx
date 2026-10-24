@@ -2,12 +2,16 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ChevronDown, ChevronUp, ChevronsUp, GripVertical, Info, ListPlus, X } from "lucide-react";
 import type { Plan } from "@/lib/plans";
 import type { QueueLimits } from "@/lib/queue/limits";
+import { coveredQueueIndex } from "@/lib/queue/drag";
 import { shipmentGroups } from "@/lib/queue/limits";
 import { moveTo, moveToTop, remove } from "@/lib/queue/order";
 import { AddTitlesDialog } from "./AddTitlesDialog";
+import { QueueGuide } from "./QueueGuide";
+import { QueuePage } from "./QueuePage";
 import { QueuePoster } from "./QueuePoster";
 import type { CatalogChoice, QueuePayload, QueueRow } from "./types";
 
@@ -70,28 +74,34 @@ export function QueueView({
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const [adding, setAdding] = useState(false);
-  const dragFrom = useRef<number | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
   const retry = useRef<(() => Promise<void>) | null>(null);
+  const itemsRef = useRef(items);
+  const listRef = useRef<HTMLDivElement>(null);
+  const dragSession = useRef<{ id: string; order: string[]; grabOffset: number; frame: number } | null>(null);
+  itemsRef.current = items;
 
   const atLimit = items.length >= limits.maxTitles;
   const orderCount = items.length === 0 ? 0 : Math.ceil(items.length / limits.discsPerOrder);
   const batchProgress = orderCount === 0 ? 0 : ((orderCount - 1) % limits.ordersPerBatch) + 1;
 
-  async function commit(next: QueueRow[], task: () => Promise<QueuePayload>, message: string) {
+  async function commit(next: QueueRow[], task: () => Promise<QueuePayload>, message: string, settle?: Promise<void>) {
     const snapshot = items;
     setItems(next);
-    setStatus("Updating your queue…");
+    if (!settle) setStatus("Updating your queue…");
     setError("");
     const attempt = async () => {
-      setStatus("Updating your queue…");
+      if (!settle) setStatus("Updating your queue…");
       setError("");
       try {
         const payload = await task();
+        if (settle) await settle;
         setItems(payload.items.map((item) => present(item, catalog)));
         setLimits(payload.limits);
         setStatus("");
         setAnnouncement(message);
       } catch (cause) {
+        if (settle) await settle;
         setItems(snapshot);
         setStatus("");
         if (cause instanceof Error && cause.message === "redirect") return;
@@ -122,7 +132,177 @@ export function QueueView({
 
   function change(ids: string[], message: string) {
     const next = rowsFromIds(items, ids);
-    return commit(next, () => request("PATCH", { action: "order", order: ids }), message);
+    const task = () => request("PATCH", { action: "order", order: ids });
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || typeof document.startViewTransition !== "function") {
+      return commit(next, task, message);
+    }
+    let release = () => {};
+    const settle = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const transition = document.startViewTransition(() => {
+      flushSync(() => {
+        void commit(next, task, message, settle);
+      });
+    });
+    transition.finished.finally(release);
+  }
+
+  function queueRow(id: string) {
+    return listRef.current?.querySelector<HTMLElement>(`[data-queue-id="${CSS.escape(id)}"]`) ?? null;
+  }
+
+  function layoutBox(node: HTMLElement) {
+    const transform = node.style.transform;
+    const transition = node.style.transition;
+    node.style.transition = "none";
+    node.style.transform = "none";
+    const box = node.getBoundingClientRect();
+    node.style.transform = transform;
+    node.style.transition = transition;
+    return box;
+  }
+
+  function pointerY(clientY: number) {
+    const root = listRef.current;
+    const session = dragSession.current;
+    if (!root || !session) return clientY;
+    const row = queueRow(session.id);
+    if (!row) return clientY;
+    const bounds = root.getBoundingClientRect();
+    const style = getComputedStyle(root);
+    const insetTop = Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.paddingTop);
+    const insetBottom = Number.parseFloat(style.borderBottomWidth) + Number.parseFloat(style.paddingBottom);
+    const minY = bounds.top + insetTop + session.grabOffset;
+    const maxY = bounds.bottom - insetBottom - row.offsetHeight + session.grabOffset;
+    if (maxY < minY) return minY;
+    return Math.min(Math.max(clientY, minY), maxY);
+  }
+
+  function placeDragged(clientY: number) {
+    const session = dragSession.current;
+    if (!session) return;
+    const row = queueRow(session.id);
+    if (!row) return;
+    const y = pointerY(clientY);
+    const top = layoutBox(row).top;
+    row.style.transition = "none";
+    row.style.transform = `translateY(${y - session.grabOffset - top}px)`;
+  }
+
+  function indexCovered(id: string) {
+    const nodes = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-queue-id]") ?? [])];
+    const from = nodes.findIndex((node) => node.dataset.queueId === id);
+    const dragged = from >= 0 ? nodes[from] : null;
+    if (!dragged) return from;
+    const painted = dragged.getBoundingClientRect();
+    const slots = nodes.map((node) => {
+      const box = layoutBox(node);
+      return { top: box.top, bottom: box.bottom, height: box.height };
+    });
+    return coveredQueueIndex(slots, from, { top: painted.top, bottom: painted.bottom, height: painted.height });
+  }
+
+  function previewOrder(nextIds: string[], clientY: number) {
+    const root = listRef.current;
+    const session = dragSession.current;
+    if (!root || !session) return;
+    const before = new Map<string, number>();
+    root.querySelectorAll<HTMLElement>("[data-queue-id]").forEach((node) => {
+      before.set(node.dataset.queueId!, node.getBoundingClientRect().top);
+    });
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    flushSync(() => setItems(rowsFromIds(itemsRef.current, nextIds)));
+    const others = [...root.querySelectorAll<HTMLElement>("[data-queue-id]")].filter((node) => node.dataset.queueId !== session.id);
+    cancelAnimationFrame(session.frame);
+    if (!reduced) {
+      others.forEach((node) => {
+        const delta = (before.get(node.dataset.queueId!) ?? 0) - node.getBoundingClientRect().top;
+        node.style.transition = "none";
+        node.style.transform = delta ? `translateY(${delta}px)` : "";
+      });
+    }
+    placeDragged(clientY);
+    if (reduced) return;
+    session.frame = requestAnimationFrame(() => {
+      others.forEach((node) => {
+        if (!node.style.transform) return;
+        node.style.transition = "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)";
+        node.style.transform = "";
+      });
+    });
+  }
+
+  function beginDrag(event: React.PointerEvent<HTMLButtonElement>, id: string) {
+    if (event.button !== 0 || dragSession.current) return;
+    const row = queueRow(id);
+    if (!row) return;
+    event.preventDefault();
+    const order = itemsRef.current.map((item) => item.discId);
+    dragSession.current = { id, order, grabOffset: event.clientY - row.getBoundingClientRect().top, frame: 0 };
+    flushSync(() => setDragId(id));
+    placeDragged(event.clientY);
+    const move = (pointer: PointerEvent) => {
+      const session = dragSession.current;
+      if (!session) return;
+      const y = pointerY(pointer.clientY);
+      placeDragged(y);
+      const current = itemsRef.current.map((item) => item.discId);
+      const from = current.indexOf(session.id);
+      const target = indexCovered(session.id);
+      if (from >= 0 && target >= 0 && target !== from) previewOrder(moveTo(current, session.id, target), y);
+    };
+    const end = (pointer: PointerEvent) => {
+      if (pointer.pointerId !== event.pointerId) return;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      const session = dragSession.current;
+      dragSession.current = null;
+      if (!session) return;
+      cancelAnimationFrame(session.frame);
+      const nextItems = itemsRef.current;
+      const nextIds = nextItems.map((item) => item.discId);
+      const changed = pointer.type !== "pointercancel" && nextIds.join("|") !== session.order.join("|");
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const clear = () => {
+        const lifted = queueRow(session.id);
+        if (lifted) {
+          lifted.style.transition = "none";
+          lifted.style.transform = "";
+        }
+        setDragId(null);
+        if (!changed && nextIds.join("|") !== session.order.join("|")) setItems(rowsFromIds(itemsRef.current, session.order));
+      };
+      if (!changed) {
+        if (reduced || typeof document.startViewTransition !== "function") clear();
+        else document.startViewTransition(() => flushSync(clear));
+        return;
+      }
+      const name = nextItems.find((item) => item.discId === session.id)?.name ?? "Title";
+      const task = () => request("PATCH", { action: "order", order: nextIds });
+      const message = `Moved ${name} to priority ${nextIds.indexOf(session.id) + 1}.`;
+      if (reduced || typeof document.startViewTransition !== "function") {
+        clear();
+        void commit(nextItems, task, message);
+        return;
+      }
+      let release = () => {};
+      const settle = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const transition = document.startViewTransition(() => {
+        flushSync(() => {
+          clear();
+          void commit(nextItems, task, message, settle);
+        });
+      });
+      transition.finished.finally(release);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
   }
 
   async function addTitle(slug: string, format: CatalogChoice["formats"][number]) {
@@ -134,22 +314,7 @@ export function QueueView({
   const groups = shipmentGroups(items, limits);
 
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-[1600px] gap-8 px-6 py-8 lg:px-12 lg:py-10">
-      <header className="grid gap-3">
-        <nav aria-label="Breadcrumb" className="text-sm text-gold">
-          <ol className="flex items-center gap-2">
-            <li>
-              <Link href="/" className="hover:text-gold-soft">
-                Home
-              </Link>
-            </li>
-            <li aria-hidden="true">›</li>
-            <li aria-current="page">Movie Queue</li>
-          </ol>
-        </nav>
-        <h1 className="text-4xl">Movie Queue</h1>
-        <p className="text-muted">Choose what to watch next, then set your priority order.</p>
-      </header>
+    <QueuePage>
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>
@@ -188,32 +353,7 @@ export function QueueView({
               </Link>
             </div>
           </div>
-          <div className="grid gap-4 border-line lg:border-l lg:pl-6">
-            <h2 className="text-lg">How your queue works</h2>
-            <ol className="grid gap-3 text-sm">
-              <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
-                <span className="font-semibold text-gold">01</span>
-                <div>
-                  <p className="font-semibold">Find a title</p>
-                  <p className="text-muted">Browse movies and shows you&apos;d like to watch.</p>
-                </div>
-              </li>
-              <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
-                <span className="font-semibold text-gold">02</span>
-                <div>
-                  <p className="font-semibold">Choose your order</p>
-                  <p className="text-muted">Move favorites to the top of your queue.</p>
-                </div>
-              </li>
-              <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
-                <span className="font-semibold text-gold">03</span>
-                <div>
-                  <p className="font-semibold">Keep it yours</p>
-                  <p className="text-muted">Add, remove or reorder titles whenever you visit.</p>
-                </div>
-              </li>
-            </ol>
-          </div>
+          <QueueGuide />
         </section>
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_336px]">
@@ -234,7 +374,7 @@ export function QueueView({
                 Queue limit reached
               </p>
             ) : null}
-            <div className="grid gap-4">
+            <div ref={listRef} className="queue-list relative grid gap-4 overflow-hidden rounded-md border border-line p-3">
               {groups.map((batch) => (
                 <div key={batch.batch} className="grid gap-3">
                   <h3 className="text-sm font-semibold text-muted">Shipping batch {batch.batch}</h3>
@@ -248,16 +388,9 @@ export function QueueView({
                           return (
                             <li
                               key={item.discId}
-                              className="flex min-w-0 gap-4 rounded-md border border-line bg-navy p-3"
-                              onDragOver={(event) => event.preventDefault()}
-                              onDrop={(event) => {
-                                event.preventDefault();
-                                const from = dragFrom.current;
-                                dragFrom.current = null;
-                                if (from == null || from === index) return;
-                                const next = moveTo(ids, ids[from]!, index);
-                                void change(next, `Moved ${items[from]?.name ?? "Title"} to priority ${index + 1}.`);
-                              }}
+                              data-queue-id={item.discId}
+                              style={{ viewTransitionName: `queue-item-${item.discId}` }}
+                              className={`flex min-w-0 gap-4 rounded-md border bg-navy p-3 ${dragId === item.discId ? "queue-row-lift border-gold" : "border-line"}`}
                             >
                               <QueuePoster item={item} className="h-[156px] w-[104px] shrink-0" />
                               <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -326,14 +459,9 @@ export function QueueView({
                               </div>
                               <button
                                 type="button"
-                                draggable
-                                className="inline-flex h-11 shrink-0 items-center gap-1 self-start px-2 text-sm text-muted"
+                                className="inline-flex h-11 shrink-0 cursor-grab touch-none items-center gap-1 self-start px-2 text-sm text-muted active:cursor-grabbing"
                                 aria-label={`Drag ${item.name}`}
-                                onDragStart={(event) => {
-                                  dragFrom.current = index;
-                                  event.dataTransfer.effectAllowed = "move";
-                                  event.dataTransfer.setData("text/plain", item.discId);
-                                }}
+                                onPointerDown={(event) => beginDrag(event, item.discId)}
                               >
                                 <GripVertical size={16} aria-hidden="true" />
                                 Drag
@@ -387,6 +515,6 @@ export function QueueView({
         </div>
       )}
       <AddTitlesDialog catalog={catalog} queued={items} open={adding} onClose={() => setAdding(false)} onAdd={(slug, format) => void addTitle(slug, format)} />
-    </div>
+    </QueuePage>
   );
 }

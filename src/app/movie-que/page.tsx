@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { getSessionMember } from "@/lib/account/member";
 import { readMemberPlanStatus } from "@/lib/account/plan-status";
 import { findTitle, titles } from "@/lib/catalog";
-import { decideQueueAccess, LOGIN_REDIRECT, SUBSCRIBE_REDIRECT } from "@/lib/queue/access";
+import { decideQueueAccess } from "@/lib/queue/access";
 import { limitsForPlan } from "@/lib/queue/limits";
 import { listQueue } from "@/lib/queue/queue";
+import { QueueGate } from "@/components/queue/QueueGate";
 import { QueueView } from "@/components/queue/QueueView";
 import type { CatalogChoice, QueueRow } from "@/components/queue/types";
 
@@ -24,10 +24,10 @@ function runtimeLabel(minutes: number | null, fromCatalog?: string) {
 
 export default async function Page() {
   const member = await getSessionMember();
-  if (!member) redirect(LOGIN_REDIRECT);
+  if (!member) return <QueueGate kind="login" />;
   const status = await readMemberPlanStatus(member.id);
   const access = decideQueueAccess(member.id, status.subscription?.status ?? null, status.subscription?.plan ?? null);
-  if (access.decision !== "ok") redirect(SUBSCRIBE_REDIRECT);
+  if (access.decision !== "ok") return <QueueGate kind="subscribe" />;
 
   const saved = await listQueue(db(), member.id);
   const items: QueueRow[] = saved.map((item) => {
