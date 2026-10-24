@@ -22,22 +22,26 @@ const INTRO =
   "Experience the thrill of movie nights with Choovie Rentals! Dive into our vast collection, where you can effortlessly rent the latest releases or timeless classics. Elevate your entertainment at the click of a button. Movie magic awaits – rent with Choovie and let the cinematic adventure begin!";
 
 
-function FilterGroup({ title, children }: { title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(true);
+function FilterGroup({ title, children, initialOpen = true }: { title: string; children: ReactNode; initialOpen?: boolean }) {
+  const [open, setOpen] = useState(initialOpen);
   return (
     <fieldset className={styles.group}>
       <button type="button" className={styles.groupSummary} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         {title}
-        <span aria-hidden="true">{open ? "–" : "+"}</span>
+        <span className={styles.mark} aria-hidden="true">{open ? "−" : "+"}</span>
       </button>
       {open && children}
     </fieldset>
   );
 }
 
-function ChoiceList({ name, options, selected, empty }: { name: string; options: string[]; selected: string[]; empty: string }) {
+const SOUND_OPTIONS = ["DTS-HD Master Audio 5.1", "Dolby Atmos/DTS: X", "SDR", "HDR10", "HDR10+", "Dolby Vision", "Dolby TrueHD", "DTS:X"];
+const GENRE_OPTIONS = ["Action", "Adventure", "Animation", "Children", "Comedy", "Crime", "Drama", "Fantasy", "Musical", "Science Fiction", "Thriller", "Western"];
+const RATING_OPTIONS = ["G", "PG", "PG-13", "R", "NC-17", "NR"];
+const BOUTIQUE_OPTIONS = ["Criterion", "Arrow", "Shout Factory", "Kino Lorber", "Vinegar Syndrome"];
+
+function ChoiceList({ name, options, selected }: { name: string; options: string[]; selected: string[] }) {
   const [limit, setLimit] = useState(6);
-  if (options.length === 0) return <p className={styles.note}>{empty}</p>;
   return (
     <div className={styles.options}>
       {options.slice(0, limit).map((option) => (
@@ -46,42 +50,43 @@ function ChoiceList({ name, options, selected, empty }: { name: string; options:
           {option}
         </label>
       ))}
-      {options.length > limit && (
-        <button type="button" className={styles.textAction} onClick={() => setLimit(options.length)}>See more</button>
-      )}
+      {options.length > limit && <button type="button" className={styles.textAction} onClick={() => setLimit(options.length)}>See more</button>}
     </div>
   );
 }
 
-function FilterFields({ query, genres, ratings, sounds, boutiques, idPrefix }: { query: MovieQuery; genres: string[]; ratings: string[]; sounds: string[]; boutiques: string[]; idPrefix: string }) {
-  const visibleGenres = genres.filter((genre) => genre.toLowerCase().includes(query.genreSearch.trim().toLowerCase()));
+function FilterFields({ query, idPrefix }: { query: MovieQuery; genres: string[]; ratings: string[]; sounds: string[]; boutiques: string[]; idPrefix: string }) {
   return (
     <>
       <p className={styles.filtersTitle}>Filters</p>
       <Link className={`${styles.textAction} choovie-link`} href={movieHref(query, { format: "", genres: [], genreSearch: "", ratings: [], sounds: [], boutiques: [], from: "", to: "" })}>Clear all</Link>
-      <FilterGroup title="Sound"><ChoiceList name="sound" options={sounds} selected={query.sounds} empty="No sound technologies listed." /></FilterGroup>
-      <FilterGroup title="Genre">
-        <label className={styles.option}>Genre search<input name="genreSearch" defaultValue={query.genreSearch} aria-label="Search genres" /></label>
-        <ChoiceList name="genre" options={visibleGenres} selected={query.genres} empty="No genres match." />
-      </FilterGroup>
-      <FilterGroup title="MPAA"><ChoiceList name="rating" options={ratings} selected={query.ratings} empty="No ratings listed." /></FilterGroup>
-      <FilterGroup title="Boutique Label"><ChoiceList name="boutique" options={boutiques} selected={query.boutiques} empty="No boutique labels listed." /></FilterGroup>
-      <FilterGroup title="Release Year">
-        <div className={styles.yearFields}>
-          <label>From<input id={`${idPrefix}-from`} name="from" inputMode="numeric" maxLength={4} defaultValue={query.from} /></label>
-          <label>To<input id={`${idPrefix}-to`} name="to" inputMode="numeric" maxLength={4} defaultValue={query.to} /></label>
-        </div>
-      </FilterGroup>
       <div className={styles.group}>
         <p className={styles.groupSummary}>Format</p>
         <div className={styles.options}>
-          {MOVIE_FORMATS.map((format) => (
+          {["4K UHD", "DVD", "Blu-Ray", "Blu-Ray + Blu-Ray 3D"].map((format) => (
             <Link key={format} className={styles.option} href={movieHref(query, { format: query.format === format ? "" : format })} aria-current={query.format === format ? "true" : undefined}>
               <span className={styles.check} aria-hidden="true">{query.format === format ? "✓" : ""}</span>{format}
             </Link>
           ))}
         </div>
       </div>
+      <FilterGroup title="Sound Technology & Dynamic Range"><ChoiceList name="sound" options={SOUND_OPTIONS} selected={query.sounds} /></FilterGroup>
+      <FilterGroup title="Video Genre">
+        <label className={styles.genreSearch}>Search genres<input name="genreSearch" defaultValue={query.genreSearch} aria-label="Search genres" placeholder="Search genres" /></label>
+        <button type="button" className={styles.textAction}>Clear search</button>
+        <ChoiceList name="genre" options={GENRE_OPTIONS} selected={query.genres} />
+      </FilterGroup>
+      <FilterGroup title="MPAA Rating" initialOpen={false}><ChoiceList name="rating" options={RATING_OPTIONS} selected={query.ratings} /></FilterGroup>
+      <FilterGroup title="Boutique Label" initialOpen={false}><ChoiceList name="boutique" options={BOUTIQUE_OPTIONS} selected={query.boutiques} /></FilterGroup>
+      <div className={styles.group}>
+        <p className={styles.groupSummary}>Release Year</p>
+        <button type="button" className={styles.textAction}>{query.from || "1908"}–{query.to || "2026"}</button>
+        <div className={styles.yearFields}>
+          <label className={styles.visuallyHidden}>From<input id={`${idPrefix}-from`} name="from" inputMode="numeric" maxLength={4} defaultValue={query.from} /></label>
+          <label className={styles.visuallyHidden}>To<input id={`${idPrefix}-to`} name="to" inputMode="numeric" maxLength={4} defaultValue={query.to} /></label>
+        </div>
+      </div>
+      <p className={styles.note}>18-title sample. Sound and label metadata are unverified; selecting these options excludes unknown titles.</p>
     </>
   );
 }

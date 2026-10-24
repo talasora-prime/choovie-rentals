@@ -96,6 +96,21 @@
   line-height: 1.4;
   text-decoration: none;
 }
+.genreSearch {
+  display: grid;
+  gap: 0.35rem;
+  color: rgb(255 255 255 / 66%);
+  font-size: 0.75rem;
+}
+
+.genreSearch input {
+  min-height: 2.25rem;
+  border: 1px solid rgb(255 255 255 / 13%);
+  border-radius: 4px;
+  background: #020017;
+  color: #fff;
+  padding-inline: 0.5rem;
+}
 
 .option input,
 .check {
