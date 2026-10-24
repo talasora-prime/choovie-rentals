@@ -24,6 +24,7 @@ export function PriorityCard({
   delivery,
   agreed,
   onOrder,
+  onDeclined,
   onMessage,
   children,
 }: {
@@ -35,6 +36,7 @@ export function PriorityCard({
   delivery: PostalAddress;
   agreed: boolean;
   onOrder: (order: RentalOrder) => void;
+  onDeclined?: () => void;
   onMessage: (message: string) => void;
   children?: ReactNode;
 }) {
@@ -52,6 +54,7 @@ export function PriorityCard({
         delivery={delivery}
         agreed={agreed}
         onOrder={onOrder}
+        onDeclined={onDeclined}
         onMessage={onMessage}
       >
         {children}
@@ -68,6 +71,7 @@ function CardFields({
   delivery,
   agreed,
   onOrder,
+  onDeclined,
   onMessage,
   children,
 }: {
@@ -78,6 +82,7 @@ function CardFields({
   delivery: PostalAddress;
   agreed: boolean;
   onOrder: (order: RentalOrder) => void;
+  onDeclined?: () => void;
   onMessage: (message: string) => void;
   children?: ReactNode;
 }) {
@@ -105,7 +110,9 @@ function CardFields({
       { handleActions: true },
     );
     if (result.error) {
-      onMessage(result.error.message ?? "The card was not charged. Your cart and address are unchanged.");
+      const declined = result.error.code === "card_declined" || Boolean(result.error.decline_code);
+      if (declined && onDeclined) onDeclined();
+      else onMessage(result.error.message ?? "The card was not charged. Your cart and address are unchanged.");
       setPending(false);
       return;
     }

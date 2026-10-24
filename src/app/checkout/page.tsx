@@ -28,13 +28,22 @@ function draftFromSaved(
   };
 }
 
-export default async function CheckoutPage() {
+const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export default async function CheckoutPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ order?: string | string[] }>;
+} = {}) {
   const memberId = await resolveCartMemberId();
   if (!memberId) redirect("/my-account?next=/checkout");
   const store = getRentalStore();
+  const requested = (await searchParams)?.order;
+  const orderId = (Array.isArray(requested) ? requested[0] : requested)?.trim() ?? "";
+  const placedOrder = ORDER_ID.test(orderId) ? await store.findOrderById(memberId, orderId) : null;
   const cart = await getCart(memberId, store);
-  const resume = isTestRentalStore() ? null : await resumePriorityCheckout(memberId, store);
-  if (cart.count === 0 && !resume) redirect("/cart");
+  const resume = placedOrder || isTestRentalStore() ? null : await resumePriorityCheckout(memberId, store);
+  if (cart.count === 0 && !resume && !placedOrder) redirect("/cart");
   let saved: { kind: "billing" | "shipping"; fullName: string; line1: string; line2: string | null; city: string; region: string; postalCode: string; country: string; phone: string | null }[] = [];
   let email = "";
   if (!isTestRentalStore()) {
@@ -46,11 +55,12 @@ export default async function CheckoutPage() {
   }
   return (
     <CheckoutForm
-      lines={cart.lines.length > 0 ? cart.lines : (resume?.lines ?? [])}
-      initialBilling={resume?.billing ?? draftFromSaved(email, saved.find((address) => address.kind === "billing"))}
-      initialDelivery={resume?.delivery ?? draftFromSaved(email, saved.find((address) => address.kind === "shipping"))}
+      lines={placedOrder?.lines.length ? placedOrder.lines : cart.lines.length > 0 ? cart.lines : (resume?.lines ?? [])}
+      initialBilling={placedOrder?.billing ?? resume?.billing ?? draftFromSaved(email, saved.find((address) => address.kind === "billing"))}
+      initialDelivery={placedOrder?.delivery ?? resume?.delivery ?? draftFromSaved(email, saved.find((address) => address.kind === "shipping"))}
       publishableKey={process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? ""}
       resume={resume ? { clientSecret: resume.clientSecret, paymentIntentId: resume.paymentIntentId, idempotencyKey: resume.idempotencyKey } : null}
+      placedOrder={placedOrder}
     />
   );
 }

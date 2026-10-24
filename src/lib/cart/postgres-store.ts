@@ -118,6 +118,16 @@ export class PostgresRentalStore implements RentalStore {
     return this.hydrate(order);
   }
 
+  async findOrderById(memberId: string, orderId: string): Promise<RentalOrder | null> {
+    const [order] = await db()
+      .select()
+      .from(rentalOrders)
+      .where(and(eq(rentalOrders.memberId, memberId), eq(rentalOrders.id, orderId)))
+      .limit(1);
+    if (!order) return null;
+    return this.hydrate(order);
+  }
+
   async findOrderByPaymentIntent(memberId: string, paymentIntentId: string): Promise<RentalOrder | null> {
     const [order] = await db()
       .select()

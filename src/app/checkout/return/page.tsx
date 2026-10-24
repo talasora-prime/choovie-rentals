@@ -26,8 +26,8 @@ export default function CheckoutReturnPage() {
     })
       .then(async (response) => {
         const body = (await response.json().catch(() => null)) as { error?: string; order?: { id?: string } } | null;
-        if (response.ok && body?.order) {
-          router.replace("/my-account/orders");
+        if (response.ok && body?.order?.id) {
+          router.replace(`/checkout?order=${encodeURIComponent(body.order.id)}`);
           return;
         }
         setMessage(body?.error ?? "The payment is not complete. Your cart and address are unchanged.");

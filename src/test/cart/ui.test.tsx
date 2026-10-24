@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FIXTURE_MEMBER_ID, setCartMemberForTests } from "@/lib/cart/member";
 import { addCartLine } from "@/lib/cart/service";
@@ -17,7 +17,24 @@ vi.mock("next/link", () => ({
 }));
 
 vi.mock("@/components/cart/PriorityCard", () => ({
-  PriorityCard: () => <section>Test card</section>,
+  PriorityCard: ({
+    onDeclined,
+    billing,
+    delivery,
+  }: {
+    onDeclined?: () => void;
+    billing?: { fullName?: string; line1?: string };
+    delivery?: { fullName?: string; line1?: string };
+  }) => (
+    <section>
+      <p>Test card</p>
+      <p>Card billing {billing?.fullName}</p>
+      <p>Card delivery {delivery?.line1}</p>
+      <button type="button" onClick={() => onDeclined?.()}>
+        Simulate decline
+      </button>
+    </section>
+  ),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -40,38 +57,48 @@ beforeEach(() => {
 });
 
 const billing = {
-  "Billing first name": "Ada",
-  "Billing last name": "Lovelace",
-  "Billing email": "ada@example.com",
-  "Billing address": "1 Analytical Engine",
-  "Billing city": "Milwaukee",
-  "Billing state": "WI",
-  "Billing ZIP code": "53202",
+  "First name": "Ada",
+  "Last name": "Lovelace",
+  Email: "ada@example.com",
+  "Street address": "1 Analytical Engine",
+  City: "Milwaukee",
+  State: "WI",
+  "ZIP code": "53202",
   Phone: "(608) 555-0192",
 };
 
 const delivery = {
-  "Delivery first name": "Grace",
-  "Delivery last name": "Hopper",
-  "Delivery email": "grace@example.com",
-  "Delivery address": "2 Compiler Way",
-  "Delivery city": "Milwaukee",
-  "Delivery state": "WI",
-  "Delivery ZIP code": "53203",
+  "First name": "Grace",
+  "Last name": "Hopper",
+  Email: "grace@example.com",
+  "Street address": "2 Compiler Way",
+  City: "Milwaukee",
+  State: "WI",
+  "ZIP code": "53203",
 };
 
-function fillBilling() {
-  for (const [label, value] of Object.entries(billing)) {
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+function billingGroup() {
+  return within(screen.getByRole("group", { name: "Billing" }));
+}
+
+function deliveryGroup() {
+  return within(screen.getByRole("group", { name: "Delivery" }));
+}
+
+function fillFields(group: ReturnType<typeof within>, fields: Record<string, string>) {
+  for (const [label, value] of Object.entries(fields)) {
+    fireEvent.change(group.getByLabelText(label), { target: { value } });
   }
+}
+
+function fillBilling() {
+  fillFields(billingGroup(), billing);
 }
 
 function fillCheckout() {
   fillBilling();
   fireEvent.click(screen.getByRole("checkbox", { name: "Ship to a different address?" }));
-  for (const [label, value] of Object.entries(delivery)) {
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  }
+  fillFields(deliveryGroup(), delivery);
   fireEvent.change(screen.getByLabelText("Order notes (optional)"), { target: { value: "Gate code 12" } });
   fireEvent.click(screen.getByRole("checkbox", { name: /terms and conditions/i }));
 }
@@ -121,35 +148,12 @@ describe("cart page", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  it("tells the shopper when the cart update finishes, and does not stack messages", async () => {
+  it("hides Update cart when nothing is unsaved and still removes a line", async () => {
     await addCartLine({ memberId: FIXTURE_MEMBER_ID, slug: "made", format: "Blu-Ray" }, rental);
-    let release: (value: { ok: boolean; json: () => Promise<unknown> }) => void = () => {};
-    const fetchMock = vi.fn(
-      () =>
-        new Promise<{ ok: boolean; json: () => Promise<unknown> }>((resolve) => {
-          release = resolve;
-        }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
     render(await CartPage());
-    const button = screen.getByRole("button", { name: "Update cart" });
-    fireEvent.click(button);
-    fireEvent.click(button);
-    expect(screen.getByRole("button", { name: "Updating cart…" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Updating cart…" })).toHaveAttribute("aria-busy", "true");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    release({ ok: true, json: async () => ({ count: 1 }) });
-    expect(await screen.findByRole("status")).toHaveTextContent("Cart updated.");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(refresh).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "Update cart" })).toBeEnabled();
-
-    fetchMock.mockImplementationOnce(async () => ({ ok: false, json: async () => ({ error: "nope" }) }));
-    fireEvent.click(screen.getByRole("button", { name: "Update cart" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("The cart could not be updated. Try again.");
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /update cart/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Cart totals" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove Made, Blu-Ray" })).toBeEnabled();
   });
 
   it("shows an error and leaves the line when removal fails", async () => {
@@ -245,41 +249,32 @@ describe("checkout page", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(STRIPE_TEST_NOT_CONFIGURED);
-    expect(screen.getByLabelText("Billing first name")).toHaveValue("Ada");
-    expect(screen.getByLabelText("Billing last name")).toHaveValue("Lovelace");
-    expect(screen.getByLabelText("Delivery first name")).toHaveValue("Grace");
-    expect(screen.getByLabelText("Delivery last name")).toHaveValue("Hopper");
-    expect(screen.getByLabelText("Phone")).toHaveValue("(608) 555-0192");
-    expect(screen.getByLabelText("Billing address")).toHaveValue("1 Analytical Engine");
-    expect(screen.getByLabelText("Delivery address")).toHaveValue("2 Compiler Way");
+    expect(billingGroup().getByLabelText("First name")).toHaveValue("Ada");
+    expect(billingGroup().getByLabelText("Last name")).toHaveValue("Lovelace");
+    expect(deliveryGroup().getByLabelText("First name")).toHaveValue("Grace");
+    expect(deliveryGroup().getByLabelText("Last name")).toHaveValue("Hopper");
+    expect(billingGroup().getByLabelText("Phone")).toHaveValue("(608) 555-0192");
+    expect(billingGroup().getByLabelText("Street address")).toHaveValue("1 Analytical Engine");
+    expect(deliveryGroup().getByLabelText("Street address")).toHaveValue("2 Compiler Way");
+    expect(screen.queryByLabelText("Billing address")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Delivery email")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: /USPS Ground Advantage/ }));
     fireEvent.click(screen.getByRole("button", { name: "Place order" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Order placed.");
-    expect(screen.getByRole("status")).toHaveTextContent("These discs have not been shipped.");
-    expect(screen.getByRole("status")).toHaveTextContent("No email was sent.");
-    expect(screen.getByLabelText("Billing first name")).toHaveValue("Ada");
-    expect(screen.getByLabelText("Billing last name")).toHaveValue("Lovelace");
-    expect(screen.getByLabelText("Delivery ZIP code")).toHaveValue("53203");
-    expect(screen.getByLabelText("Order notes (optional)")).toHaveValue("Gate code 12");
-
-    fireEvent.click(screen.getByRole("button", { name: "Place order" }));
-    await screen.findByText(/order-1/);
+    const confirmed = await screen.findByRole("status");
+    expect(confirmed).toHaveTextContent("Order Confirmed!");
+    expect(confirmed).toHaveTextContent("Thank you for your purchase.");
+    expect(confirmed).toHaveTextContent("order-1");
+    expect(confirmed).toHaveTextContent("These discs have not been shipped. No email was sent.");
+    await waitFor(() => expect(confirmed).toHaveFocus());
+    expect(screen.getByRole("link", { name: "Go to Movie Queue" })).toHaveAttribute("href", "/movie-que");
+    expect(screen.queryByText(/XXX-0000000/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/dispatched/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/user@gmail.com/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("First name")).not.toBeInTheDocument();
     const keys = calls.map((call) => (call as { idempotencyKey: string }).idempotencyKey);
     expect(new Set(keys).size).toBe(1);
-    expect(calls.map((call) => (call as { shippingMethod: string }).shippingMethod)).toEqual(["priority", "ground", "ground"]);
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => ({
-        ok: false,
-        json: async () => ({ code: "payment_required", clientSecret: "secret", paymentIntentId: "pi_test", error: "Confirm the test card" }),
-      })),
-    );
-    fireEvent.click(screen.getByRole("radio", { name: /USPS Priority Mail/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Place order" }));
-    expect(await screen.findByText("Test card")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Place order" })).not.toBeInTheDocument();
+    expect(calls.map((call) => (call as { shippingMethod: string }).shippingMethod)).toEqual(["priority", "ground"]);
     const groundPayload = calls[1] as {
       billing: { fullName: string; phone: string };
       delivery: { fullName: string };
@@ -307,11 +302,11 @@ describe("checkout page", () => {
       }),
     );
     render(await CheckoutPage());
-    expect(screen.queryByLabelText("Delivery address")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Delivery" })).not.toBeInTheDocument();
     fillBilling();
     fireEvent.click(screen.getByRole("checkbox", { name: /terms and conditions/i }));
     fireEvent.click(screen.getByRole("button", { name: "Place order" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Order placed.");
+    expect(await screen.findByRole("status")).toHaveTextContent("Order Confirmed!");
     const payload = calls[0] as { billing: { fullName: string; line1: string; phone: string }; delivery: { fullName: string; line1: string; phone: string } };
     expect(payload.delivery).toEqual(payload.billing);
     expect(payload.billing.fullName).toBe("Ada Lovelace");
@@ -340,5 +335,116 @@ describe("checkout page", () => {
       json: async () => ({ order: { id: "order-2", shipped: false, emailSent: false, totalCents: 0 } }),
     });
     expect(await screen.findByRole("status")).toHaveTextContent("No email was sent.");
+  });
+
+  it("opens the Stripe card element instead of raw card fields", async () => {
+    await addCartLine({ memberId: FIXTURE_MEMBER_ID, slug: "paper-moons", format: "DVD" }, rental);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        json: async () => ({ code: "payment_required", clientSecret: "secret", paymentIntentId: "pi_test", error: "Confirm the test card" }),
+      })),
+    );
+    render(await CheckoutPage());
+    fillCheckout();
+    fireEvent.click(screen.getByRole("radio", { name: /USPS Priority Mail/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Place order" }));
+    expect(await screen.findByText("Test card")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/card number/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Place order" })).not.toBeInTheDocument();
+  });
+
+  it("keeps both addresses after a decline and blanks only the card", async () => {
+    await addCartLine({ memberId: FIXTURE_MEMBER_ID, slug: "paper-moons", format: "DVD" }, rental);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        json: async () => ({ code: "payment_required", clientSecret: "secret", paymentIntentId: "pi_test", error: "Confirm the test card" }),
+      })),
+    );
+    render(await CheckoutPage());
+    fillCheckout();
+    fireEvent.change(billingGroup().getByLabelText("Street address"), { target: { value: "9 Billing Lane" } });
+    expect(deliveryGroup().getByLabelText("Street address")).toHaveValue("2 Compiler Way");
+    fireEvent.click(screen.getByRole("radio", { name: /USPS Priority Mail/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Place order" }));
+    expect(await screen.findByText("Card billing Ada Lovelace")).toBeInTheDocument();
+    expect(screen.getByText("Card delivery 2 Compiler Way")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Simulate decline" }));
+    const declined = await screen.findByRole("alert");
+    expect(declined).toHaveTextContent("Card Declined");
+    expect(declined).toHaveTextContent("No charge was made, and no order was created.");
+    expect(declined).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Retry payment" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use a different card" })).toBeInTheDocument();
+    expect(screen.queryByText(/ERROR 000/)).not.toBeInTheDocument();
+    expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/card number/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Order Confirmed!" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Use a different card" }));
+    expect(await screen.findByText("Test card")).toBeInTheDocument();
+    expect(billingGroup().getByLabelText("Street address")).toHaveValue("9 Billing Lane");
+    expect(deliveryGroup().getByLabelText("Street address")).toHaveValue("2 Compiler Way");
+    expect(billingGroup().getByLabelText("Email")).toHaveValue("ada@example.com");
+    expect(deliveryGroup().getByLabelText("Email")).toHaveValue("grace@example.com");
+    expect(screen.queryByRole("alert", { name: "Card Declined" })).not.toBeInTheDocument();
+  });
+
+  it("reloads the same order confirmation and ignores another member's id", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const address = {
+      fullName: "Ada Lovelace",
+      email: "ada@example.com",
+      line1: "1 Analytical Engine",
+      line2: "",
+      city: "Milwaukee",
+      region: "WI",
+      postalCode: "53202",
+      country: "United States",
+      phone: "(608) 555-0192",
+    };
+    await rental.saveOrder({
+      kind: "rental",
+      id,
+      memberId: FIXTURE_MEMBER_ID,
+      idempotencyKey: "reload-key",
+      lines: [],
+      shippingMethod: "ground",
+      shippingCents: 0,
+      totalCents: 0,
+      status: "placed",
+      shipped: false,
+      emailSent: false,
+      billing: address,
+      delivery: address,
+      createdAt: new Date().toISOString(),
+    });
+    render(await CheckoutPage({ searchParams: Promise.resolve({ order: id }) }));
+    const confirmed = await screen.findByRole("status");
+    expect(confirmed).toHaveTextContent("Order Confirmed!");
+    expect(confirmed).toHaveTextContent(id);
+    expect(confirmed).toHaveFocus();
+    expect(screen.queryByText(/dispatched/i)).not.toBeInTheDocument();
+
+    const otherId = "22222222-2222-4222-8222-222222222222";
+    await rental.saveOrder({
+      kind: "rental",
+      id: otherId,
+      memberId: "other-member",
+      idempotencyKey: "other-key",
+      lines: [],
+      shippingMethod: "ground",
+      shippingCents: 0,
+      totalCents: 0,
+      status: "placed",
+      shipped: false,
+      emailSent: false,
+      billing: address,
+      delivery: address,
+      createdAt: new Date().toISOString(),
+    });
+    await expect(CheckoutPage({ searchParams: Promise.resolve({ order: otherId }) })).rejects.toThrow(/REDIRECT \/cart/);
   });
 });

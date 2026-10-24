@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight, Lock, ShieldCheck } from "lucide-react";
+import { Ban, ChevronRight, CircleCheck, Lock, ShieldCheck } from "lucide-react";
 import type { CartLine } from "@/lib/cart/types";
 import { dollars } from "@/lib/plans";
 import { PriorityCard } from "@/components/cart/PriorityCard";
@@ -74,40 +74,40 @@ function sameShipment(left: Draft, right: Draft) {
 }
 
 const BILLING_FIELDS: { key: keyof Draft; label: string; autoComplete: string; type?: string; required?: boolean; placeholder?: string }[] = [
-  { key: "fullName", label: "Billing full name", autoComplete: "name" },
-  { key: "email", label: "Billing email", autoComplete: "email", type: "email" },
-  { key: "line1", label: "Billing address", autoComplete: "address-line1" },
-  { key: "line2", label: "Billing address line 2", autoComplete: "address-line2", required: false },
-  { key: "city", label: "Billing city", autoComplete: "address-level2" },
-  { key: "region", label: "Billing state", autoComplete: "address-level1" },
-  { key: "postalCode", label: "Billing ZIP code", autoComplete: "postal-code" },
+  { key: "fullName", label: "Full name", autoComplete: "name" },
+  { key: "email", label: "Email", autoComplete: "email", type: "email" },
+  { key: "line1", label: "Street address", autoComplete: "address-line1" },
+  { key: "line2", label: "Address line 2", autoComplete: "address-line2", required: false },
+  { key: "city", label: "City", autoComplete: "address-level2" },
+  { key: "region", label: "State", autoComplete: "address-level1" },
+  { key: "postalCode", label: "ZIP code", autoComplete: "postal-code" },
   { key: "phone", label: "Phone", autoComplete: "tel", type: "tel", placeholder: "(608) 555-0192" },
-  { key: "country", label: "Billing country", autoComplete: "country-name" },
+  { key: "country", label: "Country", autoComplete: "country-name" },
 ];
 
 const DELIVERY_FIELDS: { key: keyof Draft; label: string; autoComplete: string; type?: string; required?: boolean }[] = [
-  { key: "fullName", label: "Delivery full name", autoComplete: "shipping name" },
-  { key: "email", label: "Delivery email", autoComplete: "email", type: "email" },
-  { key: "line1", label: "Delivery address", autoComplete: "shipping address-line1" },
-  { key: "line2", label: "Delivery address line 2", autoComplete: "shipping address-line2", required: false },
-  { key: "city", label: "Delivery city", autoComplete: "shipping address-level2" },
-  { key: "region", label: "Delivery state", autoComplete: "shipping address-level1" },
-  { key: "postalCode", label: "Delivery ZIP code", autoComplete: "shipping postal-code" },
-  { key: "country", label: "Delivery country", autoComplete: "shipping country-name" },
+  { key: "fullName", label: "Full name", autoComplete: "shipping name" },
+  { key: "email", label: "Email", autoComplete: "shipping email" },
+  { key: "line1", label: "Street address", autoComplete: "shipping address-line1" },
+  { key: "line2", label: "Address line 2", autoComplete: "shipping address-line2", required: false },
+  { key: "city", label: "City", autoComplete: "shipping address-level2" },
+  { key: "region", label: "State", autoComplete: "shipping address-level1" },
+  { key: "postalCode", label: "ZIP code", autoComplete: "shipping postal-code" },
+  { key: "country", label: "Country", autoComplete: "shipping country-name" },
 ];
 
 const WIDE_FIELDS = new Set<keyof Draft>(["fullName", "email", "line1", "line2"]);
 
 function SplitNameFields({
   id,
-  legend,
   fullName,
   onChange,
+  shipping,
 }: {
   id: string;
-  legend: string;
   fullName: string;
   onChange: (fullName: string) => void;
+  shipping: boolean;
 }) {
   const initial = splitName(fullName);
   const [firstName, setFirstName] = useState(initial.firstName);
@@ -117,7 +117,7 @@ function SplitNameFields({
       <div className="grid gap-1">
         <div className="flex items-baseline gap-1">
           <label htmlFor={`${id}-first`} className="text-sm font-semibold">
-            {legend} first name
+            First name
           </label>
           <span aria-hidden="true" className="text-gold">*</span>
         </div>
@@ -126,7 +126,7 @@ function SplitNameFields({
           name={`${id}-first`}
           value={firstName}
           required
-          autoComplete="given-name"
+          autoComplete={shipping ? "shipping given-name" : "given-name"}
           onChange={(event) => {
             const next = event.target.value;
             setFirstName(next);
@@ -138,7 +138,7 @@ function SplitNameFields({
       <div className="grid gap-1">
         <div className="flex items-baseline gap-1">
           <label htmlFor={`${id}-last`} className="text-sm font-semibold">
-            {legend} last name
+            Last name
           </label>
           <span aria-hidden="true" className="text-gold">*</span>
         </div>
@@ -147,7 +147,7 @@ function SplitNameFields({
           name={`${id}-last`}
           value={lastName}
           required
-          autoComplete="family-name"
+          autoComplete={shipping ? "shipping family-name" : "family-name"}
           onChange={(event) => {
             const next = event.target.value;
             setLastName(next);
@@ -157,6 +157,104 @@ function SplitNameFields({
         />
       </div>
     </div>
+  );
+}
+
+const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function rememberOrder(orderId: string) {
+  if (!ORDER_ID.test(orderId)) return;
+  const next = new URL(window.location.href);
+  if (next.searchParams.get("order") === orderId) return;
+  next.searchParams.set("order", orderId);
+  window.history.replaceState(null, "", `${next.pathname}?${next.searchParams.toString()}`);
+}
+
+function OutcomeCard({
+  titleId,
+  title,
+  live,
+  badge,
+  children,
+}: {
+  titleId: string;
+  title: string;
+  live: "status" | "alert";
+  badge: ReactNode;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    node.focus();
+    if (typeof node.scrollIntoView === "function") node.scrollIntoView({ block: "center" });
+  }, []);
+  return (
+    <section className="flex w-full justify-center px-4 py-10 sm:py-16 xl:px-28">
+      <div
+        ref={ref}
+        tabIndex={-1}
+        role={live}
+        aria-labelledby={titleId}
+        className="w-full max-w-lg rounded-xl border border-line bg-panel px-6 py-10 text-center outline-none"
+      >
+        {badge}
+        <h2 id={titleId} className="mt-5 text-3xl font-bold">
+          {title}
+        </h2>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function OrderConfirmed({ order }: { order: RentalOrder }) {
+  return (
+    <OutcomeCard
+      titleId="order-confirmed-title"
+      title="Order Confirmed!"
+      live="status"
+      badge={
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#12362a] text-[#3DDC97]" aria-hidden="true">
+          <CircleCheck size={32} />
+        </div>
+      }
+    >
+      <p className="mt-2 text-xl font-semibold text-gold">Thank you for your purchase.</p>
+      <p className="mt-5 break-all text-sm text-muted">Order reference: {order.id}</p>
+      <p className="mt-4 text-sm">These discs have not been shipped. No email was sent.</p>
+      <Link href="/movie-que" className="btn mt-6 justify-center">
+        Go to Movie Queue
+      </Link>
+    </OutcomeCard>
+  );
+}
+
+function CardDeclined({ onRetry, onChangeCard }: { onRetry: () => void; onChangeCard: () => void }) {
+  return (
+    <OutcomeCard
+      titleId="card-declined-title"
+      title="Card Declined"
+      live="alert"
+      badge={
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#3a1420] text-[#f87171]" aria-hidden="true">
+          <Ban size={28} />
+        </div>
+      }
+    >
+      <p className="mt-4 text-sm">Your card was declined. No charge was made, and no order was created.</p>
+      <button type="button" className="btn mt-6 w-full justify-center" onClick={onRetry}>
+        Retry payment
+      </button>
+      <button type="button" className="btn-outline mt-3 w-full justify-center" onClick={onChangeCard}>
+        Use a different card
+      </button>
+      <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted">
+        <Lock size={12} aria-hidden="true" className="text-[#3DDC97]" />
+        256-bit Encrypted
+      </p>
+    </OutcomeCard>
   );
 }
 
@@ -224,7 +322,7 @@ function AddressFields({
             <SplitNameFields
               key={field.key}
               id={id}
-              legend={legend}
+              shipping={field.autoComplete.startsWith("shipping")}
               fullName={value.fullName}
               onChange={(fullName) => onChange("fullName", fullName)}
             />
@@ -268,12 +366,14 @@ export function CheckoutForm({
   initialDelivery,
   publishableKey = "",
   resume = null,
+  placedOrder = null,
 }: {
   lines: CartLine[];
   initialBilling?: Draft;
   initialDelivery?: Draft;
   publishableKey?: string;
   resume?: { clientSecret: string; paymentIntentId: string; idempotencyKey: string } | null;
+  placedOrder?: RentalOrder | null;
 }) {
   const formId = useId();
   const alertRef = useRef<HTMLParagraphElement>(null);
@@ -290,7 +390,9 @@ export function CheckoutForm({
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>(resume ? "priority" : "ground");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [order, setOrder] = useState<RentalOrder | null>(null);
+  const [order, setOrder] = useState<RentalOrder | null>(placedOrder);
+  const [declined, setDeclined] = useState(false);
+  const [cardEpoch, setCardEpoch] = useState(0);
   const [card, setCard] = useState<{ clientSecret: string; paymentIntentId: string } | null>(
     resume ? { clientSecret: resume.clientSecret, paymentIntentId: resume.paymentIntentId } : null,
   );
@@ -298,6 +400,16 @@ export function CheckoutForm({
   useEffect(() => {
     if (error) alertRef.current?.focus();
   }, [error]);
+
+  useEffect(() => {
+    if (order) rememberOrder(order.id);
+  }, [order]);
+
+  function returnToPayment() {
+    setDeclined(false);
+    setError("");
+    setCardEpoch((current) => current + 1);
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -347,6 +459,9 @@ export function CheckoutForm({
   const rentalLabel = `${lines.length}x Included ${lines.length === 1 ? "Rental" : "Rentals"}`;
   const showCard = shippingMethod === "priority" && card;
 
+  if (order) return <OrderConfirmed order={order} />;
+  if (declined) return <CardDeclined onRetry={returnToPayment} onChangeCard={returnToPayment} />;
+
   return (
     <section className="w-full px-4 py-10 sm:py-12 xl:px-28">
       <nav aria-label="Breadcrumb" className="text-xs text-muted">
@@ -390,14 +505,6 @@ export function CheckoutForm({
             <p ref={alertRef} role="alert" tabIndex={-1} className="order-2 rounded-[var(--radius-btn)] border border-gold/60 bg-panel px-4 py-3 text-sm text-gold-soft outline-none lg:col-start-1">
               {error}
             </p>
-          ) : null}
-          {order ? (
-            <div role="status" className="order-2 rounded-[var(--radius-btn)] border border-line bg-panel px-4 py-3 text-sm lg:col-start-1">
-              <p className="font-semibold">Order placed.</p>
-              <p className="mt-1 break-all text-muted">Order {order.id}</p>
-              <p className="mt-2">These discs have not been shipped.</p>
-              <p>No email was sent.</p>
-            </div>
           ) : null}
           <p aria-live="polite" className="sr-only">
             {pending ? "Placing order…" : ""}
@@ -501,6 +608,7 @@ export function CheckoutForm({
             {showCard ? (
               <div className="mt-4">
                 <PriorityCard
+                  key={`${card.paymentIntentId}-${cardEpoch}`}
                   publishableKey={publishableKey}
                   clientSecret={card.clientSecret}
                   idempotencyKey={idempotencyKey}
@@ -510,9 +618,14 @@ export function CheckoutForm({
                   agreed={agreed}
                   onOrder={(placed) => {
                     setOrder(placed);
+                    setDeclined(false);
                     setCard(null);
                     setError("");
                     window.dispatchEvent(new CustomEvent("choovie-cart-count", { detail: 0 }));
+                  }}
+                  onDeclined={() => {
+                    setError("");
+                    setDeclined(true);
                   }}
                   onMessage={setError}
                 >
