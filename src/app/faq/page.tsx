@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { CardStub } from "@/components/CardStub";
-import { cards } from "@/lib/cards";
+import { FaqPage } from "@/components/faq/FaqPage";
 
 export const metadata: Metadata = { title: "FAQ" };
 
 export default function Page() {
-  return <CardStub title="FAQ" card={cards.faq.card} doneWhen={cards.faq.doneWhen} later />;
+  return <FaqPage />;
 }
