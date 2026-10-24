@@ -45,13 +45,7 @@ function TextAction({ href, icon, children, className = "" }: { href: string; ic
   );
 }
 
-export function DashboardView({
-  dashboard,
-  logout,
-}: {
-  dashboard: AccountDashboard;
-  logout: () => Promise<void>;
-}) {
+export function DashboardView({ dashboard }: { dashboard: AccountDashboard }) {
   const billing = addressLines("billing", dashboard);
   const shipping = addressLines("shipping", dashboard);
   const subscription = dashboard.planStatus.subscription;
@@ -59,17 +53,7 @@ export function DashboardView({
   const name = memberName(dashboard);
   return (
     <div className="grid min-w-0 gap-6">
-      <div className="grid gap-2">
-        <h2 className="text-[22px] font-semibold leading-[30px]">Hello, {name}.</h2>
-        <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
-          <p>Not {name}?</p>
-          <form action={logout}>
-            <button type="submit" className="inline-flex h-11 items-center text-sm font-medium text-gold">
-              Log out
-            </button>
-          </form>
-        </div>
-      </div>
+      <h2 className="text-[22px] font-semibold leading-[30px]">Hello, {name}.</h2>
       <div className="grid min-w-0 gap-6 md:grid-cols-2">
         <section className={`${accountCardClass} grid gap-5`}>
           <div className="flex items-center justify-between gap-3">

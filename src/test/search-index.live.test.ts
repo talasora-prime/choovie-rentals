@@ -204,5 +204,26 @@ describe("disposable Typesense collection", () => {
     expect(found.items[0]?.comingSoon).toBe(true);
 
     expect((await api.collections("titles").retrieve()).num_documents).toBe(docs.length);
+
+    await api.collections("titles").delete();
+    await api.collections().create(titlesCollection);
+    await expect(findTitles("", undefined, 48, api, "coming-soon", { pageSize: 8 })).rejects.toThrow(/no documents/);
+    expect((await api.collections("titles").retrieve()).num_documents).toBe(0);
+
+    await api.collections("titles").documents().import(
+      [{ slug: "only-movie", name: "Only Movie", kind: "movie", year: 2001, formats: ["DVD"], genres: ["Drama"], rating: "PG", comingSoon: false }],
+      { action: "create" },
+    );
+    const none = await findTitles("", undefined, 48, api, "coming-soon", { pageSize: 8 });
+    expect(none).toEqual({ items: [], total: 0 });
+    expect((await api.collections("titles").retrieve()).num_documents).toBe(1);
+
+    const previousPort = process.env.TYPESENSE_PORT;
+    process.env.TYPESENSE_PORT = "1";
+    await expect(findTitles("made")).rejects.toMatchObject({ code: "unavailable" });
+    process.env.TYPESENSE_PORT = previousPort;
+    const recovered = await findTitles("", undefined, 48, api, "movies");
+    expect(recovered.total).toBe(1);
+    expect(recovered.items.map((item) => item.slug)).toEqual(["only-movie"]);
   });
 });

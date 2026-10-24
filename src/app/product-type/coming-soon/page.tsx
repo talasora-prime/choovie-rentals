@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { ComingSoonCatalog } from "@/components/coming-soon/ComingSoonCatalog";
-import { COMING_SOON_PAGE_SIZE, parseComingSoonQuery } from "@/lib/coming-soon";
-import { findTitles } from "@/lib/search";
+import { redirect } from "next/navigation";
+import { ComingSoonCatalog, ComingSoonFailure } from "@/components/coming-soon/ComingSoonCatalog";
+import { COMING_SOON_PAGE_SIZE, comingSoonPath, parseComingSoonQuery, requestedComingSoonPath } from "@/lib/coming-soon";
+import { CatalogError, findTitles } from "@/lib/search";
 
 export const metadata: Metadata = { title: "Coming Soon" };
 
@@ -19,15 +20,23 @@ export default async function Page({
     orderby?: string | string[];
   }>;
 }) {
-  const query = parseComingSoonQuery(await searchParams);
-  const { items, total } = await findTitles(query.s, query.formats[0], 250, undefined, "coming-soon", {
-    formats: query.formats,
-    genres: query.genres,
-    ratings: query.ratings,
-    year: query.year,
-    orderby: query.orderby,
-    page: query.page,
-    pageSize: COMING_SOON_PAGE_SIZE,
-  });
-  return <ComingSoonCatalog query={query} items={items} total={total} />;
+  const raw = await searchParams;
+  const query = parseComingSoonQuery(raw);
+  const canonical = comingSoonPath(query);
+  if (requestedComingSoonPath(raw) !== canonical) redirect(canonical);
+  try {
+    const { items, total } = await findTitles(query.s, query.formats[0], 250, undefined, "coming-soon", {
+      formats: query.formats,
+      genres: query.genres,
+      ratings: query.ratings,
+      year: query.year,
+      orderby: query.orderby,
+      page: query.page,
+      pageSize: COMING_SOON_PAGE_SIZE,
+    });
+    return <ComingSoonCatalog query={query} items={items} total={total} />;
+  } catch (err) {
+    if (err instanceof CatalogError) return <ComingSoonFailure query={query} failure={{ code: err.code, message: err.message }} />;
+    throw err;
+  }
 }

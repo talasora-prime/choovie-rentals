@@ -3,7 +3,7 @@ import { getSessionMember } from "@/lib/account/member";
 import { safeAccountPath } from "@/lib/account/paths";
 import { planBySlug } from "@/lib/plans";
 import { saveSelectedPlan } from "@/lib/auth/users";
-import { loginAction, logoutAction } from "./actions";
+import { loginAction } from "./actions";
 import { DashboardView } from "./dashboard-view";
 import { LoginScreen } from "./login-screen";
 
@@ -16,5 +16,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   }
   if (plan) await saveSelectedPlan(member.id, plan);
   const fresh = plan ? { ...member, selectedPlanSlug: plan } : member;
-  return <DashboardView dashboard={await loadAccountDashboard(fresh)} logout={logoutAction} />;
+  return <DashboardView dashboard={await loadAccountDashboard(fresh)} />;
 }
