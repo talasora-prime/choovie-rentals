@@ -84,11 +84,15 @@ describe("loaded movie refinements", () => {
   });
 
   it("shows the filtered page and numbered page links", () => {
-    render(<MovieBrowser items={loaded} total={12} query={{ ...base, genres: ["Drama"], page: 2 }} />);
-    expect(screen.getByText("New Drama")).toBeInTheDocument();
-    expect(screen.queryByText("Old Action")).not.toBeInTheDocument();
-    expect(screen.getByText(/1 of 1 matching movie/)).toBeInTheDocument();
+    const many = Array.from({ length: 25 }, (_, index) =>
+      title({ slug: `reel-${index + 1}`, name: `Reel ${String(index + 1).padStart(2, "0")}`, year: 2024, genres: ["Drama"], rating: "PG-13" }),
+    );
+    render(<MovieBrowser items={many} total={30} query={{ ...base, genres: ["Drama"], page: 2 }} />);
+    expect(screen.getByText("Reel 25")).toBeInTheDocument();
+    expect(screen.queryByText("Reel 01")).not.toBeInTheDocument();
+    expect(screen.getByText(/1 of 25 matching movies/)).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Movie pages" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "2" })).toHaveAttribute("aria-current", "page");
   });
 
   it("restores page scroll and focus when the filter dialog closes", () => {
