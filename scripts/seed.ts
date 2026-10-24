@@ -29,7 +29,9 @@ async function main() {
       .values({ slug: t.slug, name: t.name, kind: t.kind, year: t.year, synopsis: t.synopsis, rating: t.rating, genres: t.genres })
       .onConflictDoNothing()
       .returning({ id: titlesTable.id });
-    if (row) await database.insert(discs).values(t.formats.map((format) => ({ titleId: row.id, format })));
+    if (row && t.formats.length > 0) {
+      await database.insert(discs).values(t.formats.map((format) => ({ titleId: row.id, format })));
+    }
   }
 
   console.log(`Seeded ${plans.length} plans and ${titles.length} titles.`);
