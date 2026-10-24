@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight, CircleCheck, CreditCard, Lock, ShieldCheck } from "lucide-react";
+import { ChevronRight, CircleCheck, CreditCard, Lock, RefreshCw, ShieldCheck } from "lucide-react";
 import type { CartLine } from "@/lib/cart/types";
 import { dollars } from "@/lib/plans";
 import { PriorityCard } from "@/components/cart/PriorityCard";
@@ -259,7 +259,10 @@ function OrderConfirmed({ order }: { order: RentalOrder }) {
       <p className="mx-auto mt-4 max-w-[522px] font-sans text-[16px] leading-6 text-[#9ca3af]">
         These discs have not been shipped. No email was sent.
       </p>
-      <Link href="/movie-que" className="btn mt-6 min-h-12 justify-center">
+      <Link
+        href="/movie-que"
+        className="btn mt-6 h-12 w-[208px] justify-center rounded-[12px] bg-[#d99a38] px-4 hover:bg-[#e3b765] sm:w-[174px]"
+      >
         Go to Movie Queue
         <ChevronRight size={16} aria-hidden="true" className="sm:hidden" />
       </Link>
@@ -286,12 +289,17 @@ export function CardDeclined({ onRetry, onChangeCard }: { onRetry: () => void; o
       <p className="mx-auto mt-3 max-w-[494px] font-sans text-sm leading-5 text-[#9ca3af]">
         Your card was declined. No charge was made, and no order was created.
       </p>
-      <button type="button" className="btn mt-6 min-h-12 w-full justify-center" onClick={onRetry}>
+      <button
+        type="button"
+        className="btn mt-6 h-12 w-full justify-center rounded-[12px] bg-[#d99a38] hover:bg-[#e3b765]"
+        onClick={onRetry}
+      >
+        <RefreshCw size={12} aria-hidden="true" />
         Retry payment {PRIORITY_SHIPPING.amountLabel}
       </button>
       <button
         type="button"
-        className="btn-outline mt-3 min-h-12 w-full justify-center sm:mt-4 sm:min-h-0 sm:w-auto sm:border-transparent sm:bg-transparent sm:px-0 sm:py-0 sm:text-xs sm:font-normal sm:text-[#94a3b8] sm:hover:border-transparent sm:hover:bg-transparent"
+        className="btn-outline mt-3 h-12 w-full justify-center rounded-[12px] sm:mt-4 sm:h-auto sm:w-auto sm:rounded-none sm:border-transparent sm:bg-transparent sm:px-0 sm:py-0 sm:text-xs sm:font-normal sm:text-[#94a3b8] sm:hover:border-transparent sm:hover:bg-transparent"
         onClick={onChangeCard}
       >
         Use a different card
