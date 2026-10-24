@@ -12,6 +12,7 @@ export const ACCOUNT_PATHS = [
   "/my-account/account-details",
   "/cart",
   "/checkout",
+  "/movie-que",
 ] as const;
 
 export function safeAccountPath(value: unknown): string {

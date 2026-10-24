@@ -66,6 +66,7 @@ export function TitleActions({
   const formatRef = useRef(format);
   formatRef.current = format;
   const [pending, setPending] = useState(false);
+  const [queuePending, setQueuePending] = useState(false);
   const [error, setError] = useState("");
   const [added, setAdded] = useState("");
 
@@ -115,6 +116,48 @@ export function TitleActions({
       setError("The disc could not be added. Try again.");
     } finally {
       setPending(false);
+    }
+  }
+
+  async function addToQueue() {
+    if (queuePending) return;
+    if (!format) {
+      setError("Choose a format.");
+      setAdded("");
+      return;
+    }
+    const chosen = format;
+    setQueuePending(true);
+    setError("");
+    try {
+      const response = await fetch("/api/queue", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug, format: chosen }),
+      });
+      const body = (await response.json().catch(() => null)) as { error?: string; redirectTo?: string; code?: string } | null;
+      if (response.status === 401 || response.status === 403) {
+        router.push(body?.redirectTo || (response.status === 401 ? `/my-account?next=${encodeURIComponent(`/product/${slug}`)}` : "/subscribe"));
+        return;
+      }
+      if (formatRef.current !== chosen) return;
+      if (response.status === 409) {
+        setAdded("");
+        setError(body?.error ?? "Queue limit reached");
+        return;
+      }
+      if (!response.ok) {
+        setAdded("");
+        setError(body?.error ?? "The disc could not be added to your queue. Try again.");
+        return;
+      }
+      setAdded(`${chosen} is in your movie queue.`);
+      router.refresh();
+    } catch {
+      setAdded("");
+      setError("The disc could not be added to your queue. Try again.");
+    } finally {
+      setQueuePending(false);
     }
   }
 
@@ -171,9 +214,15 @@ export function TitleActions({
           >
             {pending ? "Adding…" : layout === "mobile" ? "Add to cart" : "Add to Cart"}
           </button>
-          <a href="/movie-que" className={layout === "mobile" ? `w-full px-6 ${secondary}` : `w-[210px] shrink-0 px-6 ${secondary}`}>
-            Add to Movie Queue
-          </a>
+          <button
+            type="button"
+            className={layout === "mobile" ? `w-full px-6 ${secondary}` : `w-[210px] shrink-0 px-6 ${secondary}`}
+            onClick={addToQueue}
+            disabled={queuePending || formats.length === 0}
+            aria-busy={queuePending}
+          >
+            {queuePending ? "Adding…" : "Add to Movie Queue"}
+          </button>
           {trailerUrl ? (
             <a href={trailerUrl} className={layout === "mobile" ? `w-full ${secondary}` : `w-[154px] shrink-0 px-3 ${secondary}`} target="_blank" rel="noreferrer">
               {layout === "desktop" ? <PlayIcon /> : null}
