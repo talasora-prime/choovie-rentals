@@ -244,6 +244,7 @@ export const rentalOrders = pgTable(
     status: text("status").notNull().default("placed"),
     shipped: boolean("shipped").notNull().default(false),
     emailSent: boolean("email_sent").notNull().default(false),
+    stripePaymentIntentId: text("stripe_payment_intent_id"),
     billing: jsonb("billing").notNull(),
     delivery: jsonb("delivery").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
@@ -251,9 +252,10 @@ export const rentalOrders = pgTable(
   (t) => [
     uniqueIndex("rental_orders_member_idempotency_idx").on(t.memberId, t.idempotencyKey),
     index("rental_orders_member_id_idx").on(t.memberId),
+    uniqueIndex("rental_orders_stripe_payment_intent_idx").on(t.stripePaymentIntentId),
     check(
-      "rental_orders_ground_free",
-      sql`${t.shippingMethod} = 'ground' and ${t.shippingCents} = 0 and ${t.totalCents} = 0 and ${t.status} = 'placed' and ${t.shipped} = false and ${t.emailSent} = false`,
+      "rental_orders_amount_check",
+      sql`((${t.shippingMethod} = 'ground' and ${t.shippingCents} = 0 and ${t.totalCents} = 0) or (${t.shippingMethod} = 'priority' and ${t.shippingCents} = 499 and ${t.totalCents} = 499)) and ${t.status} = 'placed' and ${t.shipped} = false and ${t.emailSent} = false`,
     ),
   ],
 );
@@ -273,5 +275,27 @@ export const rentalOrderLines = pgTable(
   (t) => [
     primaryKey({ columns: [t.orderId, t.lineId] }),
     check("rental_order_lines_price_zero", sql`${t.priceCents} = 0`),
+  ],
+);
+
+/** Stripe test PaymentIntent reserved for one member and checkout attempt. */
+export const checkoutPayments = pgTable(
+  "checkout_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    idempotencyKey: text("idempotency_key").notNull(),
+    paymentIntentId: text("payment_intent_id").notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    billing: jsonb("billing").notNull(),
+    delivery: jsonb("delivery").notNull(),
+    lines: jsonb("lines").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("checkout_payments_member_key_idx").on(t.memberId, t.idempotencyKey),
+    uniqueIndex("checkout_payments_payment_intent_idx").on(t.paymentIntentId),
   ],
 );

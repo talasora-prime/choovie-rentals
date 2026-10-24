@@ -2,6 +2,7 @@
 
 import { AuthError } from "next-auth";
 import { after } from "next/server";
+import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth, signIn, signOut } from "@/auth";
@@ -151,8 +152,19 @@ export async function saveAddressAction(_state: FormState, formData: FormData): 
     phone: field(formData, "phone"),
   });
   if (!parsed.ok) return { status: "error", message: parsed.error };
-  await saveAddress(member.id, parsed.value);
-  return { status: "success", message: parsed.value.kind === "billing" ? "Billing address saved." : "Shipping address saved." };
+  let saved: Awaited<ReturnType<typeof saveAddress>> | undefined;
+  try {
+    saved = await saveAddress(member.id, parsed.value);
+  } catch {
+    return { status: "error", message: "The address could not be saved. Try again." };
+  }
+  if (!saved?.id || (saved.kind !== "billing" && saved.kind !== "shipping")) {
+    return { status: "error", message: "The address could not be saved. Try again." };
+  }
+  revalidatePath("/my-account/addresses");
+  revalidatePath("/my-account");
+  revalidatePath(`/my-account/addresses/${saved.kind}`);
+  redirect(`/my-account/addresses?saved=${saved.kind}`);
 }
 
 export async function saveDetailsAction(_state: FormState, formData: FormData): Promise<FormState> {
@@ -177,13 +189,16 @@ export async function saveDetailsAction(_state: FormState, formData: FormData): 
     email: field(formData, "email"),
     currentPassword: field(formData, "currentPassword"),
     newPassword,
+    confirmPassword: confirm,
   });
   if (!result.ok) {
     return result.field
       ? { status: "error", message: "", fields: { [result.field]: result.error } }
       : { status: "error", message: result.error };
   }
-  return { status: "success", message: result.message };
+  revalidatePath("/my-account/account-details");
+  revalidatePath("/my-account");
+  redirect("/my-account/account-details?saved=1");
 }
 
 export async function changePlanAction(_state: FormState, formData: FormData): Promise<FormState> {

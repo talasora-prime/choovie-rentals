@@ -1,9 +1,18 @@
 import type { Metadata } from "next";
-import { CardStub } from "@/components/CardStub";
-import { cards } from "@/lib/cards";
+import { redirect } from "next/navigation";
+import { CartReview } from "@/components/cart/CartReview";
+import { EmptyCart } from "@/components/cart/EmptyCart";
+import { resolveCartMemberId } from "@/lib/cart/member";
+import { getCart } from "@/lib/cart/service";
+import { getRentalStore } from "@/lib/cart/store";
 
-export const metadata: Metadata = { title: "Cart" };
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Rental Cart" };
 
-export default function Page() {
-  return <CardStub title="Cart" card={cards.cart.card} doneWhen={cards.cart.doneWhen} />;
+export default async function CartPage() {
+  const memberId = await resolveCartMemberId();
+  if (!memberId) redirect("/my-account?next=/cart");
+  const cart = await getCart(memberId, getRentalStore());
+  if (cart.count === 0) return <EmptyCart />;
+  return <CartReview lines={cart.lines} count={cart.count} />;
 }

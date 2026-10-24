@@ -7,8 +7,10 @@ import type { AddressRecord } from "@/lib/account/addresses";
 import type { FormFieldName, FormState } from "@/lib/account/form-state";
 import { idleForm } from "@/lib/account/form-state";
 import type { SessionMember } from "@/lib/account/member";
+import { sensitiveAccountChange } from "@/lib/account/credential-change";
 import { emailError, passwordError, usernameError } from "@/lib/auth/identifiers";
 import { AccountIcon } from "./account-icon";
+import { SavedNotice } from "./saved-notice";
 import { useRetainOnError } from "./retain-form";
 import { accountFieldClass, accountLabelClass, accountPanelClass } from "./ui";
 
@@ -93,6 +95,7 @@ function PasswordField({
   autoComplete,
   required,
   error,
+  describedBy,
 }: {
   id: string;
   name: string;
@@ -101,9 +104,11 @@ function PasswordField({
   autoComplete: string;
   required?: boolean;
   error?: string;
+  describedBy?: string;
 }) {
   const [visible, setVisible] = useState(false);
   const spoken = label.replace(" *", "").toLowerCase();
+  const described = [describedBy, error ? `${id}-error` : null].filter(Boolean).join(" ");
   return (
     <div className={accountLabelClass}>
       <label htmlFor={id}>{label}</label>
@@ -117,7 +122,7 @@ function PasswordField({
           required={required}
           minLength={name === "newPassword" ? 8 : undefined}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-describedby={described || undefined}
           className={accountFieldClass}
         />
         <button
@@ -235,25 +240,41 @@ export function AddressForm({
 export function DetailsForm({
   member,
   action,
+  notice = null,
 }: {
   member: SessionMember;
   action: (state: FormState, formData: FormData) => Promise<FormState>;
+  notice?: string | null;
 }) {
   const [state, formAction, pending] = useActionState(action, idleForm);
   const { formRef, capture } = useRetainOnError(state);
   const [localFields, setLocalFields] = useState<Partial<Record<FormFieldName, string>>>({});
+  const [needsCurrentPassword, setNeedsCurrentPassword] = useState(false);
   const fields = { ...state.fields, ...localFields };
+
+  function readChange(form: HTMLFormElement) {
+    const data = new FormData(form);
+    const text = (name: string) => (typeof data.get(name) === "string" ? String(data.get(name)) : "");
+    return {
+      text,
+      needsCurrentPassword: sensitiveAccountChange({
+        email: text("email"),
+        storedEmail: member.email,
+        newPassword: text("newPassword"),
+        confirmPassword: text("confirmPassword"),
+      }),
+    };
+  }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     capture(event);
-    const data = new FormData(event.currentTarget);
-    const text = (name: string) => (typeof data.get(name) === "string" ? String(data.get(name)) : "");
+    const { text, needsCurrentPassword: needsCurrent } = readChange(event.currentTarget);
+    setNeedsCurrentPassword(needsCurrent);
     const next: Partial<Record<FormFieldName, string>> = {};
     const emailProblem = emailError(text("email"));
     if (emailProblem) next.email = emailProblem;
     const usernameProblem = usernameError(text("username"));
     if (usernameProblem) next.username = usernameProblem;
-    if (!text("currentPassword")) next.currentPassword = "Enter your current password.";
     const newPassword = text("newPassword");
     const confirm = text("confirmPassword");
     if (newPassword || confirm) {
@@ -263,16 +284,25 @@ export function DetailsForm({
         if (passwordProblem) next.newPassword = passwordProblem;
       }
     }
+    if (needsCurrent && !text("currentPassword")) next.currentPassword = "Enter your current password.";
     setLocalFields(next);
     if (Object.keys(next).length > 0) event.preventDefault();
   }
 
   return (
-    <form ref={formRef} action={formAction} noValidate onSubmit={onSubmit} className="grid min-w-0 gap-6">
+    <form
+      ref={formRef}
+      action={formAction}
+      noValidate
+      onSubmit={onSubmit}
+      onChange={(event) => setNeedsCurrentPassword(readChange(event.currentTarget).needsCurrentPassword)}
+      className="grid min-w-0 gap-6"
+    >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-2">
           <h2 className="text-[22px] font-semibold leading-[30px]">Account details</h2>
           <p className="text-sm font-light leading-[23px] text-muted">Manage your personal information and password.</p>
+          {notice ? <SavedNotice id="details-saved">{notice}</SavedNotice> : null}
         </div>
         <p className="text-xs text-muted">* Required fields</p>
       </div>
@@ -298,13 +328,24 @@ export function DetailsForm({
         <div className="h-px bg-[#302c42]" />
         <div className="grid gap-2">
           <p className="text-base leading-[26px]">Want to update your password?</p>
-          <p className="text-sm font-light leading-[23px] text-muted">Leave the new password blank to keep it. Enter your current password to save.</p>
+          <p id="details-password-help" className="text-sm font-light leading-[23px] text-muted">
+            Leave these fields blank to keep your current password. Enter your current password when you change your email or password.
+          </p>
           <p className="flex items-center gap-2 text-xs leading-[18px] text-muted">
             <AccountIcon name="eye" className="size-4" />
             Use the eye icon to show or hide your password.
           </p>
         </div>
-        <PasswordField id="details-current" name="currentPassword" label="Current password *" placeholder="Enter current password" autoComplete="current-password" required error={fields.currentPassword} />
+        <PasswordField
+          id="details-current"
+          name="currentPassword"
+          label={needsCurrentPassword ? "Current password *" : "Current password"}
+          placeholder="Enter current password"
+          autoComplete="current-password"
+          required={needsCurrentPassword}
+          describedBy="details-password-help"
+          error={fields.currentPassword}
+        />
         <PasswordField id="details-new" name="newPassword" label="New password" placeholder="Enter new password" autoComplete="new-password" error={fields.newPassword} />
         <PasswordField id="details-confirm" name="confirmPassword" label="Confirm new password" placeholder="Re-enter new password" autoComplete="new-password" error={fields.confirmPassword} />
         <p className="text-xs text-muted">Use at least 8 characters for a new password.</p>
