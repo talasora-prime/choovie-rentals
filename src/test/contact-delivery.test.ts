@@ -97,6 +97,23 @@ describe("contact delivery", () => {
     expect(JSON.stringify(thrown)).not.toMatch(/api-key/);
   });
 
+  it("does not let denied attempts extend the rate-limit window", async () => {
+    setEmailSender({
+      async send() {
+        return { ok: true, id: "sent" };
+      },
+    });
+    const start = 1_000_000;
+    for (let i = 0; i < 3; i += 1) {
+      expect(await deliverContact(fields, new Headers(), env, start)).toEqual({ status: "sent" });
+    }
+    const nineMinutes = start + 9 * 60_000;
+    for (let i = 0; i < 3; i += 1) {
+      expect(await deliverContact(fields, new Headers(), env, nineMinutes)).toMatchObject({ status: "limited" });
+    }
+    expect(await deliverContact(fields, new Headers(), env, start + 10 * 60_000 + 1)).toEqual({ status: "sent" });
+  });
+
   it("keeps the private recipient and provider code out of the client form", () => {
     const form = readFileSync("src/components/faq/ContactForm.tsx", "utf8");
     const client = readFileSync("src/lib/contact-fields.ts", "utf8");

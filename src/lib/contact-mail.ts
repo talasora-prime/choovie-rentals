@@ -42,8 +42,11 @@ function allowContactSend(email: string, ip: string, now: number): boolean {
   const emailKey = `contact-email:${email.toLowerCase()}`;
   const ipKey = `contact-ip:${ip}`;
   const ok = allowed(emailKey, EMAIL_RULES, now) && allowed(ipKey, IP_RULES, now);
-  hits.get(emailKey)?.push(now);
-  hits.get(ipKey)?.push(now);
+  // Only allowed sends count toward the quota, so denied retries do not extend the window.
+  if (ok) {
+    hits.get(emailKey)?.push(now);
+    hits.get(ipKey)?.push(now);
+  }
   if (hits.size > 10_000) hits.clear();
   return ok;
 }
