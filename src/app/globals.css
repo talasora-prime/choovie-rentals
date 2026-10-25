@@ -40,6 +40,59 @@ html {
   animation: back-to-top-bob 1.6s ease-in-out infinite;
 }
 
+.footer-root {
+  margin-top: 7rem;
+}
+
+.footer-shell {
+  padding: 3rem 2rem;
+}
+
+.footer-top-slot {
+  margin-right: 0.75rem;
+}
+
+.footer-top {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+/* On small screens the control stays a circle as tall as the two lines beside it. */
+@media (max-width: 1023px) {
+  .footer-top-slot {
+    display: flex;
+    align-items: stretch;
+    margin-right: 1.25rem;
+  }
+
+  .footer-top {
+    box-sizing: border-box;
+    width: auto;
+    height: 100%;
+    aspect-ratio: 1 / 1;
+    flex: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .footer-shell {
+    padding: 3.5rem 4rem;
+  }
+
+  .footer-meta {
+    align-items: center;
+  }
+
+  .footer-lines {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .footer-lines p:last-child {
+    margin-left: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
