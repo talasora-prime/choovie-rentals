@@ -35,12 +35,13 @@ describe("SiteFooter", () => {
     expect(screen.getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "/faq");
   });
 
-  it("puts the social links under the wordmark and the studio credit beside back to top", () => {
+  it("links the social accounts and credits Talasora beside back to top", () => {
     render(<SiteFooter />);
     expect(screen.getByRole("link", { name: "Facebook" })).toHaveAttribute("href", "https://www.facebook.com/choovierentals/");
     expect(screen.getByRole("link", { name: "Instagram" })).toHaveAttribute("href", "https://www.instagram.com/choovie_rentals/");
     expect(screen.getByRole("link", { name: "X" })).toHaveAttribute("href", "https://x.com/ChoovieRentals");
-    expect(screen.getByText("Developed by DarkDev Studio")).toBeInTheDocument();
+    expect(screen.getByText("Developed by Talasora")).toBeInTheDocument();
+    expect(screen.queryByText(/DarkDev/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to top" })).toHaveAttribute("href", "#top");
   });
 });

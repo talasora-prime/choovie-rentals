@@ -41,12 +41,12 @@ function FooterLink({ item }: { item: NavItem }) {
 
 export function SiteFooter() {
   return (
-    <footer className="mt-20 border-t border-white/10 bg-navy">
-      <div className="mx-auto w-full max-w-[1600px] px-6 py-10 lg:px-12 lg:py-12">
+    <footer className="footer-root mt-20 border-t border-white/10 bg-navy">
+      <div className="footer-shell mx-auto w-full max-w-[1600px] px-6 py-10 lg:px-12 lg:py-12">
         <div className="flex flex-col gap-8 md:grid md:grid-cols-[188px_1fr] md:items-start md:gap-x-10">
-          <div className="flex flex-col items-start gap-4 md:gap-5">
+          <div className="flex items-center justify-between gap-4 md:flex-col md:items-start md:justify-start md:gap-5">
             <Logo className="h-8 w-auto max-w-[150px] md:h-auto md:w-full md:max-w-none" />
-            <ul className="flex items-center gap-4">
+            <ul className="flex shrink-0 items-center gap-4">
               {social.map((item) => (
                 <li key={item.label}>
                   <a href={item.href} aria-label={item.label} target="_blank" rel="noopener noreferrer" className="text-white/85 hover:text-gold">
@@ -71,11 +71,13 @@ export function SiteFooter() {
             ))}
           </div>
         </div>
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-5 text-xs text-white/60">
-          <p className="min-w-0">© 2026 Choovie Rentals. All rights reserved.</p>
-          <div className="flex items-center gap-3">
-            <p>Developed by DarkDev Studio</p>
-            <a href="#top" aria-label="Back to top" className="grid size-9 place-items-center rounded-full border border-gold text-gold transition hover:bg-gold hover:text-black">
+        <div className="footer-meta mt-8 flex items-stretch justify-between gap-4 border-t border-white/15 pt-5 text-xs text-white/60">
+          <div className="footer-lines flex min-w-0 flex-1 flex-col gap-2">
+            <p className="min-w-0">© 2026 Choovie Rentals. All rights reserved.</p>
+            <p>Developed by Talasora</p>
+          </div>
+          <div className="footer-top-slot">
+            <a href="#top" aria-label="Back to top" className="footer-top grid place-items-center rounded-full border border-gold text-gold transition hover:bg-gold hover:text-black">
               <ArrowUp size={16} aria-hidden="true" className="back-to-top" />
             </a>
           </div>
