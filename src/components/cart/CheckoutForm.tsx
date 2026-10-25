@@ -563,7 +563,7 @@ export function CheckoutForm({
       </nav>
       <h1 className="mt-4 text-3xl font-bold sm:text-4xl">Checkout</h1>
       <p className="mt-2 max-w-2xl text-sm text-muted">
-        Complete your disc subscription order and start streaming UHD Blu-rays direct to your mailbox.
+        Review the discs in this order and choose ground or priority shipping. These are physical disc rentals, and unselected discs stay in your cart.
       </p>
 
       <form onSubmit={onSubmit} aria-busy={pending} className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">

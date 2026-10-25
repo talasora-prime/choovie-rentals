@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FIXTURE_MEMBER_ID, setCartMemberForTests } from "@/lib/cart/member";
@@ -62,6 +63,7 @@ vi.mock("next/navigation", () => ({
 import CartPage from "@/app/cart/page";
 import CheckoutPage from "@/app/checkout/page";
 import CheckoutReturnPage from "@/app/checkout/return/page";
+import { CartReview } from "@/components/cart/CartReview";
 
 async function checkoutPage(extra?: { order?: string; lines?: string }) {
   const params: { order?: string; lines?: string } = { ...extra };
@@ -157,7 +159,8 @@ describe("cart page", () => {
     expect(screen.queryByText("Billed monthly until canceled")).not.toBeInTheDocument();
     expect(screen.queryByText(/Cancel anytime/)).not.toBeInTheDocument();
     expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
-    expect(container.innerHTML).toContain("sm:grid-cols-[19px_4.5rem_minmax(0,1fr)_5.5rem_auto]");
+    expect(container.innerHTML).toContain("sm:grid-cols-[19px_3rem_minmax(0,1fr)_5.5rem_auto]");
+    expect(container.querySelector('path[d^="M7.38876"]')).not.toBeNull();
     expect(screen.getByRole("checkbox", { name: "Include Paper Moons, DVD in this order" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Include Signal, Blu-Ray + Blu-Ray 3D in this order" })).toBeChecked();
     expect(screen.getByRole("link", { name: /Proceed to checkout/ })).toHaveAttribute("href", `/checkout?lines=${dvd.id},${(await rental.listLines(FIXTURE_MEMBER_ID))[1]?.id}`);
@@ -206,7 +209,7 @@ describe("cart page", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Include Paper Moons, DVD in this order" }));
     expect(screen.getByRole("checkbox", { name: "Include Signal, 4K UHD in this order" })).toBeChecked();
     expect(screen.getByRole("group", { name: "All Items" })).toHaveTextContent("2");
-    expect(screen.getByText("1x Included Rental (4K UHD)")).toBeInTheDocument();
+    expect(screen.getByText("1 Included Rental (4K UHD)")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("1 of 2 discs selected for checkout.");
     expect(screen.getByRole("link", { name: /Proceed to checkout/ })).toHaveAttribute("href", `/checkout?lines=${signal.id}`);
     expect(screen.queryByRole("button", { name: /update cart/i })).not.toBeInTheDocument();
@@ -230,6 +233,38 @@ describe("cart page", () => {
     await waitFor(() => expect(screen.getByRole("checkbox", { name: "Include Signal, 4K UHD in this order" })).not.toBeChecked());
     expect(screen.getByRole("checkbox", { name: "Include Paper Moons, DVD in this order" })).toBeChecked();
     expect(screen.getByRole("link", { name: /Proceed to checkout/ })).toHaveAttribute("href", `/checkout?lines=${dvd.id}`);
+  });
+
+  it("does not render an actionable checkout link before saved selection is applied", async () => {
+    const dvd = await addCartLine({ memberId: FIXTURE_MEMBER_ID, slug: "paper-moons", format: "DVD" }, rental);
+    const signal = await addCartLine({ memberId: FIXTURE_MEMBER_ID, slug: "signal", format: "4K UHD" }, rental);
+    window.localStorage.setItem(
+      `choovie-cart-selection:${FIXTURE_MEMBER_ID}`,
+      JSON.stringify({ mode: "explicit", lineIds: [dvd.id] }),
+    );
+    const lines = await rental.listLines(FIXTURE_MEMBER_ID);
+    const html = renderToString(<CartReview memberId={FIXTURE_MEMBER_ID} lines={lines} count={lines.length} />);
+    expect(html).not.toContain('href="/checkout?lines=');
+    expect(html).not.toContain(signal.id);
+    expect(html).toContain("disabled");
+  });
+
+  it("keeps the in-memory choice when the browser refuses to store it", async () => {
+    await addCartLine({ memberId: FIXTURE_MEMBER_ID, slug: "paper-moons", format: "DVD" }, rental);
+    const signal = await addCartLine({ memberId: FIXTURE_MEMBER_ID, slug: "signal", format: "4K UHD" }, rental);
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    try {
+      render(await CartPage());
+      fireEvent.click(screen.getByRole("checkbox", { name: "Include Paper Moons, DVD in this order" }));
+      expect(screen.getByText("This browser could not save the choice. It still applies to this checkout.")).toBeInTheDocument();
+      expect(screen.getByRole("checkbox", { name: "Include Signal, 4K UHD in this order" })).toBeChecked();
+      expect(screen.getByRole("checkbox", { name: "Include Paper Moons, DVD in this order" })).not.toBeChecked();
+      expect(screen.getByRole("link", { name: /Proceed to checkout/ })).toHaveAttribute("href", `/checkout?lines=${signal.id}`);
+    } finally {
+      setItem.mockRestore();
+    }
   });
 });
 
@@ -268,6 +303,10 @@ describe("checkout page", () => {
     expect(screen.getByText("Paper Moons")).toBeInTheDocument();
     expect(screen.queryByText("Signal")).not.toBeInTheDocument();
     expect(screen.getByText(/1 disc in this shipment/)).toBeInTheDocument();
+    expect(screen.getByText(/physical disc rentals, and unselected discs stay in your cart/i)).toBeInTheDocument();
+    expect(screen.queryByText(/streaming/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/mailbox/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/subscription order/i)).not.toBeInTheDocument();
   });
 
   it("offers ground at $0.00 and priority at the inspected label", async () => {

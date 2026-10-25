@@ -23,9 +23,15 @@ export function readDiscSelection(memberId: string): StoredDiscSelection | null 
   }
 }
 
-export function writeDiscSelection(memberId: string, selection: StoredDiscSelection): void {
-  if (typeof window === "undefined" || !memberId) return;
-  window.localStorage.setItem(storageKey(memberId), JSON.stringify(selection));
+/** Returns false when storage is missing or refuses the write. The caller keeps the in-memory choice. */
+export function writeDiscSelection(memberId: string, selection: StoredDiscSelection): boolean {
+  if (typeof window === "undefined" || !memberId) return false;
+  try {
+    window.localStorage.setItem(storageKey(memberId), JSON.stringify(selection));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
