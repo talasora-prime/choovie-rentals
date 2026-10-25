@@ -16,7 +16,8 @@ function chip(active: boolean) {
 // Movies catalog. Typesense answers `?s=` when it is configured. The sample catalog is the stand-in before that.
 export default async function Movies({ searchParams }: { searchParams: Promise<{ s?: string; format?: string }> }) {
   const { s = "", format } = await searchParams;
-  const { items: results, total } = await findTitles(s, format, undefined, undefined, "movies");
+  // A search covers movies and shows. The unfiltered page stays movies.
+  const { items: results, total } = await findTitles(s, format, undefined, undefined, s.trim() ? "catalog" : "movies");
   return (
     <section className="shell grid gap-8 py-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10 lg:py-12">
       <aside className="flex flex-wrap items-center gap-2 text-sm lg:grid lg:content-start lg:gap-3">

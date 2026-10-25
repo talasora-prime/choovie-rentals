@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import TitleDetail from "@/app/product/[slug]/page";
+import MoviesPage from "@/app/product-type/movies/page";
 import ShowsPage from "@/app/product-type/tv-shows/page";
+import { queueableSampleFormat } from "@/lib/queue/queue";
 import { findTitles } from "@/lib/search";
 
 vi.mock("next/link", () => ({
@@ -98,5 +100,25 @@ describe("kind=show search", () => {
     const early = await findTitles("", undefined, 8, undefined, "shows", { year: "1930-1939", pageSize: 8 });
     expect(early.items.map((item) => item.slug)).toEqual(["harbor-desk-s1-d1"]);
     expect(await findTitles("", undefined, 8, undefined, "shows", { year: "nope", pageSize: 8 })).toEqual({ items: [], total: 0 });
+  });
+
+  it("includes shows in a catalog search and keeps them off the movies grid", async () => {
+    const searched = await findTitles("northline", undefined, 8, undefined, "catalog");
+    expect(searched.total).toBeGreaterThan(0);
+    expect(searched.items.every((item) => item.kind === "show")).toBe(true);
+    expect((await findTitles("northline", undefined, 8, undefined, "movies")).items).toEqual([]);
+    expect((await findTitles("mutiny", undefined, 8, undefined, "catalog")).items).toEqual([]);
+
+    render(await MoviesPage({ searchParams: Promise.resolve({ s: "northline" }) }));
+    expect(screen.getByRole("heading", { name: /Northline - Season 2 - Disc 1/ })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Mutiny/ })).not.toBeInTheDocument();
+  });
+
+  it("lets a show disc join the queue and refuses a catalog-only format", () => {
+    expect(queueableSampleFormat("northline-s2-d1", "Blu-Ray")).toBe(true);
+    expect(queueableSampleFormat("northline-s2-d1", "4K UHD")).toBe(true);
+    expect(queueableSampleFormat("glass-orchard-s1-d2-bonus", "SD on Blu-Ray")).toBe(false);
+    expect(queueableSampleFormat("glass-orchard-s1-d2-bonus", "Blu-Ray")).toBe(false);
+    expect(queueableSampleFormat("not-a-title", "DVD")).toBe(false);
   });
 });

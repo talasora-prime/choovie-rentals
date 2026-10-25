@@ -4,7 +4,7 @@ import { LOGIN_REDIRECT, SUBSCRIBE_REDIRECT, decideQueueAccess } from "@/lib/que
 import { limitsForPlan, type QueueLimits } from "@/lib/queue/limits";
 import { resolveQueueMemberId } from "@/lib/queue/member";
 import { QueueError } from "@/lib/queue/order";
-import { addDisc, findDiscId, isUuid, listQueue, moveDiscTo, moveDiscToTop, removeDisc, setQueueOrder, type QueueEntry } from "@/lib/queue/queue";
+import { addDisc, isUuid, listQueue, moveDiscTo, moveDiscToTop, removeDisc, resolveCatalogDisc, setQueueOrder, type QueueEntry } from "@/lib/queue/queue";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -79,7 +79,7 @@ async function discFromBody(body: Record<string, unknown>): Promise<string | nul
     if (!isUuid(body.discId)) return null;
     return body.discId;
   }
-  if (typeof body.slug === "string" && typeof body.format === "string") return findDiscId(db(), body.slug, body.format);
+  if (typeof body.slug === "string" && typeof body.format === "string") return resolveCatalogDisc(db(), body.slug, body.format);
   return null;
 }
 

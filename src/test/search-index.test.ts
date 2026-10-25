@@ -265,6 +265,26 @@ describe("findTitles", () => {
     });
   });
 
+  it("searches movies and shows together without the movies kind filter", async () => {
+    process.env.TYPESENSE_API_KEY = "test-key";
+    const { client, searches } = fakeClient({
+      documents: 20,
+      found: 1,
+      fields: [
+        { name: "slug", sort: true },
+        { name: "name", sort: true },
+        { name: "kind" },
+        { name: "year" },
+        { name: "comingSoon" },
+      ],
+      hits: [{ document: { slug: "northline-s2-d1", name: "Northline - Season 2 - Disc 1", kind: "show", year: 2025 } }],
+    });
+    const result = await findTitles("north", undefined, 5, client as never, "catalog");
+    expect(searches[0]?.filter_by).toBe("comingSoon:!=true");
+    expect(String(searches[0]?.filter_by)).not.toContain("kind:");
+    expect(result.items[0]?.kind).toBe("show");
+  });
+
   it("asks Typesense for the movies audience across the whole collection", async () => {
     process.env.TYPESENSE_API_KEY = "test-key";
     const { client, calls, searches } = fakeClient({

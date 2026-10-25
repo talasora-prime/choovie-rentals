@@ -1,6 +1,6 @@
 import { listedFormats, type Title } from "./catalog";
 
-export type Audience = "all" | "movies" | "coming-soon" | "shows";
+export type Audience = "all" | "movies" | "coming-soon" | "shows" | "catalog";
 
 export const COMING_SOON_PAGE_SIZE = 8;
 export const YEAR_MIN = 1908;
@@ -143,6 +143,7 @@ export function yearFilter(value: string | undefined): "all" | "none" | { from: 
 export function matchesAudience(title: Title, audience: Audience = "all") {
   if (audience === "movies") return title.kind !== "show" && title.comingSoon !== true;
   if (audience === "shows") return title.kind === "show" && title.comingSoon !== true;
+  if (audience === "catalog") return title.comingSoon !== true;
   if (audience === "coming-soon") return title.comingSoon === true;
   return true;
 }

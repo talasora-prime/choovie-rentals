@@ -210,9 +210,9 @@ function filterClause(format: string | undefined, audience: Audience, options: T
     }
     parts.push("kind:=show");
     if (fields.has("comingSoon")) parts.push("comingSoon:!=true");
-  } else if (audience === "movies") {
+  } else if (audience === "catalog" || audience === "movies") {
     if (fields.has("comingSoon")) parts.push("comingSoon:!=true");
-    if (fields.has("kind")) parts.push("kind:!=show");
+    if (audience === "movies" && fields.has("kind")) parts.push("kind:!=show");
   }
   return parts.join(" && ");
 }

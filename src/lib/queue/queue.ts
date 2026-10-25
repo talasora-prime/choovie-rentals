@@ -1,5 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { findTitle } from "@/lib/catalog";
 import { discFormat, discs, queueItems, titles } from "@/db/schema";
 import { addToEnd, applyOrder, moveTo, moveToTop, QueueError, remove } from "./order";
 
@@ -40,6 +41,46 @@ export async function findDiscId(database: Reader, slug: string, format: string)
     .where(and(eq(titles.slug, slug), eq(discs.format, format)))
     .limit(1);
   return row?.id ?? null;
+}
+
+/** A sample movie or show can be queued when it offers that disc format. SD on Blu-Ray is not one of those formats. */
+export function queueableSampleFormat(slug: string, format: string): boolean {
+  if (!isFormat(format)) return false;
+  const sample = findTitle(slug);
+  return Boolean(sample && sample.formats.includes(format));
+}
+
+/**
+ * The disc for a queue add. A sample title that is not in Postgres yet gets its title and disc rows,
+ * the same way the seed loads movies. An unknown slug or a non-disc format stays unresolved.
+ */
+export async function resolveCatalogDisc(database: Writer, slug: string, format: string): Promise<string | null> {
+  if (!isFormat(format)) return null;
+  const existing = await findDiscId(database, slug, format);
+  if (existing) return existing;
+  if (!queueableSampleFormat(slug, format)) return null;
+  const sample = findTitle(slug);
+  if (!sample) return null;
+
+  await database
+    .insert(titles)
+    .values({
+      slug: sample.slug,
+      name: sample.name,
+      kind: sample.kind,
+      year: sample.year,
+      synopsis: sample.synopsis,
+      rating: sample.rating,
+      genres: sample.genres,
+      comingSoon: sample.comingSoon === true,
+    })
+    .onConflictDoNothing();
+  const [title] = await database.select({ id: titles.id }).from(titles).where(eq(titles.slug, sample.slug)).limit(1);
+  if (!title) return null;
+  const again = await findDiscId(database, slug, format);
+  if (again) return again;
+  const [created] = await database.insert(discs).values({ titleId: title.id, format }).returning({ id: discs.id });
+  return created?.id ?? null;
 }
 
 export async function listQueue(database: Reader, memberId: string): Promise<QueueEntry[]> {
