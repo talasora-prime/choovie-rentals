@@ -8,11 +8,13 @@ import {
   knownSampleRecord,
   parseIndexedDocument,
   planBackfill,
+  planMissingTitleDocuments,
   planRestore,
   runUpgrade,
   TITLE_UPGRADE_FIELDS,
   type IndexedTitle,
   type PlannedUpdate,
+  type PostgresTitleRow,
   type SourceRecord,
   type UpgradeCollection,
 } from "@/lib/catalog-upgrade";
@@ -159,6 +161,90 @@ describe("planBackfill", () => {
   });
 });
 
+function postgresRow(slug: string, overrides: Partial<Omit<PostgresTitleRow, "slug">> = {}): PostgresTitleRow {
+  return {
+    slug,
+    name: "Name",
+    kind: "movie",
+    year: 2026,
+    genres: ["Drama"],
+    rating: "PG",
+    comingSoon: false,
+    releaseDateText: null,
+    ...overrides,
+  };
+}
+
+describe("planMissingTitleDocuments", () => {
+  it("creates a missing allowed document and skips an existing slug, an unscoped slug, an id collision, and an invalid date", () => {
+    const rows = [
+      postgresRow("mutiny", { name: "Mutiny", genres: ["Action"], rating: "R", comingSoon: true }),
+      postgresRow("made", { name: "Made", year: 2001 }),
+      postgresRow("other", { name: "Other", comingSoon: true }),
+      postgresRow("little-nicky", { name: "Little Nicky", comingSoon: true, releaseDateText: "2010-02-31 00:00:00" }),
+      postgresRow("signal", { name: "Signal", year: 2026 }),
+      postgresRow("blank", { name: "  " }),
+      postgresRow("episode", { kind: "episode" }),
+      postgresRow("no-year", { year: null }),
+      postgresRow("dup", { name: "Dup" }),
+      postgresRow("dup", { name: "Dup 2" }),
+    ];
+    const plan = planMissingTitleDocuments(
+      [
+        indexed({ id: "doc-made", slug: "made" }),
+        indexed({ id: "signal", slug: "someone-else" }),
+      ],
+      rows,
+      ["mutiny", "made", "little-nicky", "signal", "blank", "episode", "no-year", "dup"],
+    );
+    expect(plan.creates).toEqual([
+      {
+        id: "mutiny",
+        slug: "mutiny",
+        name: "Mutiny",
+        kind: "movie",
+        year: 2026,
+        formats: [],
+        genres: ["Action"],
+        rating: "R",
+        comingSoon: true,
+      },
+    ]);
+    expect(plan.skipped).toEqual([
+      { slug: "made", reason: "existing-slug" },
+      { slug: "other", reason: "unscoped" },
+      { slug: "little-nicky", reason: "invalid-date" },
+      { slug: "signal", reason: "id-collision" },
+      { slug: "blank", reason: "empty-name" },
+      { slug: "episode", reason: "bad-kind" },
+      { slug: "no-year", reason: "null-year" },
+      { slug: "dup", reason: "duplicate-slug" },
+      { slug: "dup", reason: "duplicate-slug" },
+    ]);
+  });
+
+  it("does not plan a second create after the document exists", () => {
+    const rows = [postgresRow("little-nicky", { name: "Little Nicky", comingSoon: true, releaseDateText: "2000-11-10 00:00:00" })];
+    const first = planMissingTitleDocuments([], rows, ["little-nicky"]);
+    expect(first.creates).toEqual([
+      expect.objectContaining({
+        id: "little-nicky",
+        formats: [],
+        comingSoon: true,
+        releaseDate: "2000-11-10",
+        releaseOrdinal: 20001110,
+      }),
+    ]);
+    const created = first.creates[0];
+    const second = planMissingTitleDocuments(
+      [indexed({ id: created.id, slug: created.slug, comingSoon: true, releaseDate: "2000-11-10", releaseOrdinal: 20001110 })],
+      rows,
+      ["little-nicky"],
+    );
+    expect(second.creates).toEqual([]);
+  });
+});
+
 describe("planRestore", () => {
   it("restores only the upgraded fields and reports documents added or removed since the snapshot", () => {
     const plan = planRestore(
@@ -178,7 +264,11 @@ describe("planRestore", () => {
 });
 
 describe("runUpgrade", () => {
-  function fake(initial: Array<Record<string, unknown>>, fields: Array<{ name: string; type: string; optional?: boolean; facet?: boolean }>) {
+  function fake(
+    initial: Array<Record<string, unknown>>,
+    fields: Array<{ name: string; type: string; optional?: boolean; facet?: boolean }>,
+    withCreate = false,
+  ) {
     const calls: string[] = [];
     let schema = fields.map((field) => ({ ...field }));
     let documents = initial.map((document) => ({ ...document }));
@@ -209,6 +299,13 @@ describe("runUpgrade", () => {
         });
       },
     };
+    if (withCreate) {
+      collection.createDocuments = async (batch) => {
+        calls.push(`create:${batch.map((document) => String((document as { id?: unknown }).id)).join(",")}`);
+        for (const document of batch) documents.push({ ...(document as Record<string, unknown>) });
+        return batch.map((document) => ({ success: true, id: String((document as { id?: unknown }).id) }));
+      };
+    }
     return {
       calls,
       collection,
@@ -372,6 +469,125 @@ describe("runUpgrade", () => {
     expect(state.read()[0]).toMatchObject({ id: "doc-1", name: "Changed", shelfCode: "after" });
     expect(state.read()[0]?.comingSoon).toBeUndefined();
     expect(state.read()[0]?.releaseDate).toBeUndefined();
+  });
+
+  it("reports missing postgres documents on a dry run and does not write them", async () => {
+    const state = fake([], [
+      { name: "slug", type: "string" },
+      { name: "comingSoon", type: "bool", optional: true, facet: true },
+      { name: "releaseDate", type: "string", optional: true },
+      { name: "releaseOrdinal", type: "int64", optional: true },
+    ]);
+    const rows = [postgresRow("mutiny", { name: "Mutiny", comingSoon: true, genres: ["Action"], rating: "R" })];
+    const dry = await runUpgrade({
+      mode: "dry-run",
+      source: "postgres",
+      postgresAudit: auditPostgresRows(rows),
+      postgresRows: rows,
+      allowedSlugs: ["mutiny"],
+      repoRoot,
+      loopback: true,
+      collection: state.collection,
+    });
+    expect(dry.exitCode).toBe(0);
+    expect(dry.lines).toContain("outcome: dry-run");
+    expect(dry.lines).toContain("missing-documents: 1");
+    expect(state.calls.some((call) => call.startsWith("add") || call.startsWith("update") || call.startsWith("create"))).toBe(false);
+    expect(state.read()).toEqual([]);
+  });
+
+  it("refuses to create when createDocuments is missing and does not write", async () => {
+    const state = fake([], [{ name: "slug", type: "string" }]);
+    const rows = [postgresRow("mutiny", { name: "Mutiny", comingSoon: true })];
+    const snapshot = path.join(tempDir(), "snap.json");
+    const refused = await runUpgrade({
+      mode: "apply",
+      source: "postgres",
+      postgresAudit: auditPostgresRows(rows),
+      postgresRows: rows,
+      allowedSlugs: ["mutiny"],
+      snapshotPath: snapshot,
+      repoRoot,
+      loopback: true,
+      collection: state.collection,
+    });
+    expect(refused.exitCode).toBe(2);
+    expect(refused.lines).toContain("outcome: create-unsupported");
+    expect(fs.existsSync(snapshot)).toBe(false);
+    expect(state.calls.some((call) => call.startsWith("add") || call.startsWith("update") || call.startsWith("create"))).toBe(false);
+  });
+
+  it("creates a missing allowed document, keeps unknown fields, and does not create it again", async () => {
+    const fields = [
+      { name: "slug", type: "string" },
+      { name: "name", type: "string" },
+      { name: "kind", type: "string" },
+      { name: "year", type: "int32" },
+      { name: "formats", type: "string[]" },
+      { name: "genres", type: "string[]" },
+      { name: "rating", type: "string" },
+      ...TITLE_UPGRADE_FIELDS,
+    ];
+    const state = fake(
+      [
+        { id: "doc-made", slug: "made", name: "Made", shelfCode: "S" },
+        { id: "doc-custom", slug: "custom-title", name: "Custom", shelfCode: "keep" },
+      ],
+      fields,
+      true,
+    );
+    const rows = [
+      postgresRow("made", { name: "Made", year: 2001, genres: [], rating: "R", releaseDateText: "2010-07-06 00:00:00" }),
+      postgresRow("mutiny", { name: "Mutiny", genres: ["Action", "Thriller"], rating: "R", comingSoon: true }),
+      postgresRow("other", { name: "Other", comingSoon: true }),
+    ];
+    const first = await runUpgrade({
+      mode: "apply",
+      source: "postgres",
+      postgresAudit: auditPostgresRows(rows),
+      postgresRows: rows,
+      allowedSlugs: ["made", "mutiny"],
+      snapshotPath: path.join(tempDir(), "create.json"),
+      repoRoot,
+      loopback: true,
+      collection: state.collection,
+    });
+    expect(first.exitCode).toBe(0);
+    expect(first.lines).toContain("outcome: applied");
+    expect(first.lines).toContain("missing-documents: 1");
+    expect(state.read().find((document) => document.id === "mutiny")).toEqual({
+      id: "mutiny",
+      slug: "mutiny",
+      name: "Mutiny",
+      kind: "movie",
+      year: 2026,
+      formats: [],
+      genres: ["Action", "Thriller"],
+      rating: "R",
+      comingSoon: true,
+    });
+    expect(state.read().find((document) => document.id === "doc-made")).toMatchObject({
+      shelfCode: "S",
+      releaseDate: "2010-07-06",
+      releaseOrdinal: 20100706,
+    });
+    expect(state.read().find((document) => document.id === "doc-custom")).toMatchObject({ shelfCode: "keep", name: "Custom" });
+    expect(state.read().some((document) => document.slug === "other")).toBe(false);
+    expect(state.calls.filter((call) => call.startsWith("create:"))).toEqual(["create:mutiny"]);
+    const second = await runUpgrade({
+      mode: "apply",
+      source: "postgres",
+      postgresAudit: auditPostgresRows(rows),
+      postgresRows: rows,
+      allowedSlugs: ["made", "mutiny"],
+      snapshotPath: path.join(tempDir(), "create-2.json"),
+      repoRoot,
+      loopback: true,
+      collection: state.collection,
+    });
+    expect(second.exitCode).toBe(0);
+    expect(second.lines).toContain("missing-documents: 0");
+    expect(state.calls.filter((call) => call.startsWith("create:"))).toEqual(["create:mutiny"]);
   });
 });
 

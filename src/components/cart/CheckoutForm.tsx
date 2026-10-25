@@ -47,6 +47,11 @@ function createIdempotencyKey(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+function publishCartCount(count: unknown) {
+  if (typeof count !== "number" || !Number.isFinite(count)) return;
+  window.dispatchEvent(new CustomEvent("choovie-cart-count", { detail: Math.max(0, count) }));
+}
+
 function blankAddress(): Draft {
   return {
     fullName: "",
@@ -293,7 +298,7 @@ export function CheckoutForm({
   const alertRef = useRef<HTMLParagraphElement>(null);
   const orderRef = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
-  const [idempotencyKey] = useState(() => resume?.idempotencyKey ?? createIdempotencyKey());
+  const [idempotencyKey, setIdempotencyKey] = useState(() => resume?.idempotencyKey ?? createIdempotencyKey());
   const [billing, setBilling] = useState<Draft>(initialBilling ?? blankAddress());
   const [delivery, setDelivery] = useState<Draft>(initialDelivery ?? blankAddress());
   const [differentAddress, setDifferentAddress] = useState(() => {
@@ -337,7 +342,15 @@ export function CheckoutForm({
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ idempotencyKey, shippingMethod, billing, delivery: shipment, notes, termsAccepted: true }),
+        body: JSON.stringify({
+          idempotencyKey,
+          shippingMethod,
+          billing,
+          delivery: shipment,
+          notes,
+          termsAccepted: true,
+          lineIds: lines.map((line) => line.id),
+        }),
       });
       const body = (await response.json().catch(() => null)) as {
         error?: string;
@@ -345,7 +358,10 @@ export function CheckoutForm({
         order?: RentalOrder;
         clientSecret?: string;
         paymentIntentId?: string;
+        idempotencyKey?: string;
+        cartCount?: number;
       } | null;
+      if (body?.idempotencyKey) setIdempotencyKey(body.idempotencyKey);
       if (body?.code === "payment_required" && body.clientSecret && body.paymentIntentId) {
         setCard({ clientSecret: body.clientSecret, paymentIntentId: body.paymentIntentId });
         setError("");
@@ -356,7 +372,7 @@ export function CheckoutForm({
         return;
       }
       setOrder(body.order);
-      window.dispatchEvent(new CustomEvent("choovie-cart-count", { detail: 0 }));
+      publishCartCount(body.cartCount);
     } catch {
       setError("The order could not be placed. Your details are still here. Try again.");
     } finally {
@@ -397,7 +413,7 @@ export function CheckoutForm({
       </nav>
       <h1 className="mt-4 text-3xl font-bold sm:text-4xl">Checkout</h1>
       <p className="mt-2 max-w-2xl text-sm text-muted">
-        Complete your disc subscription order and start streaming UHD Blu-rays direct to your mailbox.
+        Review the discs in this order and choose ground or priority shipping. These are physical disc rentals, and unselected discs stay in your cart.
       </p>
 
       <form onSubmit={onSubmit} aria-busy={pending} className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
@@ -537,11 +553,11 @@ export function CheckoutForm({
                   billing={billing}
                   delivery={shipment}
                   agreed={agreed}
-                  onOrder={(placed) => {
+                  onOrder={(placed, cartCount) => {
                     setOrder(placed);
                     setCard(null);
                     setError("");
-                    window.dispatchEvent(new CustomEvent("choovie-cart-count", { detail: 0 }));
+                    publishCartCount(cartCount);
                   }}
                   onMessage={setError}
                 >

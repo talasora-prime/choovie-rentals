@@ -12,6 +12,7 @@ import {
   type PostalAddress,
   type RentalOrder,
 } from "./types";
+import { parseLineIds, sameLineSet, selectMemberLines } from "./selection";
 
 type IntentView = {
   id: string;
@@ -128,9 +129,76 @@ function readNotes(value: unknown): { ok: true; notes: string } | { ok: false; c
   return { ok: true, notes };
 }
 
+function paymentRequired(payment: { paymentIntentId: string; idempotencyKey: string }, clientSecret: string): PlaceOrderResult {
+  return {
+    ok: false,
+    code: "payment_required",
+    error: "Confirm the test card to place priority shipping.",
+    paymentIntentId: payment.paymentIntentId,
+    clientSecret,
+    idempotencyKey: payment.idempotencyKey,
+  };
+}
+
+function replayMatches(order: RentalOrder, lineIds: unknown): PlaceOrderResult | null {
+  if (lineIds === undefined) return { ok: true, order, replayed: true };
+  const parsed = parseLineIds(lineIds);
+  if (!parsed.ok) return parsed;
+  if (!sameLineSet(order.lines, parsed.ids)) {
+    return fail("selection_mismatch", "That checkout is for a different set of discs.");
+  }
+  return { ok: true, order, replayed: true };
+}
+
+async function openPriorityPayments(memberId: string, rental: RentalStore, gateway: PriorityGateway) {
+  const open: { payment: CheckoutPayment; clientSecret: string }[] = [];
+  for (const payment of await rental.listPayments(memberId)) {
+    if (await rental.findOrderByPaymentIntent(memberId, payment.paymentIntentId)) continue;
+    const intent = await gateway.retrieve(payment.paymentIntentId);
+    if (intent.status === "succeeded") {
+      await confirmPriorityPayment(
+        {
+          memberId,
+          idempotencyKey: payment.idempotencyKey,
+          paymentIntentId: payment.paymentIntentId,
+          shippingMethod: "priority",
+          billing: payment.billing,
+          delivery: payment.delivery,
+        },
+        rental,
+      );
+      continue;
+    }
+    if (intent.status === "canceled" || !intent.clientSecret) continue;
+    open.push({ payment, clientSecret: intent.clientSecret });
+  }
+  return open;
+}
+
+async function finishPlacedOrder(order: RentalOrder, rental: RentalStore): Promise<PlaceOrderResult> {
+  const ids = order.lines.map((line) => line.id);
+  const saved = await rental.commitPlacedOrder(order);
+  if (saved) {
+    if (saved.id !== order.id && !sameLineSet(saved.lines, ids)) {
+      return fail("selection_mismatch", "That checkout is for a different set of discs.");
+    }
+    return { ok: true, order: saved, replayed: saved.id !== order.id };
+  }
+  const raced = await rental.findOrder(order.memberId, order.idempotencyKey);
+  if (raced && sameLineSet(raced.lines, ids)) return { ok: true, order: raced, replayed: true };
+  const taken = await rental.findOrderedLineIds(order.memberId, ids);
+  if (taken.length > 0) return fail("selection_rejected", "Those discs were already ordered.");
+  if (order.shippingMethod === "priority") {
+    const stored = await rental.saveOrder(order);
+    return { ok: true, order: stored, replayed: stored.id !== order.id };
+  }
+  return fail("selection_rejected", "Choose discs that are still in your cart.");
+}
+
 /**
  * Places a free ground rental order, or starts a 499-cent priority PaymentIntent.
  * A zero-amount PaymentIntent is not created. The same idempotency key replays one order.
+ * A new order requires an explicit disc selection and never falls back to the whole cart.
  */
 export async function placeOrder(input: PlaceOrderInput, store?: RentalStore): Promise<PlaceOrderResult> {
   if (typeof input.memberId !== "string" || input.memberId.trim() === "") {
@@ -143,7 +211,10 @@ export async function placeOrder(input: PlaceOrderInput, store?: RentalStore): P
 
   const rental = store ?? getRentalStore();
   const existing = await rental.findOrder(input.memberId, idempotencyKey);
-  if (existing) return { ok: true, order: existing, replayed: true };
+  if (existing) {
+    const replay = replayMatches(existing, input.lineIds);
+    if (replay) return replay;
+  }
   if (input.termsAccepted !== true) {
     return fail("terms_required", "Agree to the terms and conditions to place the order.");
   }
@@ -159,18 +230,25 @@ export async function placeOrder(input: PlaceOrderInput, store?: RentalStore): P
   const delivery = readAddress(input.delivery, "Delivery", false);
   if (!delivery.ok) return delivery;
 
+  const parsed = parseLineIds(input.lineIds);
+  if (!parsed.ok) return parsed;
   const cart = await getCart(input.memberId, rental);
   if (cart.lines.length === 0) return fail("cart_empty", "Your cart is currently empty");
   if (cart.lines.some((line) => line.priceCents !== 0)) {
     return fail("price_rejected", "A rental line price must be zero.");
   }
+  const selected = selectMemberLines(cart.lines, parsed.ids);
+  if (!selected.ok) return selected;
 
   if (input.shippingMethod === "priority") {
-    return startPriorityPayment(input.memberId, idempotencyKey, billing.address, delivery.address, cart.lines, notes.notes, rental);
+    return startPriorityPayment(input.memberId, idempotencyKey, billing.address, delivery.address, selected.lines, notes.notes, rental);
   }
 
   const pending = await rental.findPayment(input.memberId, idempotencyKey);
   if (pending) {
+    if (!sameLineSet(pending.lines, parsed.ids)) {
+      return fail("selection_mismatch", "That checkout is for a different set of discs. Start checkout again for this selection.");
+    }
     const gateway = await priorityGateway();
     if (!gateway) return fail("stripe_test_not_configured", STRIPE_TEST_NOT_CONFIGURED);
     const intent = await gateway.retrieve(pending.paymentIntentId);
@@ -188,7 +266,7 @@ export async function placeOrder(input: PlaceOrderInput, store?: RentalStore): P
     id: randomUUID(),
     memberId: input.memberId,
     idempotencyKey,
-    lines: cart.lines.map((line) => ({ ...line, priceCents: 0 })),
+    lines: selected.lines,
     shippingMethod: "ground",
     shippingCents: 0,
     totalCents: 0,
@@ -201,9 +279,7 @@ export async function placeOrder(input: PlaceOrderInput, store?: RentalStore): P
     createdAt: new Date().toISOString(),
   };
 
-  const saved = await rental.saveOrder(order);
-  if (saved.id === order.id) await rental.clearLines(input.memberId, order.lines.map((line) => line.id));
-  return { ok: true, order: saved, replayed: saved.id !== order.id };
+  return finishPlacedOrder(order, rental);
 }
 
 async function startPriorityPayment(
@@ -217,7 +293,11 @@ async function startPriorityPayment(
 ): Promise<PlaceOrderResult> {
   const gateway = await priorityGateway();
   if (!gateway) return fail("stripe_test_not_configured", STRIPE_TEST_NOT_CONFIGURED);
+  const selectedIds = lines.map((line) => line.id);
   const existingPayment = await rental.findPayment(memberId, idempotencyKey);
+  if (existingPayment && !sameLineSet(existingPayment.lines, selectedIds)) {
+    return fail("selection_mismatch", "That checkout is for a different set of discs. Start checkout again for this selection.");
+  }
   if (existingPayment) {
     const intent = await gateway.retrieve(existingPayment.paymentIntentId);
     if (intent.status === "succeeded") {
@@ -226,15 +306,13 @@ async function startPriorityPayment(
         rental,
       );
     }
-    if (intent.status !== "canceled" && intent.clientSecret) {
-      return {
-        ok: false,
-        code: "payment_required",
-        error: "Confirm the test card to place priority shipping.",
-        paymentIntentId: existingPayment.paymentIntentId,
-        clientSecret: intent.clientSecret,
-      };
-    }
+    if (intent.status !== "canceled" && intent.clientSecret) return paymentRequired(existingPayment, intent.clientSecret);
+  }
+  const open = await openPriorityPayments(memberId, rental, gateway);
+  const exact = open.find((item) => sameLineSet(item.payment.lines, selectedIds));
+  if (exact) return paymentRequired(exact.payment, exact.clientSecret);
+  if (open.some((item) => item.payment.lines.some((line) => selectedIds.includes(line.id)))) {
+    return fail("selection_pending", "Those discs are already in an open checkout. Finish that payment before choosing them again.");
   }
   const intent = await gateway.create({ memberId, idempotencyKey, amountCents: PRIORITY_SHIPPING_CENTS });
   const payment: CheckoutPayment = {
@@ -249,14 +327,11 @@ async function startPriorityPayment(
     createdAt: new Date().toISOString(),
   };
   const saved = await rental.savePayment(payment);
+  if (!sameLineSet(saved.lines, selectedIds)) {
+    return fail("selection_mismatch", "That checkout is for a different set of discs. Start checkout again for this selection.");
+  }
   const secret = saved.paymentIntentId === intent.id ? intent.clientSecret : (await gateway.retrieve(saved.paymentIntentId)).clientSecret;
-  return {
-    ok: false,
-    code: "payment_required",
-    error: "Confirm the test card to place priority shipping.",
-    paymentIntentId: saved.paymentIntentId,
-    clientSecret: secret,
-  };
+  return paymentRequired(saved, secret);
 }
 
 function paymentFailure(status: string, declineCode?: string | null): PlaceOrderResult {
@@ -279,7 +354,10 @@ export async function confirmPriorityPayment(
   const rental = store ?? getRentalStore();
   if (input.idempotencyKey) {
     const existing = await rental.findOrder(input.memberId, input.idempotencyKey);
-    if (existing) return { ok: true, order: existing, replayed: true };
+    if (existing) {
+      const replay = replayMatches(existing, input.lineIds);
+      if (replay) return replay;
+    }
   }
   if (!input.paymentIntentId) return fail("payment_rejected", "The payment does not match this member's priority shipping.");
   const payment = await rental.findPaymentByIntent(input.paymentIntentId);
@@ -288,6 +366,13 @@ export async function confirmPriorityPayment(
   }
   if (input.idempotencyKey && input.idempotencyKey !== payment.idempotencyKey) {
     return fail("payment_rejected", "That payment belongs to a different checkout.");
+  }
+  if (input.lineIds !== undefined) {
+    const parsed = parseLineIds(input.lineIds);
+    if (!parsed.ok) return parsed;
+    if (!sameLineSet(payment.lines, parsed.ids)) {
+      return fail("selection_mismatch", "That payment is for a different set of discs.");
+    }
   }
   const existing = await rental.findOrder(payment.memberId, payment.idempotencyKey);
   if (existing) return { ok: true, order: existing, replayed: true };
@@ -330,9 +415,7 @@ export async function confirmPriorityPayment(
     notes: payment.notes,
     createdAt: new Date().toISOString(),
   };
-  const saved = await rental.saveOrder(order);
-  if (saved.id === order.id) await rental.clearLines(payment.memberId, payment.lines.map((line) => line.id));
-  return { ok: true, order: saved, replayed: saved.id !== order.id };
+  return finishPlacedOrder(order, rental);
 }
 
 /** Places the stored order after Stripe reports the PaymentIntent succeeded, including from the webhook. */
@@ -354,21 +437,16 @@ export async function settlePriorityFromWebhook(paymentIntentId: string, store?:
 }
 
 /** Reloads a card form for a PaymentIntent that has not become an order yet. */
-export async function resumePriorityCheckout(memberId: string, store?: RentalStore): Promise<CheckoutPayment & { clientSecret: string } | null> {
+export async function resumePriorityCheckout(
+  memberId: string,
+  store?: RentalStore,
+  lineIds?: readonly string[],
+): Promise<(CheckoutPayment & { clientSecret: string }) | null> {
   const rental = store ?? getRentalStore();
   const gateway = await priorityGateway();
   if (!gateway) return null;
-  const payments = await rental.listPayments(memberId);
-  for (const payment of payments) {
-    const order = await rental.findOrderByPaymentIntent(memberId, payment.paymentIntentId);
-    if (order) continue;
-    const intent = await gateway.retrieve(payment.paymentIntentId);
-    if (intent.status === "succeeded") {
-      await settlePriorityFromWebhook(payment.paymentIntentId, rental);
-      continue;
-    }
-    if (intent.status === "canceled" || !intent.clientSecret) continue;
-    return { ...payment, clientSecret: intent.clientSecret };
-  }
-  return null;
+  const open = await openPriorityPayments(memberId, rental, gateway);
+  const match = lineIds ? open.filter((item) => sameLineSet(item.payment.lines, lineIds)) : open;
+  if (match.length !== 1) return null;
+  return { ...match[0].payment, clientSecret: match[0].clientSecret };
 }

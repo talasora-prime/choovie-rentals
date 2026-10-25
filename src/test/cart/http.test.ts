@@ -143,6 +143,8 @@ describe("cart HTTP", () => {
 describe("checkout HTTP", () => {
   it("places a free ground order once and blocks priority without a charge", async () => {
     await POST(request("http://localhost/api/cart", { slug: "paper-moons", format: "DVD" }));
+    await POST(request("http://localhost/api/cart", { slug: "signal", format: "4K UHD" }));
+    const ids = (await getCart(FIXTURE_MEMBER_ID, rental)).lines.map((line) => line.id);
     const priced = await place(
       request("http://localhost/api/checkout", {
         idempotencyKey: "priced-key",
@@ -150,6 +152,7 @@ describe("checkout HTTP", () => {
         billing,
         delivery,
         totalCents: 499,
+        lineIds: ids,
       }),
     );
     expect(priced.status).toBe(400);
@@ -164,11 +167,12 @@ describe("checkout HTTP", () => {
         delivery,
         termsAccepted: true,
         totalCents: 0,
+        lineIds: ids,
       }),
     );
     expect(blocked.status).toBe(422);
     expect(await blocked.json()).toEqual({ error: STRIPE_TEST_NOT_CONFIGURED, code: "stripe_test_not_configured" });
-    expect((await getCart(FIXTURE_MEMBER_ID, rental)).count).toBe(1);
+    expect((await getCart(FIXTURE_MEMBER_ID, rental)).count).toBe(2);
 
     const created = await place(
       request("http://localhost/api/checkout", {
@@ -178,6 +182,7 @@ describe("checkout HTTP", () => {
         delivery,
         termsAccepted: true,
         notes: "Gate code 12",
+        lineIds: [ids[0]],
       }),
     );
     expect(created.status).toBe(201);
@@ -204,5 +209,20 @@ describe("checkout HTTP", () => {
     const replayBody = await replay.json();
     expect(replayBody.replayed).toBe(true);
     expect(replayBody.order.id).toBe(createdBody.order.id);
+    expect(createdBody.order.lines).toHaveLength(1);
+    expect(createdBody.cartCount).toBe(1);
+    expect((await getCart(FIXTURE_MEMBER_ID, rental)).lines.map((line) => line.id)).toEqual([ids[1]]);
+
+    const missing = await place(
+      request("http://localhost/api/checkout", {
+        idempotencyKey: "missing-selection",
+        shippingMethod: "ground",
+        billing,
+        delivery,
+        termsAccepted: true,
+      }),
+    );
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toMatchObject({ code: "selection_required" });
   });
 });

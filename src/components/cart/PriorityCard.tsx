@@ -37,7 +37,7 @@ export function PriorityCard({
   delivery: PostalAddress;
   agreed: boolean;
   autoFocus?: boolean;
-  onOrder: (order: RentalOrder) => void;
+  onOrder: (order: RentalOrder, cartCount?: number) => void;
   onDeclined?: () => void;
   onMessage: (message: string) => void;
   children?: ReactNode;
@@ -86,7 +86,7 @@ function CardFields({
   delivery: PostalAddress;
   agreed: boolean;
   autoFocus?: boolean;
-  onOrder: (order: RentalOrder) => void;
+  onOrder: (order: RentalOrder, cartCount?: number) => void;
   onDeclined?: () => void;
   onMessage: (message: string) => void;
   children?: ReactNode;
@@ -138,13 +138,13 @@ function CardFields({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ idempotencyKey, paymentIntentId, billing, delivery, termsAccepted: true }),
       });
-      const body = (await response.json().catch(() => null)) as { error?: string; order?: RentalOrder } | null;
+      const body = (await response.json().catch(() => null)) as { error?: string; order?: RentalOrder; cartCount?: number } | null;
       if (!response.ok || !body?.order) {
         onMessage(body?.error ?? "The payment succeeded, but the order was not recorded. Refresh this page.");
         setPending(false);
         return;
       }
-      onOrder(body.order);
+      onOrder(body.order, body.cartCount);
     } catch {
       onMessage("The payment succeeded, but the order was not recorded. Refresh this page.");
       setPending(false);

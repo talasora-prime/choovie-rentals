@@ -83,14 +83,7 @@ export function SiteFooter() {
         <div className="flex items-center gap-4 lg:gap-6">
           <div className="flex min-w-0 flex-1 flex-col gap-2 lg:contents">
             <p className="font-sans text-xs leading-[18px] text-white/66">© 2026 Choovie Rentals. All rights reserved.</p>
-            <a
-              href="https://darkdevstudio.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="choovie-link inline-flex min-h-11 items-center font-sans text-xs leading-[18px] text-white/76 outline-none! hover:text-gold focus-visible:ring-2 focus-visible:ring-gold lg:ml-auto lg:min-h-0"
-            >
-              Developed by DarkDev Studio
-            </a>
+            <p className="font-sans text-xs leading-[18px] text-white/76 lg:ml-auto">Developed by Talasora</p>
           </div>
           <a
             href="#top"
