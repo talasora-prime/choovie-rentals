@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
+import { eq } from "drizzle-orm";
 import { db } from "../../src/db";
-import { users } from "../../src/db/schema";
+import { rentalOrderLines, users } from "../../src/db/schema";
 import { listMemberOrders } from "../../src/lib/account/orders";
 import { addCartLine, addCartLineResult, getCart } from "../../src/lib/cart/service";
 import { PostgresRentalStore } from "../../src/lib/cart/postgres-store";
@@ -94,6 +95,7 @@ test("a placed rental order survives a new store and stays unshipped", async () 
     delivery,
     termsAccepted: true,
     notes: "Gate code 12",
+    lineIds: (await getCart(ada, rental)).lines.map((line) => line.id),
   };
   const [first, second] = await Promise.all([placeOrder(input, rental), placeOrder(input, rental)]);
   assert.equal(first.ok && second.ok, true);
@@ -119,4 +121,36 @@ test("a placed rental order survives a new store and stays unshipped", async () 
   assert.equal(replay.order.emailSent, false);
   assert.equal(replay.order.notes, "Gate code 12");
   assert.equal(replay.order.billing.phone, "(608) 555-0192");
+});
+
+test("postgres orders only the selected discs and keeps the rest", async () => {
+  const ada = await member("ada-subset");
+  const rental = new PostgresRentalStore();
+  const keep = await addCartLine({ memberId: ada, slug: "paper-moons", format: "DVD" }, rental);
+  const chosen = await addCartLine({ memberId: ada, slug: "made", format: "4K UHD" }, rental);
+  const placed = await placeOrder({
+    memberId: ada,
+    idempotencyKey: "ground-subset",
+    shippingMethod: "ground",
+    billing,
+    delivery,
+    termsAccepted: true,
+    lineIds: [chosen.id],
+  }, rental);
+  assert.equal(placed.ok, true);
+  if (!placed.ok) return;
+  assert.equal(placed.order.lines.length, 1);
+  assert.equal(placed.order.lines[0]?.id, chosen.id);
+  assert.equal(placed.order.totalCents, 0);
+  const remaining = await getCart(ada, new PostgresRentalStore());
+  assert.deepEqual(remaining.lines.map((line) => line.id), [keep.id]);
+  const orders = await listMemberOrders(ada);
+  assert.equal(orders.length, 1);
+  assert.equal(orders[0]?.totalCents, 0);
+  const stored = await db()
+    .select({ lineId: rentalOrderLines.lineId, slug: rentalOrderLines.slug })
+    .from(rentalOrderLines)
+    .where(eq(rentalOrderLines.orderId, placed.order.id));
+  assert.deepEqual(stored.map((row) => row.lineId), [chosen.id]);
+  assert.deepEqual(stored.map((row) => row.slug), [chosen.slug]);
 });

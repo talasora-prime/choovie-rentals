@@ -114,4 +114,10 @@ describe("LegalToc", () => {
     });
     expect(currentTarget()).toBe("3. Three");
   });
+
+  it("keeps every section link available without a collapse control", () => {
+    renderTocAndSections();
+    expect(within(tocNav()).queryByRole("button", { name: "Hide sections" })).not.toBeInTheDocument();
+    expect(within(tocNav()).getAllByRole("link")).toHaveLength(items.length);
+  });
 });

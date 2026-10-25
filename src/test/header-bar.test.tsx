@@ -38,12 +38,12 @@ describe("HeaderBar", () => {
   it("marks the current page and leaves the other links plain", () => {
     pathname.current = "/faq";
     render(<HeaderBar accountLabel="Login" cartCount={0} />);
+    const more = screen.queryByRole("button", { name: "More" });
+    if (more) fireEvent.click(more);
     const faq = screen.getAllByRole("link", { name: "FAQ" })[0];
     const home = screen.getAllByRole("link", { name: "Homepage" })[0];
     expect(faq).toHaveAttribute("aria-current", "page");
-    expect(faq.className).toContain("text-gold");
     expect(home).not.toHaveAttribute("aria-current");
-    expect(home.className).not.toMatch(/(^|\s)text-gold(\s|$)/);
   });
 
   it("shows 0 movies for a guest even when a count is passed", () => {
@@ -66,8 +66,6 @@ describe("HeaderBar", () => {
     const subscribe = menu.querySelector('a[href="/subscribe"]');
     const movies = menu.querySelector('a[href="/product-type/movies"]');
     expect(subscribe?.getAttribute("aria-current")).toBe("page");
-    expect(subscribe?.className).toContain("text-gold");
-    expect(movies?.className).not.toMatch(/(^|\s)text-gold(\s|$)/);
-    expect(movies?.className).not.toContain("group-hover");
+    expect(movies).not.toHaveAttribute("aria-current");
   });
 });

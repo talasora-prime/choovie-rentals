@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AccountIcon } from "./account-icon";
+import { accountLibreClass, accountMotionClass, accountSoraClass } from "./ui";
 
 type Crumb = { href?: string; label: string };
 
@@ -53,12 +54,12 @@ export function AccountHeading() {
   return (
     <div className="grid gap-5">
       <nav aria-label="Breadcrumb">
-        <ol className="flex flex-wrap items-center gap-2.5 text-xs text-muted">
+        <ol className={`flex flex-wrap items-center gap-2.5 text-xs leading-[18px] text-muted ${accountLibreClass}`}>
           {heading.crumbs.map((crumb, index) => (
             <li key={crumb.label} className="flex items-center gap-2.5">
               {index > 0 ? <AccountIcon name="chevron-right" className="size-3" /> : null}
               {crumb.href ? (
-                <Link href={crumb.href} className="hover:text-white">
+                <Link href={crumb.href} className={`rounded-sm hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] active:scale-[0.98] ${accountMotionClass}`}>
                   {crumb.label}
                 </Link>
               ) : (
@@ -70,11 +71,11 @@ export function AccountHeading() {
       </nav>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-[1.75rem] font-semibold leading-tight sm:text-[2rem] sm:leading-[42px]">{heading.title}</h1>
-          {heading.description ? <p className="mt-2 text-base leading-[26px] text-muted">{heading.description}</p> : null}
+          <h1 className={`text-[22px] font-semibold leading-[30px] md:text-[32px] md:leading-[42px] ${accountSoraClass}`}>{heading.title}</h1>
+          {heading.description ? <p className={`mt-2 text-base font-normal leading-[26px] text-muted ${accountLibreClass}`}>{heading.description}</p> : null}
         </div>
         {heading.continueBrowsing ? (
-          <Link href="/product-type/movies" className="inline-flex h-11 shrink-0 items-center gap-2 text-sm font-medium text-gold">
+          <Link href="/product-type/movies" className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-sm text-sm font-medium leading-5 text-gold hover:text-[#feba55] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] active:scale-[0.98] ${accountLibreClass} ${accountMotionClass}`}>
             Continue browsing
             <AccountIcon name="arrow-up-right" />
           </Link>

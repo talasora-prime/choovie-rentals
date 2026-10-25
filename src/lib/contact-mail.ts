@@ -1,75 +1,142 @@
-// Contact mail boundary. The recipient is fixed here. A future sender must set
-// Reply-To to the customer email. The default sender does not open a network connection.
-// Dave owns the shared Resend integration; this module does not call it.
+// Server-only contact delivery. ContactForm must not import this module.
+// shortcut: in-memory per process, upgrade when contact mail runs in more than one app process.
 
-export const CONTACT_RECIPIENT = "customersupport@choovierentals.com";
-
-export const contactLimits = { name: 120, email: 254, question: 4000 } as const;
-
-const emailShape = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-export type ContactFields = {
-  name: string;
-  email: string;
-  question: string;
-};
-
-export type ContactErrors = Partial<Record<keyof ContactFields, string>>;
-
-export type ContactMail = ContactFields & {
-  to: typeof CONTACT_RECIPIENT;
-  replyTo: string;
-};
+import { clientIp } from "@/lib/auth/rate-limit";
+import {
+  failedMessage,
+  isSingleEmail,
+  limitedMessage,
+  unavailableMessage,
+  type ContactFields,
+} from "@/lib/contact-fields";
+import { emailSender, type EmailMessage } from "@/lib/email";
 
 export type ContactDelivery =
   | { status: "sent" }
   | { status: "unavailable"; message: string }
-  | { status: "failed"; message: string };
+  | { status: "failed"; message: string }
+  | { status: "limited"; message: string };
 
-export type ContactSender = (mail: ContactMail) => Promise<ContactDelivery>;
+const MINUTE = 60_000;
+type Rule = { max: number; windowMs: number };
 
-export const unavailableMessage =
-  "Email is not available yet. You can email customersupport@choovierentals.com directly.";
+/** Three sends per 10 minutes, so one immediate retry still fits. */
+const EMAIL_RULES: Rule[] = [{ max: 3, windowMs: 10 * MINUTE }];
+/** Ten per 10 minutes and 30 per hour for one client address. */
+const IP_RULES: Rule[] = [
+  { max: 10, windowMs: 10 * MINUTE },
+  { max: 30, windowMs: 60 * MINUTE },
+];
 
-export const failedMessage =
-  "The message could not be sent. You can email customersupport@choovierentals.com directly.";
+const hits = new Map<string, number[]>();
+const warned = new Set<string>();
 
-const unavailableSender: ContactSender = async () => ({
-  status: "unavailable",
-  message: unavailableMessage,
-});
-
-let sender: ContactSender = unavailableSender;
-
-export function setContactSender(next: ContactSender | null) {
-  sender = next ?? unavailableSender;
+function allowed(key: string, rules: Rule[], now: number): boolean {
+  const longest = Math.max(...rules.map((rule) => rule.windowMs));
+  const recent = (hits.get(key) ?? []).filter((stamp) => now - stamp < longest);
+  hits.set(key, recent);
+  return rules.every((rule) => recent.filter((stamp) => now - stamp < rule.windowMs).length < rule.max);
 }
 
-export function deliverContact(mail: ContactMail) {
-  return sender(mail);
+function allowContactSend(email: string, ip: string, now: number): boolean {
+  const emailKey = `contact-email:${email.toLowerCase()}`;
+  const ipKey = `contact-ip:${ip}`;
+  const ok = allowed(emailKey, EMAIL_RULES, now) && allowed(ipKey, IP_RULES, now);
+  // Only allowed sends count toward the quota, so denied retries do not extend the window.
+  if (ok) {
+    hits.get(emailKey)?.push(now);
+    hits.get(ipKey)?.push(now);
+  }
+  if (hits.size > 10_000) hits.clear();
+  return ok;
 }
 
-function text(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
+function warnOnce(message: string): void {
+  if (warned.has(message)) return;
+  warned.add(message);
+  console.warn(message);
 }
 
-export function validateContact(input: unknown): { ok: true; value: ContactMail } | { ok: false; errors: ContactErrors } {
-  const record = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
-  const name = text(record.name);
-  const email = text(record.email);
-  const question = text(record.question);
-  const errors: ContactErrors = {};
+/** Tests only. */
+export function clearContactRateLimits(): void {
+  hits.clear();
+}
 
-  if (!name) errors.name = "Enter your name.";
-  else if (name.length > contactLimits.name) errors.name = "Name must be 120 characters or fewer.";
+type Env = Record<string, string | undefined>;
 
-  if (!email) errors.email = "Enter your email.";
-  else if (email.length > contactLimits.email) errors.email = "Email must be 254 characters or fewer.";
-  else if (!emailShape.test(email)) errors.email = "Enter a valid email address.";
+/**
+ * Explicit test delivery. Anything except CONTACT_DELIVERY=test and one external
+ * mailbox fails closed. Company addresses are never a fallback.
+ */
+export function contactTestRecipient(env: Env): { ok: true; to: string } | { ok: false } {
+  const mode = env.CONTACT_DELIVERY?.trim().toLowerCase() ?? "";
+  const to = env.CONTACT_TO?.trim() ?? "";
+  if (mode !== "test" || !isSingleEmail(to)) return { ok: false };
+  if (to.toLowerCase().endsWith("@choovierentals.com")) return { ok: false };
+  return { ok: true, to };
+}
 
-  if (!question) errors.question = "Enter your question.";
-  else if (question.length > contactLimits.question) errors.question = "Question must be 4000 characters or fewer.";
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
-  if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { name, email, question, to: CONTACT_RECIPIENT, replyTo: email } };
+export const contactSubject = "Ask Choovie question";
+
+export function contactEmail(fields: ContactFields, to: string): EmailMessage {
+  const text = [
+    "A question was submitted from the Choovie FAQ form.",
+    "",
+    `Name: ${fields.name}`,
+    `Email: ${fields.email}`,
+    "",
+    "Question:",
+    fields.question,
+  ].join("\n");
+  const html = `<!doctype html>
+<html>
+  <body style="font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; line-height: 1.5;">
+    <p>A question was submitted from the Choovie FAQ form.</p>
+    <p><strong>Name:</strong> ${escapeHtml(fields.name)}<br><strong>Email:</strong> ${escapeHtml(fields.email)}</p>
+    <p><strong>Question:</strong></p>
+    <pre style="font-family: inherit; white-space: pre-wrap;">${escapeHtml(fields.question)}</pre>
+  </body>
+</html>`;
+  return { to, subject: contactSubject, text, html, replyTo: fields.email };
+}
+
+export async function deliverContact(
+  fields: ContactFields,
+  source: Request | Headers,
+  env: Env = process.env,
+  now = Date.now(),
+): Promise<ContactDelivery> {
+  const recipient = contactTestRecipient(env);
+  if (!recipient.ok) {
+    warnOnce("Contact email test delivery is not configured. No contact email will be sent.");
+    return { status: "unavailable", message: unavailableMessage };
+  }
+  const sender = emailSender();
+  if (!sender) {
+    warnOnce("Contact email has no sender configured. No contact email will be sent.");
+    return { status: "unavailable", message: unavailableMessage };
+  }
+  if (!allowContactSend(fields.email, clientIp(source), now)) {
+    return { status: "limited", message: limitedMessage };
+  }
+  try {
+    const result = await sender.send(contactEmail(fields, recipient.to));
+    if (!result.ok) {
+      console.error("Contact email was not accepted.");
+      return { status: "failed", message: failedMessage };
+    }
+    return { status: "sent" };
+  } catch {
+    console.error("Contact email send threw.");
+    return { status: "failed", message: failedMessage };
+  }
 }

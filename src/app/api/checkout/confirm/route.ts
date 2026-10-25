@@ -1,6 +1,7 @@
 import { saveAddress } from "@/lib/account/addresses";
 import { resolveCartMemberId } from "@/lib/cart/member";
 import { assertServerOwnsPrice } from "@/lib/cart/price";
+import { getCart } from "@/lib/cart/service";
 import { CartError } from "@/lib/cart/types";
 import { getRentalStore, isTestRentalStore } from "@/lib/cart/store";
 import { confirmPriorityPayment } from "@/lib/checkout/service";
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
       shippingMethod: "priority",
       billing: body.billing,
       delivery: body.delivery,
+      lineIds: Object.prototype.hasOwnProperty.call(body, "lineIds") ? body.lineIds : undefined,
     },
     getRentalStore(),
   );
@@ -60,5 +62,6 @@ export async function POST(request: Request) {
       // The order is already placed. Address book saving is not allowed to hide that.
     }
   }
-  return Response.json({ order: result.order, replayed: result.replayed }, { status: result.replayed ? 200 : 201 });
+  const cartCount = (await getCart(memberId, getRentalStore())).count;
+  return Response.json({ order: result.order, replayed: result.replayed, cartCount }, { status: result.replayed ? 200 : 201 });
 }

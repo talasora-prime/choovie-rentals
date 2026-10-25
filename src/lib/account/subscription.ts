@@ -37,7 +37,7 @@ export function rejectBrowserPlanOverrides(body: Record<string, unknown>): strin
 }
 
 export function contractStripePriceId(plan: Plan): string | null {
-  const value = process.env[plan.stripePriceEnv]?.trim() ?? "";
+  const value = process.env[plan.stripePriceEnv ?? ""]?.trim() ?? "";
   if (!value.startsWith("price_")) return null;
   return value;
 }
@@ -199,8 +199,16 @@ export async function applyStripeSubscriptionEvent(event: {
   type: string;
   data: { object: Record<string, unknown> };
 }): Promise<{ updated: boolean }> {
-  if (event.type !== "customer.subscription.updated" && event.type !== "customer.subscription.deleted") {
-    return { updated: false };
+  if (event.type === "checkout.session.completed" || event.type === "customer.subscription.created") {
+    const object = event.data.object;
+    const metadata = object.metadata as Record<string, unknown> | undefined;
+    const memberId = typeof metadata?.memberId === "string" ? metadata.memberId : "";
+    const plan = planBySlug(metadata?.plan);
+    const stripeSubscriptionId = typeof object.subscription === "string" ? object.subscription : typeof object.id === "string" && object.id.startsWith("sub_") ? object.id : "";
+    const stripeCustomerId = typeof object.customer === "string" ? object.customer : "";
+    if (!memberId || !plan || !stripeSubscriptionId || !stripeCustomerId) return { updated: false };
+    await attachMemberSubscription({ memberId, planSlug: plan.slug, stripeCustomerId, stripeSubscriptionId, status: "active" });
+    return { updated: true };
   }
   const object = event.data.object;
   const stripeSubscriptionId = typeof object.id === "string" ? object.id : "";

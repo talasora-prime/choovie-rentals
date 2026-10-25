@@ -1,14 +1,16 @@
 import type { ReactNode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/contact/route";
 import Home from "@/app/page";
-import { CONTACT_RECIPIENT, failedMessage, setContactSender, unavailableMessage, type ContactMail } from "@/lib/contact-mail";
+import { contactSentDetail, failedMessage, unavailableMessage } from "@/lib/contact-fields";
+import { clearContactRateLimits } from "@/lib/contact-mail";
+import { setEmailSender, type EmailMessage } from "@/lib/email";
 import { faqById, faqItemCount, filterFaq, homeFaq, unresolvedFaqFacts } from "@/lib/faq";
 
 vi.mock("next/link", () => ({
   default: ({ href, className, children }: { href: string; className?: string; children?: ReactNode }) => (
-    <a href={href} className={className}>
+    <a href={typeof href === "string" ? href : ""} className={className}>
       {children}
     </a>
   ),
@@ -32,8 +34,22 @@ function post(body: unknown) {
   );
 }
 
+const testRecipient = "qa.contact@example.com";
+
+function enableDelivery() {
+  vi.stubEnv("CONTACT_DELIVERY", "test");
+  vi.stubEnv("CONTACT_TO", testRecipient);
+}
+
+beforeEach(() => {
+  setEmailSender(null);
+  clearContactRateLimits();
+});
+
 afterEach(() => {
-  setContactSender(null);
+  setEmailSender(null);
+  clearContactRateLimits();
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
@@ -70,9 +86,9 @@ describe("FAQ accordions", () => {
     expect(screen.getByRole("button", { name: "Can I call Choovie for help?" })).toBeVisible();
   });
 
-  it("uses the homepage sentences and links to the full FAQ", () => {
-    render(<Home />);
-    const faqLinks = screen.getAllByRole("link", { name: /See All FAQ/ });
+  it("uses the homepage sentences and links to the full FAQ", async () => {
+    render(await Home());
+    const faqLinks = screen.getAllByRole("link", { name: /see all faq/i });
     expect(faqLinks.length).toBeGreaterThan(0);
     for (const link of faqLinks) expect(link).toHaveAttribute("href", "/faq");
     const question = screen.getByRole("button", { name: homeFaq[0].question });
@@ -152,7 +168,9 @@ describe("contact form", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.getByText("Message sent")).toBeVisible());
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(screen.getByText("Message sent").textContent).not.toMatch(/ticket|2 hours/);
+    const sent = screen.getByText("Message sent").closest("div");
+    expect(sent).toHaveTextContent(contactSentDetail);
+    expect(sent?.textContent).not.toMatch(/customersupport|@gmail\.com|ticket|2 hours|4K-/);
   });
 
   it("ignores a second submit while the first request is sending", async () => {
@@ -168,10 +186,9 @@ describe("contact form", () => {
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: valid.name } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: valid.email } });
     fireEvent.change(screen.getByLabelText("Question"), { target: { value: valid.question } });
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    const sending = await screen.findByRole("button", { name: "Sending..." });
-    expect(sending).toBeDisabled();
-    fireEvent.click(sending);
+    const form = screen.getByRole("button", { name: "Send" }).closest("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     resolveFetch(new Response(JSON.stringify({ ok: false, error: "failed", message: "The mail provider rejected the message." }), { status: 502 }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled());
@@ -179,6 +196,18 @@ describe("contact form", () => {
 });
 
 describe("contact API", () => {
+  function sender(result: { ok: true; id: string | null } | { ok: false; error: string } | Error) {
+    const sent: EmailMessage[] = [];
+    setEmailSender({
+      async send(message) {
+        sent.push(message);
+        if (result instanceof Error) throw result;
+        return result;
+      },
+    });
+    return sent;
+  }
+
   it("rejects empty, malformed, and oversized input", async () => {
     const empty = await post({ name: " ", email: "not-an-email", question: "" });
     expect(empty.status).toBe(400);
@@ -196,51 +225,86 @@ describe("contact API", () => {
     expect(oversizedBody.errors.question).toMatch(/4000/);
   });
 
-  it("reports sender failure without claiming the message was sent", async () => {
-    let received: ContactMail | null = null;
-    setContactSender(async (mail) => {
-      received = mail;
-      return { status: "failed", message: "The mail provider rejected the message." };
-    });
+  it("rejects a browser recipient override before any send", async () => {
+    enableDelivery();
+    const sent = sender({ ok: true, id: "should-not-send" });
+    const response = await post({ ...valid, to: "customersupport@choovierentals.com", bcc: "other@example.com" });
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.ok).toBe(false);
+    expect(body.errors.form).toMatch(/recipient/i);
+    expect(sent).toEqual([]);
+    expect(JSON.stringify(body)).not.toMatch(/qa\.contact@example\.com/);
+  });
+
+  it("does not fall back to support when test configuration is missing or points at the company", async () => {
+    const sent = sender({ ok: true, id: "should-not-send" });
+    vi.stubEnv("CONTACT_DELIVERY", "");
+    vi.stubEnv("CONTACT_TO", "");
+    const missing = await post(valid);
+    expect(missing.status).toBe(503);
+    expect((await missing.json()).message).toBe(unavailableMessage);
+
+    vi.stubEnv("CONTACT_DELIVERY", "test");
+    vi.stubEnv("CONTACT_TO", "customersupport@choovierentals.com");
+    const support = await post(valid);
+    expect(support.status).toBe(503);
+
+    vi.stubEnv("CONTACT_DELIVERY", "live");
+    vi.stubEnv("CONTACT_TO", testRecipient);
+    const live = await post(valid);
+    expect(live.status).toBe(503);
+    expect(sent).toEqual([]);
+  });
+
+  it("sends only to the configured test recipient and reports provider rejection", async () => {
+    enableDelivery();
+    const sent = sender({ ok: false, error: "Resend: re_secret_value refused customersupport@choovierentals.com" });
     const response = await post(valid);
     expect(response.status).toBe(502);
     const body = await response.json();
-    expect(body).toEqual({ ok: false, error: "failed", message: "The mail provider rejected the message." });
-    expect(received).toMatchObject({ to: CONTACT_RECIPIENT, replyTo: valid.email, name: valid.name });
+    expect(body).toEqual({ ok: false, error: "failed", message: failedMessage });
+    expect(JSON.stringify(body)).not.toMatch(/re_secret_value|refused/);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: testRecipient, replyTo: valid.email, subject: "Ask Choovie question" });
+    expect(sent[0]?.text).toContain(valid.question);
+    expect(sent[0]?.text).not.toContain("customersupport@choovierentals.com");
   });
 
-  it("returns unavailable from the default sender", async () => {
-    const response = await post(valid);
-    expect(response.status).toBe(503);
-    const body = await response.json();
-    expect(body.ok).toBe(false);
-    expect(body.error).toBe("unavailable");
-    expect(body.message).toBe(unavailableMessage);
-    expect(body.message).not.toMatch(/secure connection|4K-88219|within 2 hours/);
-  });
-
-  it("turns a thrown or rejected sender into a controlled failure", async () => {
-    setContactSender(() => Promise.reject(new Error("smtp down")));
-    const rejected = await post(valid);
-    expect(rejected.status).toBe(502);
-    const rejectedBody = await rejected.json();
-    expect(rejectedBody).toEqual({ ok: false, error: "failed", message: failedMessage });
-    expect(JSON.stringify(rejectedBody)).not.toMatch(/smtp down/);
-
-    setContactSender(() => {
-      throw new Error("sender exploded");
-    });
+  it("turns a thrown sender into a controlled failure", async () => {
+    enableDelivery();
+    sender(new Error("smtp down secret-token"));
     const thrown = await post(valid);
     expect(thrown.status).toBe(502);
-    const thrownBody = await thrown.json();
-    expect(thrownBody).toEqual({ ok: false, error: "failed", message: failedMessage });
-    expect(JSON.stringify(thrownBody)).not.toMatch(/sender exploded/);
+    const body = await thrown.json();
+    expect(body).toEqual({ ok: false, error: "failed", message: failedMessage });
+    expect(JSON.stringify(body)).not.toMatch(/smtp down|secret-token/);
   });
 
-  it("accepts a message only when the sender reports sent", async () => {
-    setContactSender(async () => ({ status: "sent" }));
+  it("accepts a message only when the provider accepts it", async () => {
+    enableDelivery();
+    const sent = sender({ ok: true, id: "email_1" });
     const response = await post(valid);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true });
+    expect(sent[0]?.to).toBe(testRecipient);
+    expect(sent[0]?.replyTo).toBe(valid.email);
+  });
+
+  it("stops repeated sends for the same address without claiming success", async () => {
+    enableDelivery();
+    const sent = sender({ ok: true, id: "email_1" });
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const accepted = await post(valid);
+      expect(accepted.status).toBe(200);
+    }
+    const limited = await post(valid);
+    expect(limited.status).toBe(429);
+    const body = await limited.json();
+    expect(body.ok).toBe(false);
+    expect(body.error).toBe("limited");
+    expect(body.message).toMatch(/wait/i);
+    expect(JSON.stringify(body)).not.toMatch(/qa\.contact@example\.com/);
+    expect(sent).toHaveLength(3);
   });
 });

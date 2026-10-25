@@ -25,6 +25,8 @@ export const titlesCollection = {
     { name: "releaseDate", type: "string" as const, optional: true },
     // Set only for a real calendar date. Missing values sort last, so impossible dates stay undated.
     { name: "releaseOrdinal", type: "int64" as const, optional: true },
+    { name: "sound", type: "string" as const, facet: true, optional: true },
+    { name: "boutique", type: "string" as const, facet: true, optional: true },
   ],
   default_sorting_field: "year",
 };
@@ -94,6 +96,8 @@ function titleDocuments() {
       genres: title.genres,
       rating: title.rating,
       comingSoon: title.comingSoon === true,
+      sound: title.sound ?? "",
+      boutique: title.boutique ?? "",
       ...(releaseDate && ordinal !== null ? { releaseDate, releaseOrdinal: ordinal } : {}),
     };
   });
@@ -256,6 +260,8 @@ function toTitle(document: Record<string, unknown> | undefined): Title | null {
     genres: Array.isArray(document?.genres) ? document.genres.filter((genre): genre is string => typeof genre === "string") : [],
     formats: formats.formats,
     catalogFormats: formats.catalogFormats,
+    sound: typeof document?.sound === "string" ? document.sound : "",
+    boutique: typeof document?.boutique === "string" ? document.boutique : "",
     poster: NEUTRAL,
     comingSoon: document?.comingSoon === true,
     releaseDate: listedReleaseDate(document?.releaseDate),

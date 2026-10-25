@@ -87,7 +87,7 @@ export function RegisterForm({
       <button type="submit" className={compactButtonClass} disabled={pending} aria-busy={pending}>
         Create Account
       </button>
-      <p className="border-t border-[rgba(39,41,55,0.4)] pt-6 text-center text-[11px] leading-[16.5px] text-[#9e8e7c] [font-family:var(--font-auth-inter),ui-sans-serif,sans-serif]">
+      <p className="border-t border-[rgba(39,41,55,0.4)] pt-6 text-center text-[11px] leading-[16.5px] text-[#9e8e7c] [font-family:var(--font-inter),ui-sans-serif,sans-serif]">
         Your personal data supports your account experience. Read the{" "}
         <a href="/privacy-policy" className="text-[#d5c4af] underline">
           Privacy Policy

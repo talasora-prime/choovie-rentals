@@ -1,0 +1,582 @@
+[
+  {
+    "width": 390,
+    "path": "/",
+    "status": 200,
+    "finalPath": "/",
+    "h1": "4K Blu-ray & DVDRentals by Mail",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/product-type/movies",
+    "status": 200,
+    "finalPath": "/product-type/movies",
+    "h1": "Movies",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/product-type/tv-shows",
+    "status": 200,
+    "finalPath": "/product-type/tv-shows",
+    "h1": "Shows",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/product-type/coming-soon",
+    "status": 200,
+    "finalPath": "/product-type/coming-soon",
+    "h1": "Coming Soon",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/product/made",
+    "status": 200,
+    "finalPath": "/product/made",
+    "h1": "Made (2026)",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/subscribe",
+    "status": 200,
+    "finalPath": "/subscribe",
+    "h1": "Enjoy 20% OffYour First Month",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/faq",
+    "status": 200,
+    "finalPath": "/faq",
+    "h1": "Frequently asked questions",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/cart",
+    "status": 200,
+    "finalPath": "/cart",
+    "h1": "Rental Cart",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/checkout",
+    "status": 200,
+    "finalPath": "/checkout",
+    "h1": "Checkout",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/movie-que",
+    "status": 200,
+    "finalPath": "/movie-que",
+    "h1": "Movie Queue",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/privacy-policy",
+    "status": 200,
+    "finalPath": "/privacy-policy",
+    "h1": "Privacy Policy",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/terms-and-conditions",
+    "status": 200,
+    "finalPath": "/terms-and-conditions",
+    "h1": "Terms & Conditions",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/my-account",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/my-account/register",
+    "status": 200,
+    "finalPath": "/my-account/register",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/my-account/lost-password",
+    "status": 200,
+    "finalPath": "/my-account/lost-password",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/my-account/reset",
+    "status": 200,
+    "finalPath": "/my-account/reset",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/my-account/orders",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/my-account/subscriptions",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/my-account/addresses",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/my-account/addresses/billing",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/my-account/addresses/shipping",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/my-account/payment-methods",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/my-account/payment-methods/add",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 390,
+    "path": "/my-account/account-details",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/",
+    "status": 200,
+    "finalPath": "/",
+    "h1": "4K Blu-ray & DVDRentals by Mail",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/product-type/movies",
+    "status": 200,
+    "finalPath": "/product-type/movies",
+    "h1": "Movies",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/product-type/tv-shows",
+    "status": 200,
+    "finalPath": "/product-type/tv-shows",
+    "h1": "Shows",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/product-type/coming-soon",
+    "status": 200,
+    "finalPath": "/product-type/coming-soon",
+    "h1": "Coming Soon",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/product/made",
+    "status": 200,
+    "finalPath": "/product/made",
+    "h1": "Made (2026)",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/subscribe",
+    "status": 200,
+    "finalPath": "/subscribe",
+    "h1": "Enjoy 20% OffYour First Month",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/faq",
+    "status": 200,
+    "finalPath": "/faq",
+    "h1": "Frequently asked questions",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/cart",
+    "status": 200,
+    "finalPath": "/cart",
+    "h1": "Rental Cart",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/checkout",
+    "status": 200,
+    "finalPath": "/checkout",
+    "h1": "Checkout",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/movie-que",
+    "status": 200,
+    "finalPath": "/movie-que",
+    "h1": "Movie Queue",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/privacy-policy",
+    "status": 200,
+    "finalPath": "/privacy-policy",
+    "h1": "Privacy Policy",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/terms-and-conditions",
+    "status": 200,
+    "finalPath": "/terms-and-conditions",
+    "h1": "Terms & Conditions",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/my-account",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/my-account/register",
+    "status": 200,
+    "finalPath": "/my-account/register",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/my-account/lost-password",
+    "status": 200,
+    "finalPath": "/my-account/lost-password",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/my-account/reset",
+    "status": 200,
+    "finalPath": "/my-account/reset",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/my-account/orders",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/my-account/subscriptions",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/my-account/addresses",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/my-account/addresses/billing",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/my-account/addresses/shipping",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/my-account/payment-methods",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/my-account/payment-methods/add",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 1440,
+    "path": "/my-account/account-details",
+    "status": 200,
+    "finalPath": "/my-account",
+    "h1": "Your next movie night starts here.",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 768,
+    "path": "/",
+    "status": 200,
+    "finalPath": "/",
+    "h1": "4K Blu-ray & DVDRentals by Mail",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 768,
+    "path": "/product-type/movies",
+    "status": 200,
+    "finalPath": "/product-type/movies",
+    "h1": "Movies",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 768,
+    "path": "/product-type/tv-shows",
+    "status": 200,
+    "finalPath": "/product-type/tv-shows",
+    "h1": "Shows",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 768,
+    "path": "/product-type/coming-soon",
+    "status": 200,
+    "finalPath": "/product-type/coming-soon",
+    "h1": "Coming Soon",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 768,
+    "path": "/product/made",
+    "status": 200,
+    "finalPath": "/product/made",
+    "h1": "Made (2026)",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 768,
+    "path": "/subscribe",
+    "status": 200,
+    "finalPath": "/subscribe",
+    "h1": "Enjoy 20% OffYour First Month",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 768,
+    "path": "/faq",
+    "status": 200,
+    "finalPath": "/faq",
+    "h1": "Frequently asked questions",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 768,
+    "path": "/cart",
+    "status": 200,
+    "finalPath": "/cart",
+    "h1": "Rental Cart",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 768,
+    "path": "/checkout",
+    "status": 200,
+    "finalPath": "/checkout",
+    "h1": "Checkout",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  },
+  {
+    "width": 768,
+    "path": "/movie-que",
+    "status": 200,
+    "finalPath": "/movie-que",
+    "h1": "Movie Queue",
+    "overflow": false,
+    "brokenImages": [],
+    "runtimeDialogs": 0
+  }
+]
