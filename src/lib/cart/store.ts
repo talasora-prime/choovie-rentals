@@ -12,6 +12,9 @@ export interface RentalStore {
   findOrderById(memberId: string, orderId: string): Promise<RentalOrder | null>;
   findOrderByPaymentIntent(memberId: string, paymentIntentId: string): Promise<RentalOrder | null>;
   saveOrder(order: RentalOrder): Promise<RentalOrder>;
+  /** Saves the order and removes only its line ids. Null means those discs were no longer all in the cart and nothing was saved. */
+  commitPlacedOrder(order: RentalOrder): Promise<RentalOrder | null>;
+  findOrderedLineIds(memberId: string, lineIds: string[]): Promise<string[]>;
   listPayments(memberId: string): Promise<CheckoutPayment[]>;
   findPayment(memberId: string, idempotencyKey: string): Promise<CheckoutPayment | null>;
   findPaymentByIntent(paymentIntentId: string): Promise<CheckoutPayment | null>;
@@ -91,6 +94,35 @@ export class MemoryRentalStore implements RentalStore {
     const stored = copy(order);
     this.orders.push(stored);
     return copy(stored);
+  }
+
+  async commitPlacedOrder(order: RentalOrder): Promise<RentalOrder | null> {
+    const existing = this.orders.find((item) => item.memberId === order.memberId && item.idempotencyKey === order.idempotencyKey);
+    if (existing) return copy(existing);
+    const samePayment = order.stripePaymentIntentId
+      ? this.orders.find((item) => item.stripePaymentIntentId === order.stripePaymentIntentId)
+      : undefined;
+    if (samePayment) return copy(samePayment);
+    const ids = new Set(order.lines.map((line) => line.id));
+    if (ids.size === 0) return null;
+    const owned = this.lines.filter((line) => line.memberId === order.memberId && ids.has(line.id));
+    if (owned.length !== ids.size) return null;
+    this.lines = this.lines.filter((line) => !(line.memberId === order.memberId && ids.has(line.id)));
+    const stored = copy(order);
+    this.orders.push(stored);
+    return copy(stored);
+  }
+
+  async findOrderedLineIds(memberId: string, lineIds: string[]): Promise<string[]> {
+    const wanted = new Set(lineIds);
+    const found = new Set<string>();
+    for (const order of this.orders) {
+      if (order.memberId !== memberId) continue;
+      for (const line of order.lines) {
+        if (wanted.has(line.id)) found.add(line.id);
+      }
+    }
+    return [...found];
   }
 
   async listPayments(memberId: string): Promise<CheckoutPayment[]> {
