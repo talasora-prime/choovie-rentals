@@ -101,22 +101,41 @@ function titleDocuments() {
 
 /**
  * Create the titles collection and load the sample catalog when Typesense has
- * nothing to search. A collection that already has documents is left alone, so
+ * nothing to search. Existing collections receive missing optional fields, so
  * a fuller catalog is not replaced on startup.
  */
 export async function ensureTitlesIndexed(client: SearchClient = search()): Promise<"ready" | "indexed"> {
+  const collection = client.collections(titlesCollection.name);
+
   try {
-    const info = await client.collections(titlesCollection.name).retrieve();
+    const info = await collection.retrieve();
+    const missingFields = planTitleFieldUpgrade(info.fields ?? []);
+
+    if (missingFields.length > 0) {
+      await collection.update({ fields: missingFields });
+    }
+
     if (info.num_documents > 0) return "ready";
   } catch (err) {
     if (httpStatus(err) !== 404) throw err;
+
     try {
       await client.collections().create(titlesCollection);
     } catch (err) {
       if (httpStatus(err) !== 409) throw err;
     }
   }
-  await client.collections(titlesCollection.name).documents().import(titleDocuments(), { action: "upsert" });
+
+  const results = await collection.documents().import(
+    titleDocuments(),
+    { action: "upsert" },
+  );
+
+  const failures = results.filter((result) => !result.success);
+  if (failures.length) {
+    throw new Error(`Failed to index ${failures.length} titles.`);
+  }
+
   return "indexed";
 }
 
