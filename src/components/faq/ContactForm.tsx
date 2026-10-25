@@ -1,7 +1,15 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CONTACT_RECIPIENT, failedMessage, unavailableMessage, validateContact, type ContactErrors, type ContactFields } from "@/lib/contact-mail";
+import {
+  contactManualAddress,
+  contactSentDetail,
+  failedMessage,
+  unavailableMessage,
+  validateContact,
+  type ContactErrors,
+  type ContactFields,
+} from "@/lib/contact-fields";
 
 type Status = "idle" | "sending" | "sent" | "error";
 
@@ -48,12 +56,12 @@ export function ContactForm() {
       const body = (await response.json().catch(() => null)) as { ok?: boolean; message?: string; errors?: ContactErrors } | null;
       if (response.ok && body?.ok) {
         setStatus("sent");
-        setMessage("Your question was sent.");
+        setMessage(contactSentDetail);
         return;
       }
       if (body?.errors) setErrors(body.errors);
       setStatus("error");
-      setMessage(body?.message || unavailableMessage);
+      setMessage(body?.message || body?.errors?.form || unavailableMessage);
     } catch {
       setStatus("error");
       setMessage(failedMessage);
@@ -67,8 +75,8 @@ export function ContactForm() {
     <div className="rounded-lg border border-[#ce4345] bg-[#2a0c14] px-4 py-4 sm:px-5" role="alert">
       <p className="font-heading text-lg font-bold text-white">Unable to send</p>
       <p className="mt-1 text-[17px] font-light leading-6 text-[#ce4345]">{message}</p>
-      <a className="mt-2 inline-block text-sm font-semibold text-white underline" href={`mailto:${CONTACT_RECIPIENT}`}>
-        {CONTACT_RECIPIENT}
+      <a className="mt-2 inline-block text-sm font-semibold text-white underline" href={`mailto:${contactManualAddress}`}>
+        {contactManualAddress}
       </a>
     </div>
   ) : null;
@@ -129,7 +137,7 @@ export function ContactForm() {
             </span>
             <div>
               <p className="font-heading text-lg font-bold">Message sent</p>
-              <p className="mt-1 text-base text-muted">Your question was sent to {CONTACT_RECIPIENT}.</p>
+              <p className="mt-1 text-base text-muted">{contactSentDetail}</p>
             </div>
           </div>
         ) : null}
