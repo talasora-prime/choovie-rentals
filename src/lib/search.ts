@@ -101,7 +101,7 @@ function titleDocuments() {
 
 /**
  * Create the titles collection and load the sample catalog when Typesense has
- * nothing to search. A collection that already has documents is left alone, so
+ * nothing to search. Existing collections receive missing optional fields, so
  * a fuller catalog is not replaced on startup.
  */
 export async function ensureTitlesIndexed(client: SearchClient = search()): Promise<"ready" | "indexed"> {
@@ -109,7 +109,7 @@ export async function ensureTitlesIndexed(client: SearchClient = search()): Prom
 
   try {
     const info = await collection.retrieve();
-    const missingFields = planTitleFieldUpgrade(info.fields);
+    const missingFields = planTitleFieldUpgrade(info.fields ?? []);
 
     if (missingFields.length > 0) {
       await collection.update({ fields: missingFields });

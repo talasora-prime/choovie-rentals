@@ -20,6 +20,8 @@ function fakeClient(options: {
   hits?: Hit[];
   found?: number;
   fields?: Array<{ name: string }>;
+  updateStatus?: number;
+  importFailure?: boolean;
 }) {
   const calls: string[] = [];
   const imported: unknown[] = [];
@@ -61,11 +63,16 @@ function fakeClient(options: {
             ],
           };
         },
+        async update(schema: { fields: Array<{ name: string }> }) {
+          calls.push(`update:${schema.fields.map((field) => field.name).join(",")}`);
+          if (options.updateStatus) throw Object.assign(new Error("upgrade failed"), { httpStatus: options.updateStatus });
+        },
         documents() {
           return {
             async import(docs: unknown[]) {
               calls.push(`import:${name}`);
               imported.push(...docs);
+              return docs.map(() => ({ success: !options.importFailure }));
             },
             async search(params: Record<string, unknown>) {
               calls.push(`search:${name}`);
@@ -90,6 +97,24 @@ describe("ensureTitlesIndexed", () => {
     const result = await ensureTitlesIndexed(client as never);
     expect(result).toBe("ready");
     expect(calls).toEqual([`retrieve:${titlesCollection.name}`]);
+  });
+
+  it("adds missing fields without replacing populated collection documents", async () => {
+    const { client, calls, imported } = fakeClient({ documents: 12, fields: [{ name: "slug" }, { name: "comingSoon" }] });
+    expect(await ensureTitlesIndexed(client as never)).toBe("ready");
+    expect(calls).toEqual(["retrieve:titles", "update:releaseDate,releaseOrdinal"]);
+    expect(imported).toEqual([]);
+  });
+
+  it("propagates schema upgrade failures", async () => {
+    const { client, calls } = fakeClient({ documents: 12, fields: [], updateStatus: 422 });
+    await expect(ensureTitlesIndexed(client as never)).rejects.toThrow("upgrade failed");
+    expect(calls).not.toContain("import:titles");
+  });
+
+  it("reports unsuccessful document imports", async () => {
+    const { client } = fakeClient({ documents: 0, importFailure: true });
+    await expect(ensureTitlesIndexed(client as never)).rejects.toThrow(/Failed to index/);
   });
 
   it("creates and loads the sample catalog when the collection is missing", async () => {
