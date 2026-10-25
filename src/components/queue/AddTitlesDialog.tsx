@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { QueuePoster } from "./QueuePoster";
 import type { CatalogChoice, QueueRow } from "./types";
@@ -11,12 +10,14 @@ export function AddTitlesDialog({
   open,
   onClose,
   onAdd,
+  onDetails,
 }: {
   catalog: CatalogChoice[];
   queued: QueueRow[];
   open: boolean;
   onClose: () => void;
   onAdd: (slug: string, format: CatalogChoice["formats"][number]) => void;
+  onDetails: (slug: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const label = useId();
@@ -61,28 +62,30 @@ export function AddTitlesDialog({
                   </p>
                 </div>
               </div>
-              <label className="text-sm text-muted">
-                <span className="sr-only">Format for {title.name}</span>
-                <select
-                  className="h-11 w-full rounded-[4px] border border-line bg-night px-2 text-white"
-                  value={chosen}
-                  onChange={(event) => setFormats((current) => ({ ...current, [title.slug]: event.target.value }))}
-                >
-                  {title.formats.map((format) => (
-                    <option key={format} value={format}>
-                      {format}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {title.formats.length > 1 ? (
+                <label className="text-sm text-muted">
+                  <span className="sr-only">Format for {title.name}</span>
+                  <select
+                    className="h-11 w-full rounded-[4px] border border-line bg-night px-2 text-white"
+                    value={chosen}
+                    onChange={(event) => setFormats((current) => ({ ...current, [title.slug]: event.target.value }))}
+                  >
+                    {title.formats.map((format) => (
+                      <option key={format} value={format}>
+                        {format}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
               {taken ? <p className="text-sm text-gold">Already in your queue</p> : null}
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn h-11 px-4" disabled={!chosen || taken} onClick={() => onAdd(title.slug, chosen)}>
-                  Add
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" className="btn h-9 px-4" disabled={!chosen || taken} onClick={() => onAdd(title.slug, chosen)}>
+                  Add to Queue
                 </button>
-                <Link href={`/product/${title.slug}`} className="btn-outline h-11 px-4" onClick={onClose}>
-                  More Info
-                </Link>
+                <button type="button" className="text-sm font-semibold text-gold hover:text-gold-soft" onClick={() => onDetails(title.slug)}>
+                  Details
+                </button>
               </div>
             </li>
           );
