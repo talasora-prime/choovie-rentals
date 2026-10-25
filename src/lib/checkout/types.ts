@@ -79,6 +79,11 @@ export type PlaceOrderInput = {
   /** Required when creating an order. A replay of an existing order does not ask again. */
   termsAccepted?: boolean;
   notes?: unknown;
+  /**
+   * Discs to order. Required for a new checkout.
+   * Omitted when replaying an order or confirming the payment snapshot.
+   */
+  lineIds?: unknown;
 };
 
 export type PlaceOrderResult =
@@ -89,5 +94,6 @@ export type PlaceOrderResult =
       error: string;
       paymentIntentId: string;
       clientSecret: string;
+      idempotencyKey: string;
     }
   | { ok: false; code: string; error: string };

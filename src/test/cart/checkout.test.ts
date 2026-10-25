@@ -44,11 +44,15 @@ async function readyStore() {
   return rental;
 }
 
+async function lineIds(rental: MemoryRentalStore, memberId = "member-a") {
+  return (await rental.listLines(memberId)).map((line) => line.id);
+}
+
 describe("free ground checkout", () => {
   it("places one zero-total rental order and does not call Stripe", async () => {
     const rental = await readyStore();
     const placed = await placeOrder(
-      { memberId: "member-a", idempotencyKey: "key-1", shippingMethod: "ground", billing, delivery, termsAccepted: true },
+      { memberId: "member-a", idempotencyKey: "key-1", shippingMethod: "ground", billing, delivery, termsAccepted: true, lineIds: await lineIds(rental) },
       rental,
     );
     expect(placed.ok).toBe(true);
@@ -73,7 +77,7 @@ describe("free ground checkout", () => {
 
   it("returns the same order for a retry and a double submit", async () => {
     const rental = await readyStore();
-    const input = { memberId: "member-a", idempotencyKey: "same-key", shippingMethod: "ground" as const, billing, delivery, termsAccepted: true };
+    const input = { memberId: "member-a", idempotencyKey: "same-key", shippingMethod: "ground" as const, billing, delivery, termsAccepted: true, lineIds: await lineIds(rental) };
     const [first, second] = await Promise.all([placeOrder(input, rental), placeOrder(input, rental)]);
     expect(first.ok && second.ok).toBe(true);
     if (!first.ok || !second.ok) return;
@@ -87,13 +91,13 @@ describe("free ground checkout", () => {
     const rental = await readyStore();
     await addCartLine({ memberId: "member-b", slug: "glasshouse", format: "DVD" }, rental);
     const placed = await placeOrder(
-      { memberId: "member-a", idempotencyKey: "shared-key", shippingMethod: "ground", billing, delivery, termsAccepted: true },
+      { memberId: "member-a", idempotencyKey: "shared-key", shippingMethod: "ground", billing, delivery, termsAccepted: true, lineIds: await lineIds(rental) },
       rental,
     );
     expect(placed.ok).toBe(true);
     expect((await rental.listLines("member-b")).map((line) => line.slug)).toEqual(["glasshouse"]);
     const other = await placeOrder(
-      { memberId: "member-b", idempotencyKey: "shared-key", shippingMethod: "ground", billing, delivery, termsAccepted: true },
+      { memberId: "member-b", idempotencyKey: "shared-key", shippingMethod: "ground", billing, delivery, termsAccepted: true, lineIds: await lineIds(rental, "member-b") },
       rental,
     );
     expect(other.ok).toBe(true);
@@ -113,6 +117,7 @@ describe("free ground checkout", () => {
         termsAccepted: true,
         billing: { ...billing, fullName: "  " },
         delivery,
+        lineIds: await lineIds(rental),
       },
       rental,
     );
@@ -122,11 +127,24 @@ describe("free ground checkout", () => {
   });
 
   it("refuses an empty cart", async () => {
-    const result = await placeOrder(
+    const omitted = await placeOrder(
       { memberId: "member-a", idempotencyKey: "empty", shippingMethod: "ground", billing, delivery, termsAccepted: true },
       new MemoryRentalStore(),
     );
-    expect(result).toMatchObject({ ok: false, error: "Your cart is currently empty" });
+    expect(omitted).toMatchObject({ ok: false, code: "selection_required" });
+    const empty = await placeOrder(
+      {
+        memberId: "member-a",
+        idempotencyKey: "empty-id",
+        shippingMethod: "ground",
+        billing,
+        delivery,
+        termsAccepted: true,
+        lineIds: ["11111111-1111-4111-8111-111111111111"],
+      },
+      new MemoryRentalStore(),
+    );
+    expect(empty).toMatchObject({ ok: false, error: "Your cart is currently empty" });
   });
 
   it("requires terms, joins a split name, and keeps the phone and notes", async () => {
@@ -153,6 +171,7 @@ describe("free ground checkout", () => {
         notes: "  Gate code 12  ",
         billing: { ...billing, fullName: "", firstName: "Ada", lastName: "Lovelace" },
         delivery,
+        lineIds: await lineIds(rental),
       },
       rental,
     );
@@ -174,7 +193,7 @@ describe("priority shipping", () => {
   it("stops before a charge when the test price is not agreed", async () => {
     const rental = await readyStore();
     const blocked = await placeOrder(
-      { memberId: "member-a", idempotencyKey: "priority-key", shippingMethod: "priority", billing, delivery, termsAccepted: true },
+      { memberId: "member-a", idempotencyKey: "priority-key", shippingMethod: "priority", billing, delivery, termsAccepted: true, lineIds: await lineIds(rental) },
       rental,
     );
     expect(blocked).toEqual({ ok: false, code: "stripe_test_not_configured", error: STRIPE_TEST_NOT_CONFIGURED });
@@ -183,7 +202,7 @@ describe("priority shipping", () => {
     expect(stripe).not.toHaveBeenCalled();
 
     const ground = await placeOrder(
-      { memberId: "member-a", idempotencyKey: "priority-key", shippingMethod: "ground", billing, delivery, termsAccepted: true },
+      { memberId: "member-a", idempotencyKey: "priority-key", shippingMethod: "ground", billing, delivery, termsAccepted: true, lineIds: await lineIds(rental) },
       rental,
     );
     expect(ground.ok).toBe(true);
@@ -209,13 +228,13 @@ describe("priority shipping", () => {
       },
     });
     const started = await placeOrder(
-      { memberId: "member-a", idempotencyKey: "pay-1", shippingMethod: "priority", billing, delivery, termsAccepted: true },
+      { memberId: "member-a", idempotencyKey: "pay-1", shippingMethod: "priority", billing, delivery, termsAccepted: true, lineIds: await lineIds(rental) },
       rental,
     );
     expect(started.ok).toBe(false);
     if (started.ok || !("paymentIntentId" in started)) return;
     const again = await placeOrder(
-      { memberId: "member-a", idempotencyKey: "pay-1", shippingMethod: "priority", billing, delivery, termsAccepted: true },
+      { memberId: "member-a", idempotencyKey: "pay-1", shippingMethod: "priority", billing, delivery, termsAccepted: true, lineIds: await lineIds(rental) },
       rental,
     );
     expect(again).toMatchObject({ ok: false, code: "payment_required", paymentIntentId: "pi_test" });
@@ -281,7 +300,7 @@ describe("priority shipping", () => {
       },
     });
     await placeOrder(
-      { memberId: "member-a", idempotencyKey: "hook-1", shippingMethod: "priority", billing, delivery, termsAccepted: true, notes: "Gate code 12" },
+      { memberId: "member-a", idempotencyKey: "hook-1", shippingMethod: "priority", billing, delivery, termsAccepted: true, notes: "Gate code 12", lineIds: await lineIds(rental) },
       rental,
     );
     const settled = await settlePriorityFromWebhook("pi_hook", rental);
@@ -293,5 +312,146 @@ describe("priority shipping", () => {
     expect(settled.order.billing.phone).toBe("(608) 555-0192");
     expect(await rental.findOrder("member-a", "hook-2")).toBeNull();
     setPriorityGatewayForTests(null);
+  });
+});
+
+describe("selected discs", () => {
+  it("orders one disc and keeps the other", async () => {
+    const rental = await readyStore();
+    const [first, second] = await lineIds(rental);
+    const placed = await placeOrder(
+      { memberId: "member-a", idempotencyKey: "subset", shippingMethod: "ground", billing, delivery, termsAccepted: true, lineIds: [second] },
+      rental,
+    );
+    expect(placed.ok).toBe(true);
+    if (!placed.ok) return;
+    expect(placed.order.lines.map((line) => line.id)).toEqual([second]);
+    expect(placed.order.totalCents).toBe(0);
+    expect((await rental.listLines("member-a")).map((line) => line.id)).toEqual([first]);
+  });
+
+  it("rejects an empty, duplicate, foreign, or stale selection without ordering the cart", async () => {
+    const rental = await readyStore();
+    const [first] = await lineIds(rental);
+    const none = await placeOrder(
+      { memberId: "member-a", idempotencyKey: "none", shippingMethod: "ground", billing, delivery, termsAccepted: true, lineIds: [] },
+      rental,
+    );
+    expect(none).toMatchObject({ ok: false, code: "selection_required" });
+    const duplicate = await placeOrder(
+      { memberId: "member-a", idempotencyKey: "dup", shippingMethod: "ground", billing, delivery, termsAccepted: true, lineIds: [first, first] },
+      rental,
+    );
+    expect(duplicate).toMatchObject({ ok: false, code: "selection_invalid" });
+    const foreign = await placeOrder(
+      { memberId: "member-a", idempotencyKey: "foreign", shippingMethod: "ground", billing, delivery, termsAccepted: true, lineIds: ["22222222-2222-4222-8222-222222222222"] },
+      rental,
+    );
+    expect(foreign).toMatchObject({ ok: false, code: "selection_rejected" });
+    await rental.removeLine("member-a", first);
+    const stale = await placeOrder(
+      { memberId: "member-a", idempotencyKey: "stale", shippingMethod: "ground", billing, delivery, termsAccepted: true, lineIds: [first] },
+      rental,
+    );
+    expect(stale).toMatchObject({ ok: false, code: "selection_rejected" });
+    expect(await rental.findOrder("member-a", "none")).toBeNull();
+    expect(await rental.listLines("member-a")).toHaveLength(1);
+  });
+
+  it("does not reuse a pending payment for a different subset", async () => {
+    const rental = await readyStore();
+    const [first, second] = await lineIds(rental);
+    const created: string[] = [];
+    setPriorityGatewayForTests({
+      async create(input) {
+        created.push(input.idempotencyKey);
+        return { id: `pi_${input.idempotencyKey}`, clientSecret: "secret" };
+      },
+      async retrieve(id) {
+        return { id, amount: PRIORITY_SHIPPING_CENTS, currency: "usd", status: "requires_payment_method", clientSecret: "secret", metadata: { memberId: "member-a", purpose: "priority-shipping" } };
+      },
+      async cancel() {
+        return { status: "canceled" };
+      },
+    });
+    const started = await placeOrder(
+      { memberId: "member-a", idempotencyKey: "pay-a", shippingMethod: "priority", billing, delivery, termsAccepted: true, lineIds: [first] },
+      rental,
+    );
+    expect(started).toMatchObject({ ok: false, code: "payment_required", idempotencyKey: "pay-a" });
+    const changed = await placeOrder(
+      { memberId: "member-a", idempotencyKey: "pay-a", shippingMethod: "priority", billing, delivery, termsAccepted: true, lineIds: [second] },
+      rental,
+    );
+    expect(changed).toMatchObject({ ok: false, code: "selection_mismatch" });
+    expect(created).toEqual(["pay-a"]);
+    const overlap = await placeOrder(
+      { memberId: "member-a", idempotencyKey: "pay-b", shippingMethod: "priority", billing, delivery, termsAccepted: true, lineIds: [first, second] },
+      rental,
+    );
+    expect(overlap).toMatchObject({ ok: false, code: "selection_pending" });
+    expect(created).toEqual(["pay-a"]);
+    const same = await placeOrder(
+      { memberId: "member-a", idempotencyKey: "pay-c", shippingMethod: "priority", billing, delivery, termsAccepted: true, lineIds: [first] },
+      rental,
+    );
+    expect(same).toMatchObject({ ok: false, code: "payment_required", idempotencyKey: "pay-a", paymentIntentId: "pi_pay-a" });
+    expect(await rental.listLines("member-a")).toHaveLength(2);
+    setPriorityGatewayForTests(null);
+  });
+
+  it("confirms the payment snapshot after the live cart changes", async () => {
+    const rental = await readyStore();
+    const [first, second] = await lineIds(rental);
+    setPriorityGatewayForTests({
+      async create() {
+        return { id: "pi_snap", clientSecret: "secret" };
+      },
+      async retrieve() {
+        return { id: "pi_snap", amount: PRIORITY_SHIPPING_CENTS, currency: "usd", status: "succeeded", clientSecret: "secret", metadata: { memberId: "member-a", idempotencyKey: "snap", purpose: "priority-shipping" } };
+      },
+      async cancel() {
+        return { status: "canceled" };
+      },
+    });
+    await placeOrder(
+      { memberId: "member-a", idempotencyKey: "snap", shippingMethod: "priority", billing, delivery, termsAccepted: true, lineIds: [first] },
+      rental,
+    );
+    await rental.removeLine("member-a", first);
+    await addCartLine({ memberId: "member-a", slug: "made", format: "Blu-Ray" }, rental);
+    const mismatched = await confirmPriorityPayment(
+      { memberId: "member-a", idempotencyKey: "snap", paymentIntentId: "pi_snap", shippingMethod: "priority", billing, delivery, termsAccepted: true, lineIds: [second] },
+      rental,
+    );
+    expect(mismatched).toMatchObject({ ok: false, code: "selection_mismatch" });
+    const paid = await confirmPriorityPayment(
+      { memberId: "member-a", idempotencyKey: "snap", paymentIntentId: "pi_snap", shippingMethod: "priority", billing, delivery, termsAccepted: true },
+      rental,
+    );
+    expect(paid.ok).toBe(true);
+    if (!paid.ok) return;
+    expect(paid.order.lines.map((line) => line.id)).toEqual([first]);
+    expect((await rental.listLines("member-a")).map((line) => line.slug).sort()).toEqual(["made", "signal"]);
+    setPriorityGatewayForTests(null);
+  });
+
+  it("lets two different subsets succeed and rejects a second order for the same disc", async () => {
+    const rental = await readyStore();
+    const [first, second] = await lineIds(rental);
+    const [left, right] = await Promise.all([
+      placeOrder({ memberId: "member-a", idempotencyKey: "left", shippingMethod: "ground", billing, delivery, termsAccepted: true, lineIds: [first] }, rental),
+      placeOrder({ memberId: "member-a", idempotencyKey: "right", shippingMethod: "ground", billing, delivery, termsAccepted: true, lineIds: [second] }, rental),
+    ]);
+    expect(left.ok && right.ok).toBe(true);
+    if (!left.ok || !right.ok) return;
+    expect(left.order.id).not.toBe(right.order.id);
+    expect(await rental.listLines("member-a")).toEqual([]);
+    const again = await placeOrder(
+      { memberId: "member-a", idempotencyKey: "again", shippingMethod: "ground", billing, delivery, termsAccepted: true, lineIds: [first] },
+      rental,
+    );
+    expect(again).toMatchObject({ ok: false, code: "cart_empty" });
+    expect(await rental.findOrderedLineIds("member-a", [first, second])).toEqual(expect.arrayContaining([first, second]));
   });
 });
