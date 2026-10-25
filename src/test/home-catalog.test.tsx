@@ -33,7 +33,7 @@ describe("homepage catalog recovery", () => {
   it("still renders returned movies and excludes coming-soon titles", async () => {
     vi.mocked(findTitles).mockResolvedValue({ items: [movie, { ...movie, slug: "upcoming", name: "Upcoming Movie", comingSoon: true }], total: 2 });
     render(await Home());
-    expect(findTitles).toHaveBeenCalledWith("", undefined, 12, undefined, "movies");
+    expect(findTitles).toHaveBeenCalledWith("", undefined, 48, undefined, "movies");
     expect(screen.getAllByText(movie.name).length).toBeGreaterThan(0);
     expect(screen.queryByText("Upcoming Movie")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

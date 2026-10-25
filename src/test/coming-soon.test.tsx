@@ -12,6 +12,8 @@ import {
 } from "@/lib/coming-soon";
 import { findTitles } from "@/lib/search";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), redirect: (url: string) => { throw new Error(`NEXT_REDIRECT:${url}`); } }));
+
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children?: ReactNode }) => (
     <a href={href} {...rest}>
@@ -117,9 +119,11 @@ describe("coming soon ordering", () => {
 });
 
 describe("featured row", () => {
-  it("keeps movies that are not coming soon, including the title-page samples", () => {
-    render(<Home />);
-    const featured = within(document.getElementById("featured")!);
+  it("keeps movies that are not coming soon, including the title-page samples", async () => {
+    render(await Home());
+    const root = document.getElementById("featured");
+    expect(root).not.toBeNull();
+    const featured = within(root!);
     for (const name of [
       "Made (2001)",
       "Night Harbor (2025)",
@@ -141,9 +145,8 @@ describe("featured row", () => {
     expect(screen.queryByAltText("Mutiny")).toBeNull();
     expect(screen.queryByAltText("Ice Cream Man")).toBeNull();
   });
-});
 
-describe("coming soon page", () => {
+  describe("coming soon page", () => {
   it("shows list dates, prices, and product links", async () => {
     render(await ComingSoonPage({ searchParams: Promise.resolve({ view: "list", orderby: "release-date-asc" }) }));
     expect(screen.getByRole("heading", { name: "Little Nicky (2000)" })).toBeInTheDocument();
@@ -248,4 +251,5 @@ describe("coming soon page", () => {
     expect(screen.getByRole("heading", { name: /Made/ })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /Mutiny/ })).not.toBeInTheDocument();
   });
+});
 });

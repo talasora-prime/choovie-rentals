@@ -115,65 +115,9 @@ describe("LegalToc", () => {
     expect(currentTarget()).toBe("3. Three");
   });
 
-  it("removes collapsed section links from the accessibility tree", async () => {
+  it("keeps every section link available without a collapse control", () => {
     renderTocAndSections();
-    const button = within(tocNav()).getByRole("button", { name: "Hide sections" });
-    const panelId = button.getAttribute("aria-controls");
-    expect(button).toHaveAttribute("aria-expanded", "true");
-    expect(panelId).toBeTruthy();
-
-    await act(async () => {
-      button.click();
-    });
-
-    const panel = document.getElementById(panelId ?? "");
-    expect(button).toHaveAttribute("aria-expanded", "false");
-    expect(button).toHaveAttribute("aria-controls", panelId);
-    expect(panel).toHaveAttribute("hidden");
-    expect(panel?.hasAttribute("inert")).toBe(true);
-    expect(within(tocNav()).queryAllByRole("link")).toHaveLength(0);
-    expect(panel?.querySelectorAll("a")).toHaveLength(items.length);
-  });
-
-  it("reopens a collapsed list when the viewport becomes desktop", async () => {
-    let onChange: ((event: Event) => void) | undefined;
-    const desktop = {
-      matches: false,
-      media: "(min-width: 1280px)",
-      addEventListener: (_type: string, listener: (event: Event) => void) => {
-        onChange = listener;
-      },
-      removeEventListener: () => {
-        onChange = undefined;
-      },
-    };
-    vi.spyOn(window, "matchMedia").mockImplementation((query: string) => {
-      if (query === "(min-width: 1280px)") return desktop as unknown as MediaQueryList;
-      return {
-        matches: false,
-        media: query,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      } as unknown as MediaQueryList;
-    });
-
-    renderTocAndSections();
-    const button = within(tocNav()).getByRole("button", { name: "Hide sections" });
-    await act(async () => {
-      button.click();
-    });
-    expect(within(tocNav()).queryAllByRole("link")).toHaveLength(0);
-
-    desktop.matches = true;
-    await act(async () => {
-      onChange?.(new Event("change"));
-    });
-
-    expect(button).toHaveAttribute("aria-expanded", "true");
-    expect(button).toHaveAttribute("aria-controls");
+    expect(within(tocNav()).queryByRole("button", { name: "Hide sections" })).not.toBeInTheDocument();
     expect(within(tocNav()).getAllByRole("link")).toHaveLength(items.length);
-    const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
-    expect(panel).not.toHaveAttribute("hidden");
-    expect(panel?.hasAttribute("inert")).toBe(false);
   });
 });

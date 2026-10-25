@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CONTACT_RECIPIENT, failedMessage, unavailableMessage, validateContact, type ContactErrors, type ContactFields } from "@/lib/contact-mail";
 
 type Status = "idle" | "sending" | "sent" | "error";
@@ -20,9 +20,11 @@ export function ContactForm() {
     setFields((current) => ({ ...current, [key]: value }));
   }
 
+  const sending = useRef(false);
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (status === "sending" || status === "sent") return;
+    if (sending.current || status === "sent") return;
 
     const parsed = validateContact(fields);
     if (!parsed.ok) {
@@ -34,6 +36,7 @@ export function ContactForm() {
     }
 
     setErrors({});
+    sending.current = true;
     setStatus("sending");
     setMessage("Sending your question.");
     try {
@@ -54,6 +57,8 @@ export function ContactForm() {
     } catch {
       setStatus("error");
       setMessage(failedMessage);
+    } finally {
+      sending.current = false;
     }
   }
 

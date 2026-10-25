@@ -24,9 +24,16 @@ vi.mock("@/lib/account/member", () => ({
   getSessionMember: () => Promise.resolve(session.member),
 }));
 
+vi.mock("@/lib/queue/queue", () => ({
+  listQueue: () => Promise.reject(new Error("queue store unavailable")),
+}));
+
 vi.mock("@/lib/account/plan-status", () => ({
   readMemberPlanStatus: () => Promise.resolve(session.plan),
 }));
+
+import { setCartMemberForTests } from "@/lib/cart/member";
+import { MemoryRentalStore, setRentalStoreForTests } from "@/lib/cart/store";
 
 import CartPage from "../app/cart/page";
 import CheckoutPage from "../app/checkout/page";
@@ -36,10 +43,12 @@ describe("commerce current state", () => {
   beforeEach(() => {
     session.member = null;
     session.plan = null;
+    setCartMemberForTests("member-1");
+    setRentalStoreForTests(new MemoryRentalStore());
   });
 
-  it("keeps an empty cart on real catalog links and a zero total", () => {
-    render(<CartPage />);
+  it("keeps an empty cart on real catalog links and a zero total", async () => {
+    render(await CartPage());
     expect(screen.getByRole("heading", { level: 1, name: "Rental Cart" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Your Rental Cart is Empty" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Explore Movies" })).toHaveAttribute("href", "/product-type/movies");
@@ -48,8 +57,8 @@ describe("commerce current state", () => {
     expect(screen.queryByRole("button", { name: /checkout|coupon|update cart/i })).not.toBeInTheDocument();
   });
 
-  it("refuses checkout until a cart exists", () => {
-    render(<CheckoutPage />);
+  it("refuses checkout until a cart exists", async () => {
+    render(await CheckoutPage());
     expect(screen.getByRole("heading", { level: 1, name: "Checkout" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Your Rental Cart is Empty" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to cart" })).toHaveAttribute("href", "/cart");
@@ -60,7 +69,7 @@ describe("commerce current state", () => {
   it("asks a guest to log in before showing a queue", async () => {
     render(await QueuePage());
     expect(screen.getByRole("heading", { name: "Log in to access your Movie Queue" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/my-account");
+    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/my-account?next=/movie-que");
     expect(screen.getByRole("link", { name: "View plans" })).toHaveAttribute("href", "/subscribe");
     expect(screen.queryByText(/Made|Stranger Things|Cinematic Gold/)).not.toBeInTheDocument();
   });
@@ -90,7 +99,7 @@ describe("commerce current state", () => {
 
   it("keeps a signed-in member without an active plan off fake queue rows", async () => {
     session.member = { id: "member-2" };
-    session.plan = null;
+    session.plan = { subscription: null };
     render(await QueuePage());
     expect(screen.getByRole("status", { name: "Queue unavailable" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "No active plan" })).toBeInTheDocument();

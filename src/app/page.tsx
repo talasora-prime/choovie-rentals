@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default async function Home() {
   try {
-    const { items } = await findTitles("", undefined, 12, undefined, "movies");
+    const { items } = await findTitles("", undefined, 48, undefined, "movies");
     return <HomePage movies={items.filter((title) => title.comingSoon !== true)} />;
   } catch (error) {
     if (!(error instanceof CatalogError)) throw error;

@@ -225,7 +225,10 @@ describe("checkout page", () => {
   });
 
   it("sends an empty checkout back to the cart", async () => {
-    await expect(CheckoutPage()).rejects.toThrow(/REDIRECT \/cart/);
+    render(await CheckoutPage());
+    expect(screen.getByRole("heading", { name: "Checkout" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Your Rental Cart is Empty" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to cart" })).toHaveAttribute("href", "/cart");
   });
 
   it("offers ground at $0.00 and priority at the inspected label", async () => {
@@ -491,7 +494,8 @@ describe("checkout page", () => {
       delivery: address,
       createdAt: new Date().toISOString(),
     });
-    await expect(CheckoutPage({ searchParams: Promise.resolve({ order: otherId }) })).rejects.toThrow(/REDIRECT \/cart/);
+    render(await CheckoutPage({ searchParams: Promise.resolve({ order: otherId }) }));
+    expect(screen.getAllByRole("heading", { name: "Your Rental Cart is Empty" }).length).toBeGreaterThan(0);
   });
 });
 

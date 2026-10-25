@@ -37,7 +37,7 @@ export function rejectBrowserPlanOverrides(body: Record<string, unknown>): strin
 }
 
 export function contractStripePriceId(plan: Plan): string | null {
-  const value = process.env[plan.stripePriceEnv]?.trim() ?? "";
+  const value = process.env[plan.stripePriceEnv ?? ""]?.trim() ?? "";
   if (!value.startsWith("price_")) return null;
   return value;
 }

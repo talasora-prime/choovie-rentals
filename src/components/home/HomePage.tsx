@@ -2,7 +2,7 @@ import Link from "next/link";
 import { TitleCard } from "@/components/TitleCard";
 import type { Title } from "@/lib/catalog";
 import { FEATURED_SHOWS, HERO_IMAGE } from "@/components/marketing/figma-assets";
-import { HomeFaq } from "./HomeFaq";
+import { HomeFaq } from "@/components/faq/HomeFaq";
 import styles from "./home.module.css";
 
 function showHref(title: string) {
@@ -47,7 +47,11 @@ const BENEFITS = [
   },
 ];
 
+const SAMPLE_SLUGS = ["made", "night-harbor", "paper-moons", "the-long-field", "signal", "glasshouse", "johnny-handsome", "undisputed", "eddington", "a-bridge-too-far", "night-of-the-juggler", "toy-story-5"];
+
 export function HomePage({ movies, catalogUnavailable = false }: { movies: Title[]; catalogUnavailable?: boolean }) {
+  const samples = SAMPLE_SLUGS.map((slug) => movies.find((movie) => movie.slug === slug)).filter((movie): movie is Title => Boolean(movie));
+  const featured = samples.length === SAMPLE_SLUGS.length ? samples : movies;
   return (
     <>
       <section className={styles.hero} aria-labelledby="home-hero-title">
@@ -101,9 +105,9 @@ export function HomePage({ movies, catalogUnavailable = false }: { movies: Title
             See All Movies <Arrow />
           </Link>
         </div>
-        {movies.length > 0 ? (
-          <div className={styles.movies}>
-            {movies.map((movie) => <TitleCard key={movie.slug} title={movie} />)}
+        {featured.length > 0 ? (
+          <div id="featured" className={styles.movies}>
+            {featured.map((movie) => <TitleCard key={movie.slug} title={movie} />)}
           </div>
         ) : (
           <div className={styles.emptyMovies} role={catalogUnavailable ? "alert" : undefined}>
@@ -167,23 +171,7 @@ export function HomePage({ movies, catalogUnavailable = false }: { movies: Title
         </div>
       </section>
 
-      <section className={`${styles.section} shell`} aria-labelledby="home-faq-title">
-        <div className={styles.intro}>
-          <div className={styles.introCopy}>
-            <p className={styles.eyebrow}>HERE TO HELP</p>
-            <h2 id="home-faq-title" className={styles.heading}>
-              Frequently asked questions
-            </h2>
-            <p className={styles.body}>
-              Have a question? We are here to help. In case you didn’t manage to find what you are looking for, send us a question.
-            </p>
-          </div>
-          <Link href="/faq" className="btn-outline">
-            See All FAQ <Arrow />
-          </Link>
-        </div>
-        <HomeFaq />
-      </section>
+      <HomeFaq />
     </>
   );
 }

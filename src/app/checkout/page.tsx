@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { CheckoutForm } from "@/components/cart/CheckoutForm";
+import { EmptyCart } from "@/components/cart/EmptyCart";
 import { resolveCartMemberId } from "@/lib/cart/member";
 import { getCart } from "@/lib/cart/service";
 import { getRentalStore, isTestRentalStore } from "@/lib/cart/store";
@@ -43,7 +44,15 @@ export default async function CheckoutPage({
   const placedOrder = ORDER_ID.test(orderId) ? await store.findOrderById(memberId, orderId) : null;
   const cart = await getCart(memberId, store);
   const resume = placedOrder || isTestRentalStore() ? null : await resumePriorityCheckout(memberId, store);
-  if (cart.count === 0 && !resume && !placedOrder) redirect("/cart");
+  if (cart.count === 0 && !resume && !placedOrder) {
+    return (
+      <>
+        <h1 className="px-4 pt-10 text-3xl font-bold sm:text-4xl xl:px-28">Checkout</h1>
+        <EmptyCart />
+        <p className="px-6 pb-10"><a href="/cart" className="btn inline-flex">Back to cart</a></p>
+      </>
+    );
+  }
   let saved: { kind: "billing" | "shipping"; fullName: string; line1: string; line2: string | null; city: string; region: string; postalCode: string; country: string; phone: string | null }[] = [];
   let email = "";
   if (!isTestRentalStore()) {
