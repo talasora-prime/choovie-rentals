@@ -102,20 +102,15 @@ function titleDocuments() {
 /**
  * Create the titles collection and load the sample catalog when Typesense has
  * nothing to search. Existing collections receive missing optional fields, so
- * a fuller catalog is not replaced on startup.
+ * a fuller catalog is not replaced on startup. Legacy name and slug fields are
+ * reindexed with sorting enabled while preserving their other settings.
  */
 export async function ensureTitlesIndexed(client: SearchClient = search()): Promise<"ready" | "indexed"> {
   const collection = client.collections(titlesCollection.name);
 
+  let info: Awaited<ReturnType<typeof collection.retrieve>> | undefined;
   try {
-    const info = await collection.retrieve();
-    const missingFields = planTitleFieldUpgrade(info.fields ?? []);
-
-    if (missingFields.length > 0) {
-      await collection.update({ fields: missingFields });
-    }
-
-    if (info.num_documents > 0) return "ready";
+    info = await collection.retrieve();
   } catch (err) {
     if (httpStatus(err) !== 404) throw err;
 
@@ -124,6 +119,28 @@ export async function ensureTitlesIndexed(client: SearchClient = search()): Prom
     } catch (err) {
       if (httpStatus(err) !== 409) throw err;
     }
+  }
+
+  if (info) {
+    const missingFields = planTitleFieldUpgrade(info.fields ?? []);
+    if (missingFields.length > 0) {
+      await collection.update({ fields: missingFields });
+    }
+
+    for (const name of ["slug", "name"]) {
+      const field = info.fields?.find((field) => field.name === name);
+      if (field && field.sort !== true) {
+        // Drop and re-add in one request: stored values survive and are reindexed.
+        await collection.update({
+          fields: [
+            { name, drop: true },
+            { ...field, sort: true },
+          ],
+        });
+      }
+    }
+
+    if (info.num_documents > 0) return "ready";
   }
 
   const results = await collection.documents().import(

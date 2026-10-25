@@ -19,13 +19,14 @@ function fakeClient(options: {
   createStatus?: number;
   hits?: Hit[];
   found?: number;
-  fields?: Array<{ name: string }>;
+  fields?: Array<{ name: string; type?: string; sort?: boolean; facet?: boolean; optional?: boolean; locale?: string }>;
   updateStatus?: number;
   importFailure?: boolean;
 }) {
   const calls: string[] = [];
   const imported: unknown[] = [];
   const searches: Record<string, unknown>[] = [];
+  const updates: Array<{ fields: Array<{ name: string; sort?: boolean; drop?: boolean }> }> = [];
   const client = {
     collections(name?: string) {
       if (!name) {
@@ -51,8 +52,8 @@ function fakeClient(options: {
           return {
             num_documents: options.documents ?? 0,
             fields: options.fields ?? [
-              { name: "slug" },
-              { name: "name" },
+              { name: "slug", type: "string", sort: true },
+              { name: "name", type: "string", sort: true },
               { name: "year" },
               { name: "formats" },
               { name: "genres" },
@@ -63,9 +64,14 @@ function fakeClient(options: {
             ],
           };
         },
-        async update(schema: { fields: Array<{ name: string }> }) {
+        async update(schema: { fields: Array<{ name: string; sort?: boolean; drop?: boolean }> }) {
+          updates.push(schema);
           calls.push(`update:${schema.fields.map((field) => field.name).join(",")}`);
           if (options.updateStatus) throw Object.assign(new Error("upgrade failed"), { httpStatus: options.updateStatus });
+          for (const field of schema.fields) {
+            const existing = options.fields?.find((item) => item.name === field.name);
+            if (existing && !field.drop && field.sort === true) existing.sort = true;
+          }
         },
         documents() {
           return {
@@ -84,7 +90,7 @@ function fakeClient(options: {
       };
     },
   };
-  return { client, calls, imported, searches };
+  return { client, calls, imported, searches, updates };
 }
 
 beforeEach(() => {
@@ -100,7 +106,7 @@ describe("ensureTitlesIndexed", () => {
   });
 
   it("adds missing fields without replacing populated collection documents", async () => {
-    const { client, calls, imported } = fakeClient({ documents: 12, fields: [{ name: "slug" }, { name: "comingSoon" }] });
+    const { client, calls, imported } = fakeClient({ documents: 12, fields: [{ name: "slug", sort: true }, { name: "comingSoon" }] });
     expect(await ensureTitlesIndexed(client as never)).toBe("ready");
     expect(calls).toEqual(["retrieve:titles", "update:releaseDate,releaseOrdinal"]);
     expect(imported).toEqual([]);
@@ -110,6 +116,46 @@ describe("ensureTitlesIndexed", () => {
     const { client, calls } = fakeClient({ documents: 12, fields: [], updateStatus: 422 });
     await expect(ensureTitlesIndexed(client as never)).rejects.toThrow("upgrade failed");
     expect(calls).not.toContain("import:titles");
+  });
+
+  it("repairs legacy sort fields, preserves their settings, and is safe to rerun", async () => {
+    const fields = [
+      { name: "slug", type: "string", sort: false, optional: false },
+      { name: "name", type: "string", sort: false, facet: true, locale: "en" },
+      { name: "comingSoon" },
+      { name: "releaseDate" },
+      { name: "releaseOrdinal" },
+    ];
+    const original = fields.map((field) => ({ ...field }));
+    const { client, calls, imported, updates } = fakeClient({ documents: 6, fields });
+
+    expect(await ensureTitlesIndexed(client as never)).toBe("ready");
+    expect(updates).toEqual([
+      { fields: [{ name: "slug", drop: true }, { ...original[0], sort: true }] },
+      { fields: [{ name: "name", drop: true }, { ...original[1], sort: true }] },
+    ]);
+    expect(imported).toEqual([]);
+    expect(calls).not.toContain("create:titles");
+
+    expect(await ensureTitlesIndexed(client as never)).toBe("ready");
+    expect(updates).toHaveLength(2);
+    expect(imported).toEqual([]);
+  });
+
+  it.each([404, 422])("propagates sort upgrade failure %i without creating or importing", async (status) => {
+    const { client, calls, imported } = fakeClient({
+      documents: 6,
+      fields: [
+        { name: "slug", type: "string", sort: false },
+        { name: "comingSoon" },
+        { name: "releaseDate" },
+        { name: "releaseOrdinal" },
+      ],
+      updateStatus: status,
+    });
+    await expect(ensureTitlesIndexed(client as never)).rejects.toThrow("upgrade failed");
+    expect(calls).toEqual(["retrieve:titles", "update:slug,slug"]);
+    expect(imported).toEqual([]);
   });
 
   it("reports unsuccessful document imports", async () => {
