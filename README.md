@@ -145,3 +145,6 @@ Digital downloads, and FAQ and contact form (`/faq`).
 - Move the card to In review when it meets its Done when line. QA checks it on staging.
 - Bugs go on the board as cards, with steps and a screenshot.
 - Never commit `.env` or any key. Never use a live Stripe key.
+
+
+
