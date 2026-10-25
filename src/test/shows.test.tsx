@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import TitleDetail from "@/app/product/[slug]/page";
 import MoviesPage from "@/app/product-type/movies/page";
 import ShowsPage from "@/app/product-type/tv-shows/page";
+import ShowsLoading from "@/app/product-type/tv-shows/loading";
 import { queueableSampleFormat } from "@/lib/queue/queue";
 import { findTitles } from "@/lib/search";
+import { expandShowGenres, parseShowsQuery } from "@/lib/shows";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children?: ReactNode }) => (
@@ -34,16 +36,24 @@ describe("shows grid", () => {
     const bonus = screen.getByRole("heading", { name: /Northline - Season 2 - Disc 4 \(Bonus Features\) \(2025\)/ });
     const card = bonus.closest("article");
     expect(card).not.toBeNull();
+    expect(card?.textContent).toContain("Runtime not listed");
+    expect(card?.textContent).toContain("TV-14");
+    expect(card?.textContent).toContain("4k UHD");
+    expect(card?.textContent).toContain("Bonus disc");
     expect(card?.textContent).not.toMatch(/·\s*·/);
-    expect(within(card as HTMLElement).getByText("4K UHD · TV-14")).toBeInTheDocument();
     expect(within(card as HTMLElement).getByRole("link", { name: "More Info" })).toHaveAttribute("href", "/product/northline-s2-d4-bonus");
-    expect(screen.getByRole("link", { name: "TV-MA" })).toHaveAttribute("href", "/product-type/tv-shows?rating=TV-MA");
-    expect(screen.getByRole("link", { name: "SD on Blu-Ray" })).toHaveAttribute("href", "/product-type/tv-shows?format=SD+on+Blu-Ray");
+    expect(screen.getByRole("checkbox", { name: "TV-MA" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "4K Ultra HD" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /^Blu-ray$/ })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Blu-ray + Digital" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "SD on Blu-Ray" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show genres" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.queryByRole("heading", { name: /Made/ })).not.toBeInTheDocument();
   });
 
   it("filters TV-MA and pages the remaining discs", async () => {
     const { unmount } = render(await ShowsPage({ searchParams: Promise.resolve({ rating: "TV-MA" }) }));
+    expect(screen.getByRole("checkbox", { name: "TV-MA" })).toBeChecked();
     expect(screen.getByRole("heading", { name: /After Hours Unit - Season 4 - Disc 1/ })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /Northline - Season 2 - Disc 1/ })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Next" })).toHaveAttribute("href", "/product-type/tv-shows?rating=TV-MA&page=2");
@@ -62,7 +72,33 @@ describe("shows grid", () => {
     expect(screen.getByRole("link", { name: "← Back to Shows" })).toHaveAttribute("href", "/product-type/tv-shows");
     expect(screen.getAllByText("SD on Blu-Ray").length).toBeGreaterThan(0);
     expect(screen.getAllByText("TV-MA").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Season 1 · Disc 2 · Bonus Features").length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "Related TV shows" })).toBeInTheDocument();
+    expect(screen.getByText("Show format")).toBeInTheDocument();
     expect(screen.queryByText(/·\s*·/)).not.toBeInTheDocument();
+  });
+
+  it("shows the prototype loading and empty states", () => {
+    const { unmount } = render(<ShowsLoading />);
+    expect(screen.getByRole("heading", { name: "Updating shows…" })).toBeInTheDocument();
+    expect(screen.getAllByText("Loading disc…").length).toBeGreaterThan(0);
+    unmount();
+  });
+
+  it("uses the prototype format and genre labels when filtering", async () => {
+    expect(parseShowsQuery({ format: "Blu-ray + Digital" }).formats).toEqual(["Blu-Ray + Blu-Ray 3D"]);
+    expect(expandShowGenres(["Action & Adventure", "Drama"])).toEqual(["Action", "Adventure", "Drama"]);
+
+    const { unmount } = render(await ShowsPage({ searchParams: Promise.resolve({ format: "SD on Blu-Ray" }) }));
+    expect(screen.getByRole("checkbox", { name: "SD on Blu-Ray" })).toBeChecked();
+    expect(screen.getByRole("heading", { name: /Glass Orchard - Season 1 - Disc 2/ })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Northline/ })).not.toBeInTheDocument();
+    unmount();
+
+    render(await ShowsPage({ searchParams: Promise.resolve({ year: "nope" }) }));
+    expect(screen.getByRole("heading", { name: "No shows found" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Clear filters" })).toHaveAttribute("href", "/product-type/tv-shows");
+    expect(screen.getByRole("link", { name: "Browse all shows" })).toHaveAttribute("href", "/product-type/tv-shows");
   });
 });
 

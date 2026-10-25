@@ -157,8 +157,10 @@ export function TitleFormatProvider({ slug, formats, children }: { slug: string;
   );
 }
 
-function visibleFormat(item: Format) {
+function visibleFormat(item: Format, kind: "movie" | "show" = "movie") {
   if (item === "4K UHD") return "4k UHD";
+  if (kind === "show" && item === "Blu-Ray") return "Blu-ray";
+  if (kind === "show" && item === "Blu-Ray + Blu-Ray 3D") return "Blu-ray + Digital";
   return item;
 }
 
@@ -184,11 +186,13 @@ export function TitleActions({
   formats,
   trailerUrl,
   layout = "desktop",
+  kind = "movie",
 }: {
   slug: string;
   formats: Format[];
   trailerUrl?: string;
   layout?: "mobile" | "desktop";
+  kind?: "movie" | "show";
 }) {
   const router = useRouter();
   const groupName = useId();
@@ -374,7 +378,7 @@ export function TitleActions({
   return (
     <div className="flex flex-col gap-6">
       <div className={layout === "desktop" ? "flex w-full max-w-[360px] flex-col gap-3" : "flex flex-col gap-3"}>
-        <p className={`text-[14px] leading-5 ${layout === "mobile" ? "font-semibold" : "font-medium"}`}>{layout === "mobile" ? "Movie format" : "Select format"}</p>
+        <p className={`text-[14px] leading-5 ${layout === "mobile" ? "font-semibold" : "font-medium"}`}>{layout === "mobile" ? (kind === "show" ? "Show format" : "Movie format") : "Select format"}</p>
         {formats.length === 0 ? (
           <p className="text-sm text-muted">No format is available for this sample yet.</p>
         ) : (
@@ -389,7 +393,7 @@ export function TitleActions({
                   onChange={() => choose(item)}
                   className="sr-only"
                 />
-                {visibleFormat(item)}
+                {visibleFormat(item, kind)}
               </label>
             ))}
           </div>
@@ -407,7 +411,7 @@ export function TitleActions({
         </p>
       ) : null}
       <div className={`flex flex-col border-t border-[rgba(255,255,255,0.13)] ${layout === "mobile" ? "gap-3 pt-4" : "pt-5"}`}>
-        {layout === "mobile" ? <p className="text-[14px] font-semibold leading-5">Movie actions</p> : null}
+        {layout === "mobile" ? <p className="text-[14px] font-semibold leading-5">{kind === "show" ? "Show actions" : "Movie actions"}</p> : null}
         <div className={layout === "mobile" ? "flex flex-col gap-3" : "flex flex-wrap gap-3"}>
           <button
             type="button"

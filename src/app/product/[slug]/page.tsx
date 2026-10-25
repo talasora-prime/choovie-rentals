@@ -87,6 +87,13 @@ function runtimeRatingLabel(runtime: string, rating: string) {
   return left || right || "Not in this sample";
 }
 
+function seasonDiscLabel(name: string) {
+  const season = /Season\s+(\d+)/i.exec(name);
+  const disc = /Disc\s+(\d+)/i.exec(name);
+  const bonus = /bonus/i.test(name);
+  return [season ? `Season ${season[1]}` : "", disc ? `Disc ${disc[1]}` : "", bonus ? "Bonus Features" : ""].filter(Boolean).join(" · ");
+}
+
 function Credits({ title, layout }: { title: Title; layout: "mobile" | "desktop" }) {
   return (
     <>
@@ -110,9 +117,12 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
   const catalogDate = title.catalogDate ? catalogDateLabel(title.catalogDate) : "Not in this sample";
   const formats = formatFact(listedFormats(title));
   const sound = title.sound ?? "Not in this sample";
+  const show = title.kind === "show";
   const runtime = runtimeRatingLabel(title.runtime, title.rating);
-  const catalogHref = title.kind === "show" ? "/product-type/tv-shows" : "/product-type/movies";
-  const catalogLabel = title.kind === "show" ? "← Back to Shows" : "← Back to Movies";
+  const ratingFact = show ? title.rating.trim() || "Not in this sample" : runtime;
+  const seasonDisc = show ? seasonDiscLabel(title.name) : "";
+  const catalogHref = show ? "/product-type/tv-shows" : "/product-type/movies";
+  const catalogLabel = show ? "← Back to Shows" : "← Back to Movies";
 
   return (
     <TitleFormatProvider key={title.slug} slug={title.slug} formats={title.formats}>
@@ -135,8 +145,9 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
               <Poster title={title} compact />
               <dl className="flex min-w-0 flex-1 flex-col gap-3">
                 <Fact label="Release date" value={catalogDate} valueClass="text-[13px]" />
-                <Fact label="Runtime / rating" value={runtime} valueClass="text-[13px]" preserve />
+                <Fact label={show ? "TV rating" : "Runtime / rating"} value={ratingFact} valueClass="text-[13px]" preserve />
                 <Fact label="Formats" value={formats} tone="gold" />
+                {seasonDisc ? <Fact label="Season / disc" value={seasonDisc} valueClass="text-[13px]" /> : null}
               </dl>
             </div>
             <div className="flex flex-col gap-6">
@@ -145,7 +156,7 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
                 <span>Sound Technology & Dynamic Range:</span>
                 <span className="text-gold">{sound}</span>
               </p>
-              <TitleActions slug={title.slug} formats={title.formats} trailerUrl={title.trailerUrl} layout="mobile" />
+              <TitleActions slug={title.slug} formats={title.formats} trailerUrl={title.trailerUrl} layout="mobile" kind={title.kind} />
               <div className={`flex flex-col gap-2 border-t pt-4 text-[14px] leading-5 ${hairline}`}>
                 <Credits title={title} layout="mobile" />
               </div>
@@ -164,11 +175,12 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
               <p className={`text-[16px] font-normal leading-[26px] ${mutedCopy}`}>{title.synopsis}</p>
               <dl className="flex w-full flex-wrap gap-x-8 gap-y-4">
                 <Fact label="Release date" value={catalogDate} width="w-[120px]" />
-                <Fact label="Runtime / rating" value={runtime} width="w-[140px]" preserve />
+                <Fact label={show ? "TV rating" : "Runtime / rating"} value={ratingFact} width="w-[140px]" preserve />
                 <Fact label="Available formats" value={formats} tone="gold" width="w-[180px]" />
                 <Fact label="Sound Technology & Dynamic Range" value={sound} tone="gold" width="w-[200px] whitespace-nowrap" />
+                {seasonDisc ? <Fact label="Season / disc" value={seasonDisc} width="w-[210px]" /> : null}
               </dl>
-              <TitleActions slug={title.slug} formats={title.formats} trailerUrl={title.trailerUrl} layout="desktop" />
+              <TitleActions slug={title.slug} formats={title.formats} trailerUrl={title.trailerUrl} layout="desktop" kind={title.kind} />
               <div className={`flex flex-col gap-2 border-t pt-4 text-[14px] font-medium leading-5 ${hairline}`}>
                 <Credits title={title} layout="desktop" />
               </div>
@@ -178,7 +190,7 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
           {related.length > 0 ? (
             <section className={`flex flex-col gap-4 border-t pt-6 lg:gap-3 lg:pt-8 ${hairline}`}>
               <div className="flex flex-col gap-4 lg:gap-2">
-                <h2 className="text-[22px] font-semibold leading-[30px]">{title.kind === "show" ? "Related Shows" : "Related Movies"}</h2>
+                <h2 className="text-[22px] font-semibold leading-[30px]">{title.kind === "show" ? "Related TV shows" : "Related Movies"}</h2>
                 <p className={`text-[16px] font-normal leading-[26px] lg:text-[12px] lg:leading-[18px] ${mutedCopy}`}>
                   {title.kind === "show" ? "Explore more discs from the catalog." : "Explore more movies from the catalog."}
                 </p>
