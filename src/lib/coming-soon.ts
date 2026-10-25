@@ -1,6 +1,6 @@
-import type { Format, Title } from "./catalog";
+import { listedFormats, type Title } from "./catalog";
 
-export type Audience = "all" | "movies" | "coming-soon";
+export type Audience = "all" | "movies" | "coming-soon" | "shows";
 
 export const COMING_SOON_PAGE_SIZE = 8;
 export const YEAR_MIN = 1908;
@@ -141,7 +141,8 @@ export function yearFilter(value: string | undefined): "all" | "none" | { from: 
 }
 
 export function matchesAudience(title: Title, audience: Audience = "all") {
-  if (audience === "movies") return title.comingSoon !== true;
+  if (audience === "movies") return title.kind !== "show" && title.comingSoon !== true;
+  if (audience === "shows") return title.kind === "show" && title.comingSoon !== true;
   if (audience === "coming-soon") return title.comingSoon === true;
   return true;
 }
@@ -190,7 +191,7 @@ export function selectTitles(
   const hits = source.filter((title) => {
     if (!matchesAudience(title, criteria.audience ?? "all")) return false;
     if (q && !title.name.toLowerCase().includes(q)) return false;
-    if (formats.length && !formats.some((format) => title.formats.includes(format as Format))) return false;
+    if (formats.length && !formats.some((format) => listedFormats(title).includes(format))) return false;
     if (criteria.genres?.length && !criteria.genres.some((genre) => title.genres.includes(genre))) return false;
     if (criteria.ratings?.length && !criteria.ratings.includes(title.rating)) return false;
     if (year === "none") return false;

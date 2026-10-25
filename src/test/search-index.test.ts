@@ -211,6 +211,60 @@ describe("findTitles", () => {
     expect(result.items[0]).toMatchObject({ slug: "made", name: "Made", poster: ["#6b3fa0", "#1b0f3a"] });
   });
 
+  it("asks Typesense for shows by kind, TV rating, and page", async () => {
+    process.env.TYPESENSE_API_KEY = "test-key";
+    const { client, searches } = fakeClient({
+      documents: 40,
+      found: 10,
+      fields: [
+        { name: "slug", sort: true },
+        { name: "name", sort: true },
+        { name: "kind" },
+        { name: "year" },
+        { name: "formats" },
+        { name: "rating" },
+        { name: "comingSoon" },
+      ],
+      hits: [
+        {
+          document: {
+            slug: "glass-orchard-s1-d2-bonus",
+            name: "Glass Orchard - Season 1 - Disc 2 (Bonus Features)",
+            kind: "show",
+            year: 2023,
+            formats: ["SD on Blu-Ray"],
+          },
+        },
+      ],
+    });
+    const result = await findTitles("", "SD on Blu-Ray", 8, client as never, "shows", {
+      ratings: ["TV-MA"],
+      orderby: "newest",
+      page: 2,
+      pageSize: 8,
+    });
+    expect(searches[0]).toMatchObject({
+      q: "*",
+      per_page: 8,
+      page: 2,
+      sort_by: "year:desc,slug:asc",
+      filter_by: "formats:=[`SD on Blu-Ray`] && rating:=[`TV-MA`] && kind:=show && comingSoon:!=true",
+    });
+    expect(result.total).toBe(10);
+    expect(result.items[0]).toMatchObject({ slug: "glass-orchard-s1-d2-bonus", kind: "show", catalogFormats: ["SD on Blu-Ray"], runtime: "" });
+  });
+
+  it("does not search shows when the collection has no kind field", async () => {
+    process.env.TYPESENSE_API_KEY = "test-key";
+    const { client } = fakeClient({
+      documents: 6,
+      fields: [{ name: "slug" }, { name: "name" }, { name: "year" }],
+    });
+    await expect(findTitles("", undefined, 8, client as never, "shows", { pageSize: 8 })).rejects.toMatchObject({
+      code: "incompatible",
+    });
+  });
+
   it("asks Typesense for the movies audience across the whole collection", async () => {
     process.env.TYPESENSE_API_KEY = "test-key";
     const { client, calls, searches } = fakeClient({

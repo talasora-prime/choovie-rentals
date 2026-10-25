@@ -1,0 +1,102 @@
+import type { ReactNode } from "react";
+import { render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import TitleDetail from "@/app/product/[slug]/page";
+import ShowsPage from "@/app/product-type/tv-shows/page";
+import { findTitles } from "@/lib/search";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children?: ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}));
+
+beforeEach(() => {
+  delete process.env.TYPESENSE_API_KEY;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ lines: [], count: 0 }) })),
+  );
+});
+
+describe("shows grid", () => {
+  it("lists each disc, keeps a blank runtime clean, and links to the disc page", async () => {
+    render(await ShowsPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByRole("heading", { name: "Shows" })).toBeInTheDocument();
+    const bonus = screen.getByRole("heading", { name: /Northline - Season 2 - Disc 4 \(Bonus Features\) \(2025\)/ });
+    const card = bonus.closest("article");
+    expect(card).not.toBeNull();
+    expect(card?.textContent).not.toMatch(/·\s*·/);
+    expect(within(card as HTMLElement).getByText("4K UHD · TV-14")).toBeInTheDocument();
+    expect(within(card as HTMLElement).getByRole("link", { name: "More Info" })).toHaveAttribute("href", "/product/northline-s2-d4-bonus");
+    expect(screen.getByRole("link", { name: "TV-MA" })).toHaveAttribute("href", "/product-type/tv-shows?rating=TV-MA");
+    expect(screen.getByRole("link", { name: "SD on Blu-Ray" })).toHaveAttribute("href", "/product-type/tv-shows?format=SD+on+Blu-Ray");
+    expect(screen.queryByRole("heading", { name: /Made/ })).not.toBeInTheDocument();
+  });
+
+  it("filters TV-MA and pages the remaining discs", async () => {
+    const { unmount } = render(await ShowsPage({ searchParams: Promise.resolve({ rating: "TV-MA" }) }));
+    expect(screen.getByRole("heading", { name: /After Hours Unit - Season 4 - Disc 1/ })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Northline - Season 2 - Disc 1/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Next" })).toHaveAttribute("href", "/product-type/tv-shows?rating=TV-MA&page=2");
+    unmount();
+
+    render(await ShowsPage({ searchParams: Promise.resolve({ rating: "TV-MA", page: "2" }) }));
+    expect(screen.getByRole("heading", { name: /Paper Static - Season 1 - Disc 1/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Harbor Desk - Season 1 - Disc 1/ })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /After Hours Unit/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "1" })).toHaveAttribute("href", "/product-type/tv-shows?rating=TV-MA");
+  });
+
+  it("opens a bonus disc on its own detail page", async () => {
+    render(await TitleDetail({ params: Promise.resolve({ slug: "glass-orchard-s1-d2-bonus" }) }));
+    expect(screen.getAllByRole("heading", { name: /Glass Orchard - Season 1 - Disc 2 \(Bonus Features\)/ }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "← Back to Shows" })).toHaveAttribute("href", "/product-type/tv-shows");
+    expect(screen.getAllByText("SD on Blu-Ray").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("TV-MA").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/·\s*·/)).not.toBeInTheDocument();
+  });
+});
+
+describe("kind=show search", () => {
+  it("returns only shows, filters TV-MA, and pages", async () => {
+    const all = await findTitles("", undefined, 48, undefined, "shows", { orderby: "newest", page: 1, pageSize: 8 });
+    expect(all.total).toBe(18);
+    expect(all.items).toHaveLength(8);
+    expect(all.items.every((item) => item.kind === "show")).toBe(true);
+
+    const rated = await findTitles("", undefined, 8, undefined, "shows", {
+      ratings: ["TV-MA"],
+      orderby: "newest",
+      page: 1,
+      pageSize: 8,
+    });
+    expect(rated.total).toBe(10);
+    expect(rated.items.every((item) => item.rating === "TV-MA")).toBe(true);
+    const pageTwo = await findTitles("", undefined, 8, undefined, "shows", {
+      ratings: ["TV-MA"],
+      orderby: "newest",
+      page: 2,
+      pageSize: 8,
+    });
+    expect(pageTwo.items.map((item) => item.slug)).toEqual(["paper-static-s1-d1", "harbor-desk-s1-d1"]);
+
+    const sd = await findTitles("", "SD on Blu-Ray", 8, undefined, "shows");
+    expect(sd.items.map((item) => item.slug)).toEqual(["glass-orchard-s1-d2-bonus"]);
+    expect(sd.items[0]?.runtime).toBe("");
+
+    const movies = await findTitles("", undefined, 48, undefined, "movies");
+    expect(movies.items.some((item) => item.kind === "show")).toBe(false);
+    expect(movies.items.map((item) => item.slug)).toContain("made");
+
+    const early = await findTitles("", undefined, 8, undefined, "shows", { year: "1930-1939", pageSize: 8 });
+    expect(early.items.map((item) => item.slug)).toEqual(["harbor-desk-s1-d1"]);
+    expect(await findTitles("", undefined, 8, undefined, "shows", { year: "nope", pageSize: 8 })).toEqual({ items: [], total: 0 });
+  });
+});

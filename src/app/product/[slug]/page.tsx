@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TitleActions, TitleFormatProvider } from "@/components/title/TitleActions";
-import { findTitle, titles, type Title } from "@/lib/catalog";
+import { findTitle, listedFormats, titles, type Title } from "@/lib/catalog";
 
 export function generateStaticParams() {
   return titles.map((title) => ({ slug: title.slug }));
@@ -75,9 +75,16 @@ function Fact({
   );
 }
 
-function formatFact(formats: Title["formats"]) {
+function formatFact(formats: readonly string[]) {
   if (formats.length === 0) return "Not in this sample";
   return formats.map((item) => (item === "4K UHD" ? "4k UHD" : item)).join(", ");
+}
+
+function runtimeRatingLabel(runtime: string, rating: string) {
+  const left = runtime.trim();
+  const right = rating.trim();
+  if (left && right) return `${left}  ·  ${right}`;
+  return left || right || "Not in this sample";
 }
 
 function Credits({ title, layout }: { title: Title; layout: "mobile" | "desktop" }) {
@@ -101,16 +108,18 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
   if (!title) notFound();
   const related = relatedTitles(title);
   const catalogDate = title.catalogDate ? catalogDateLabel(title.catalogDate) : "Not in this sample";
-  const formats = formatFact(title.formats);
+  const formats = formatFact(listedFormats(title));
   const sound = title.sound ?? "Not in this sample";
-  const runtime = `${title.runtime}  ·  ${title.rating}`;
+  const runtime = runtimeRatingLabel(title.runtime, title.rating);
+  const catalogHref = title.kind === "show" ? "/product-type/tv-shows" : "/product-type/movies";
+  const catalogLabel = title.kind === "show" ? "← Back to Shows" : "← Back to Movies";
 
   return (
     <TitleFormatProvider key={title.slug} slug={title.slug} formats={title.formats}>
       <article className="w-full px-6 py-6 sm:py-10 xl:px-12">
         <p className="mb-8 sm:mb-10">
-          <Link href="/product-type/movies" className="btn-outline">
-            ← Back to Movies
+          <Link href={catalogHref} className="btn-outline">
+            {catalogLabel}
           </Link>
         </p>
 
@@ -169,8 +178,10 @@ export default async function TitleDetail({ params }: { params: Promise<{ slug: 
           {related.length > 0 ? (
             <section className={`flex flex-col gap-4 border-t pt-6 lg:gap-3 lg:pt-8 ${hairline}`}>
               <div className="flex flex-col gap-4 lg:gap-2">
-                <h2 className="text-[22px] font-semibold leading-[30px]">Related Movies</h2>
-                <p className={`text-[16px] font-normal leading-[26px] lg:text-[12px] lg:leading-[18px] ${mutedCopy}`}>Explore more movies from the catalog.</p>
+                <h2 className="text-[22px] font-semibold leading-[30px]">{title.kind === "show" ? "Related Shows" : "Related Movies"}</h2>
+                <p className={`text-[16px] font-normal leading-[26px] lg:text-[12px] lg:leading-[18px] ${mutedCopy}`}>
+                  {title.kind === "show" ? "Explore more discs from the catalog." : "Explore more movies from the catalog."}
+                </p>
               </div>
               <ul className="grid grid-cols-3 gap-x-3 gap-y-4 lg:grid-cols-6 lg:gap-3">
                 {related.map((item) => (

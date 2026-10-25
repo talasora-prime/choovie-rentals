@@ -1,6 +1,10 @@
 import Link from "next/link";
-import type { Title } from "@/lib/catalog";
+import { listedFormats, type Title } from "@/lib/catalog";
 import { formatLine, releaseDateCopy } from "@/lib/coming-soon";
+
+function titleMeta(title: Title) {
+  return [listedFormats(title).join(", "), title.runtime.trim(), title.rating.trim()].filter(Boolean).join(" · ");
+}
 
 export function Poster({ title, className = "" }: { title: Title; className?: string }) {
   if (title.posterSrc) {
@@ -47,8 +51,14 @@ function ComingSoonCard({ title, layout }: { title: Title; layout: "grid" | "lis
       </p>
       <div className={grid ? "flex items-center justify-between gap-3 pb-3 text-[11px] leading-normal" : "flex items-center justify-between gap-3 pb-1 pr-6 text-xs leading-[18px]"}>
         <p className="text-white/[0.76]">
-          {title.runtime} <span className="text-white">|</span>{" "}
-          <span className={grid ? "text-[10px]" : undefined}>{title.rating}</span>
+          {title.runtime.trim() ? title.runtime.trim() : null}
+          {title.runtime.trim() && title.rating.trim() ? (
+            <>
+              {" "}
+              <span className="text-white">|</span>{" "}
+            </>
+          ) : null}
+          {title.rating.trim() ? <span className={grid ? "text-[10px]" : undefined}>{title.rating.trim()}</span> : null}
         </p>
         <p className={grid ? "shrink-0 text-[11px] font-medium text-white" : "shrink-0 text-sm font-medium leading-5 text-white"}>$0.00</p>
       </div>
@@ -99,9 +109,7 @@ export function TitleCard({ title, layout }: { title: Title; layout?: "grid" | "
         <h3 className="break-words font-semibold">
           {title.name} <span className="font-normal text-muted">({title.year})</span>
         </h3>
-        <p className="break-words text-xs text-muted">
-          {title.formats.join(", ")} · {title.runtime} · {title.rating}
-        </p>
+        {titleMeta(title) ? <p className="break-words text-xs text-muted">{titleMeta(title)}</p> : null}
         <Link href={`/product/${title.slug}`} className="text-sm font-semibold text-gold hover:text-gold-soft">
           More Info
         </Link>

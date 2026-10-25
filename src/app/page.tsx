@@ -4,7 +4,7 @@ import { TitleCard } from "@/components/TitleCard";
 import { titles } from "@/lib/catalog";
 
 // Coming soon fixtures live in the shared catalog for search. They are not part of this row.
-const featuredTitles = titles.filter((title) => title.comingSoon !== true);
+const featuredTitles = titles.filter((title) => title.kind !== "show" && title.comingSoon !== true);
 
 // Marketing homepage card: the rental offer up top, then featured titles.
 export default function Home() {
