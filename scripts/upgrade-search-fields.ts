@@ -4,11 +4,13 @@
 // every document, so it is not a rollback. Pages never call this script.
 //
 // Do not point an apply at a shared or staging collection unless that run was reviewed.
+// Postgres apply creates missing documents for the frozen demo slugs with import action create.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 import { titles } from "../src/lib/catalog";
-import { auditPostgresRows, runUpgrade, type UpgradeCollection, type UpgradeField } from "../src/lib/catalog-upgrade";
+import { catalogDemoSlugs } from "../src/lib/catalog-demo-data";
+import { auditPostgresRows, runUpgrade, type PostgresTitleRow, type UpgradeCollection, type UpgradeField } from "../src/lib/catalog-upgrade";
 import { search, titlesCollection } from "../src/lib/search";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -46,6 +48,10 @@ function adapt(client: ReturnType<typeof search>): UpgradeCollection {
       const result = await collection.documents().import(documents, { action: "update", throwOnFail: false, return_id: true });
       return result.map((row) => ({ success: row.success === true, id: row.id, error: row.success ? undefined : row.error }));
     },
+    async createDocuments(documents) {
+      const result = await collection.documents().import([...documents], { action: "create", throwOnFail: false, return_id: true });
+      return result.map((row) => ({ success: row.success === true, id: row.id, error: row.success ? undefined : row.error }));
+    },
   };
 }
 
@@ -54,10 +60,29 @@ async function loadPostgres() {
   if (!url) throw new Error("DATABASE_URL is not set. Postgres was not read and sample rows were not substituted.");
   const sql = postgres(url, { max: 1, connect_timeout: 5 });
   try {
-    const rows = await sql<Array<{ slug: string; coming_soon: boolean; release_date_text: string | null }>>`
-      select slug, coming_soon, release_date::text as release_date_text from titles
+    const loaded = await sql<Array<{
+      slug: string;
+      name: string;
+      kind: string;
+      year: number | null;
+      genres: string[] | null;
+      rating: string | null;
+      coming_soon: boolean;
+      release_date_text: string | null;
+    }>>`
+      select slug, name, kind, year, genres, rating, coming_soon, release_date::text as release_date_text from titles
     `;
-    return auditPostgresRows(rows.map((row) => ({ slug: row.slug, comingSoon: row.coming_soon, releaseDateText: row.release_date_text })));
+    const rows: PostgresTitleRow[] = loaded.map((row) => ({
+      slug: row.slug,
+      name: row.name,
+      kind: row.kind,
+      year: row.year,
+      genres: row.genres ?? [],
+      rating: row.rating,
+      comingSoon: row.coming_soon,
+      releaseDateText: row.release_date_text,
+    }));
+    return { audit: auditPostgresRows(rows), rows };
   } finally {
     await sql.end({ timeout: 1 });
   }
@@ -76,11 +101,13 @@ async function main() {
   }
   const mode = requested === "apply" || requested === "restore" ? requested : "dry-run";
   const source = mode === "restore" ? "none" : sourceName;
-  const postgresAudit = source === "postgres" ? await loadPostgres() : undefined;
+  const postgresSource = source === "postgres" ? await loadPostgres() : undefined;
   const report = await runUpgrade({
     mode,
     source,
-    postgresAudit,
+    postgresAudit: postgresSource?.audit,
+    postgresRows: postgresSource?.rows,
+    allowedSlugs: postgresSource ? catalogDemoSlugs : undefined,
     knownSampleDemo: process.env.TYPESENSE_KNOWN_SAMPLE_DEMO === "local",
     knownSampleTitles: titles,
     snapshotPath: process.env.TYPESENSE_UPGRADE_SNAPSHOT,

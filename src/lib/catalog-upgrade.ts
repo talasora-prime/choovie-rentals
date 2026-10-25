@@ -1,4 +1,5 @@
 // Plans and applies a non-destructive Coming Soon field upgrade.
+// A postgres apply can also create missing documents for an allowed slug list.
 // Request-time catalog reads do not call this module.
 import fs from "node:fs";
 import path from "node:path";
@@ -69,6 +70,49 @@ export type PostgresAudit = {
   duplicateSource: string[];
 };
 
+export type PostgresTitleRow = {
+  slug: string;
+  name: string;
+  kind: string;
+  year: number | null;
+  genres: readonly string[];
+  rating: string | null;
+  comingSoon: boolean;
+  releaseDateText: string | null;
+};
+
+export const MISSING_DOCUMENT_SKIP_REASONS = [
+  "duplicate-slug",
+  "unscoped",
+  "empty-name",
+  "bad-kind",
+  "null-year",
+  "invalid-date",
+  "existing-slug",
+  "id-collision",
+] as const;
+
+export type MissingDocumentSkipReason = (typeof MISSING_DOCUMENT_SKIP_REASONS)[number];
+
+export type MissingTitleDocument = {
+  id: string;
+  slug: string;
+  name: string;
+  kind: "movie" | "show";
+  year: number;
+  formats: [];
+  genres: string[];
+  rating: string;
+  comingSoon: boolean;
+  releaseDate?: string;
+  releaseOrdinal?: number;
+};
+
+export type MissingDocumentPlan = {
+  creates: MissingTitleDocument[];
+  skipped: Array<{ slug: string; reason: MissingDocumentSkipReason }>;
+};
+
 export type UpdateReceipt = { id: string; success: true } | { id: string; success: false; error: string };
 
 export type UpgradeCollection = {
@@ -76,6 +120,8 @@ export type UpgradeCollection = {
   addFields(fields: readonly UpgradeField[]): Promise<void>;
   exportDocuments(): Promise<string>;
   updateDocuments(documents: Array<{ id: string } & TitlePatch>): Promise<Array<{ success: boolean; id?: string; error?: string }>>;
+  /** Create semantics only. Callers must not upsert or replace the collection. */
+  createDocuments?(documents: readonly object[]): Promise<Array<{ success: boolean; id?: string; error?: string }>>;
 };
 
 export type UpgradeSnapshot = {
@@ -93,6 +139,8 @@ export type UpgradeRequest = {
   source: "none" | "known-sample" | "postgres" | "records";
   records?: SourceRecord[];
   postgresAudit?: PostgresAudit;
+  postgresRows?: readonly PostgresTitleRow[];
+  allowedSlugs?: readonly string[];
   knownSampleDemo?: boolean;
   knownSampleTitles?: readonly Title[];
   snapshotPath?: string;
@@ -446,6 +494,70 @@ export function planBackfill(documents: readonly IndexedTitle[], source: readonl
   return plan;
 }
 
+function missingSkipReason(
+  row: PostgresTitleRow,
+  allowed: ReadonlySet<string>,
+  slugCounts: ReadonlyMap<string, number>,
+  indexedSlugs: ReadonlySet<string>,
+  indexedIds: ReadonlySet<string>,
+): MissingDocumentSkipReason | null {
+  if ((slugCounts.get(row.slug) ?? 0) > 1) return "duplicate-slug";
+  if (!row.slug || !allowed.has(row.slug)) return "unscoped";
+  if (typeof row.name !== "string" || row.name.trim() === "") return "empty-name";
+  if (row.kind !== "movie" && row.kind !== "show") return "bad-kind";
+  if (row.year === null || !Number.isInteger(row.year)) return "null-year";
+  const date = classifyTimestampText(row.releaseDateText);
+  if (date.status === "invalid" || (date.status === "calendar" && releaseOrdinal(date.iso) === null)) return "invalid-date";
+  if (indexedSlugs.has(row.slug)) return "existing-slug";
+  if (indexedIds.has(row.slug)) return "id-collision";
+  return null;
+}
+
+/** Documents to create for allowed slugs that are absent from the index. Builds each document from the Postgres row. */
+export function planMissingTitleDocuments(
+  indexed: readonly IndexedTitle[],
+  rows: readonly PostgresTitleRow[],
+  allowedSlugs: readonly string[],
+): MissingDocumentPlan {
+  const allowed = new Set(allowedSlugs);
+  const slugCounts = new Map<string, number>();
+  for (const row of rows) slugCounts.set(row.slug, (slugCounts.get(row.slug) ?? 0) + 1);
+  const indexedSlugs = new Set(indexed.flatMap((document) => (document.slug ? [document.slug] : [])));
+  const indexedIds = new Set(indexed.map((document) => document.id));
+  const creates: MissingTitleDocument[] = [];
+  const skipped: MissingDocumentPlan["skipped"] = [];
+  for (const row of rows) {
+    const reason = missingSkipReason(row, allowed, slugCounts, indexedSlugs, indexedIds);
+    if (reason) {
+      skipped.push({ slug: row.slug, reason });
+      continue;
+    }
+    if ((row.kind !== "movie" && row.kind !== "show") || row.year === null || !Number.isInteger(row.year)) continue;
+    const date = classifyTimestampText(row.releaseDateText);
+    const draft: MissingTitleDocument = {
+      id: row.slug,
+      slug: row.slug,
+      name: row.name,
+      kind: row.kind,
+      year: row.year,
+      formats: [],
+      genres: [...(row.genres ?? [])],
+      // shortcut: null rating is stored as an empty string, upgrade when the index allows an absent rating.
+      rating: row.rating ?? "",
+      comingSoon: row.comingSoon,
+    };
+    if (date.status === "calendar") {
+      const ordinal = releaseOrdinal(date.iso);
+      if (ordinal !== null) {
+        draft.releaseDate = date.iso;
+        draft.releaseOrdinal = ordinal;
+      }
+    }
+    creates.push(draft);
+  }
+  return { creates, skipped };
+}
+
 export function planRestore(previous: readonly Record<string, unknown>[], current: readonly Record<string, unknown>[]) {
   const currentById = new Map<string, Record<string, unknown>>();
   const restores: PlannedUpdate[] = [];
@@ -573,6 +685,70 @@ async function defaultWrite(collection: UpgradeCollection, updates: PlannedUpdat
 function valueMatches(actual: unknown, expected: unknown) {
   if (expected === null || expected === undefined) return actual === undefined || actual === null;
   return Object.is(actual, expected);
+}
+
+function sameStoredValue(actual: unknown, expected: unknown) {
+  if (Array.isArray(expected)) {
+    return Array.isArray(actual) && actual.length === expected.length && expected.every((item, index) => Object.is(item, actual[index]));
+  }
+  return valueMatches(actual, expected);
+}
+
+async function defaultCreate(collection: UpgradeCollection, documents: readonly MissingTitleDocument[]): Promise<UpdateReceipt[]> {
+  const createDocuments = collection.createDocuments;
+  if (!createDocuments) {
+    return documents.map((document) => ({ id: document.id, success: false as const, error: "createDocuments is not available." }));
+  }
+  const receipts: UpdateReceipt[] = [];
+  const size = 100;
+  for (let index = 0; index < documents.length; index += size) {
+    const batch = documents.slice(index, index + size).map((document) => ({ ...document, genres: [...document.genres], formats: [] as [] }));
+    let response: Array<{ success: boolean; id?: string; error?: string }>;
+    try {
+      response = await createDocuments(batch);
+    } catch {
+      receipts.push(...batch.map((document) => ({ id: document.id, success: false as const, error: "The create request failed." })));
+      continue;
+    }
+    if (response.length !== batch.length) {
+      receipts.push(...batch.map((document) => ({ id: document.id, success: false as const, error: "The create result count did not match the request." })));
+      continue;
+    }
+    batch.forEach((document, batchIndex) => {
+      const row = response[batchIndex];
+      if (row?.success === true && (row.id === undefined || row.id === document.id)) receipts.push({ id: document.id, success: true });
+      else receipts.push({ id: document.id, success: false, error: row?.error || "The create did not succeed." });
+    });
+  }
+  return receipts;
+}
+
+async function confirmCreates(
+  collection: UpgradeCollection,
+  documents: readonly MissingTitleDocument[],
+  receipts: UpdateReceipt[],
+  previousCount: number,
+) {
+  const exported = parseExport(await collection.exportDocuments());
+  const byId = new Map(exported.documents.flatMap((document) => (typeof document.id === "string" ? [[document.id, document] as const] : [])));
+  const problems: string[] = [];
+  let succeeded = 0;
+  for (const receipt of receipts) {
+    if (!receipt.success) continue;
+    succeeded += 1;
+    const draft = documents.find((item) => item.id === receipt.id);
+    const document = byId.get(receipt.id);
+    if (!draft || !document) {
+      problems.push(`${receipt.id}: success result has no readable document`);
+      continue;
+    }
+    for (const [field, expected] of Object.entries(draft)) {
+      if (field === "id") continue;
+      if (!sameStoredValue(document[field], expected)) problems.push(`${receipt.id}: ${field} did not match the create result`);
+    }
+  }
+  if (exported.documents.length !== previousCount + succeeded) problems.push("document count did not match the create result");
+  return { documentCount: exported.documents.length, problems };
 }
 
 async function confirmUpdates(collection: UpgradeCollection, updates: PlannedUpdate[], receipts: UpdateReceipt[]) {
@@ -705,11 +881,25 @@ export async function runUpgrade(request: UpgradeRequest): Promise<UpgradeReport
   }
   const plan = planBackfill(parsed.indexed, records);
   lines.push(...linesForPlan(plan, parsed.rejected));
+  const missing = request.source === "postgres"
+    ? planMissingTitleDocuments(parsed.indexed, request.postgresRows ?? [], request.allowedSlugs ?? [])
+    : null;
+  if (missing) {
+    lines.push(`missing-documents: ${missing.creates.length}`);
+    for (const reason of MISSING_DOCUMENT_SKIP_REASONS) {
+      lines.push(`skipped-${reason}: ${missing.skipped.filter((item) => item.reason === reason).length}`);
+    }
+  }
   lines.push("backfill: planned");
   if (request.mode === "dry-run") {
     lines.push("outcome: dry-run");
     lines.push("Dry run. The collection was not modified.");
     return finish(0, lines);
+  }
+  if (missing && missing.creates.length > 0 && !request.collection.createDocuments) {
+    lines.push("outcome: create-unsupported");
+    lines.push("Missing title documents need collection.createDocuments with create semantics. No schema or document write was sent.");
+    return finish(2, lines);
   }
   const snapshotPath = request.snapshotPath as string;
   writeSnapshot(snapshotPath, snapshotOf(info, parsed.documents));
@@ -744,17 +934,38 @@ export async function runUpgrade(request: UpgradeRequest): Promise<UpgradeReport
     return finish(1, lines, snapshotPath);
   }
   lines.push("backfill: applied");
+  const createdIds = new Set<string>();
+  if (missing && missing.creates.length > 0) {
+    const createReceipts = await defaultCreate(request.collection, missing.creates);
+    const createFailed = createReceipts.filter((receipt) => !receipt.success);
+    for (const receipt of createReceipts) {
+      if (receipt.success) createdIds.add(receipt.id);
+    }
+    lines.push(`created: ${createReceipts.length - createFailed.length}`);
+    lines.push(`create-failed: ${createFailed.length}`);
+    for (const receipt of createFailed) lines.push(`create-failed-id: ${receipt.id} ${receipt.error}`);
+    const createConfirmation = await confirmCreates(request.collection, missing.creates, createReceipts, parsed.documents.length);
+    lines.push(`documents-after-create: ${createConfirmation.documentCount}`);
+    for (const problem of createConfirmation.problems) lines.push(`create-confirm-failed: ${problem}`);
+    if (createFailed.length || createConfirmation.problems.length) {
+      lines.push("outcome: partial-failure");
+      lines.push("Successful document updates were kept. Run the same apply again to finish the failed ids.");
+      return finish(1, lines, snapshotPath);
+    }
+  }
   const comingSoonIdentities = records.flatMap((record) =>
     record.comingSoon.status === "established" && record.comingSoon.value === true ? [record.identity] : [],
   );
-  const matchedComingSoon = comingSoonIdentities.filter((identity) => !plan.unmatchedSource.includes(identity) && !plan.duplicateSource.includes(identity) && !plan.duplicateIdentities.some((entry) => entry.identity === identity));
+  const matchedComingSoon = comingSoonIdentities.filter((identity) => createdIds.has(identity) || (!plan.unmatchedSource.includes(identity) && !plan.duplicateSource.includes(identity) && !plan.duplicateIdentities.some((entry) => entry.identity === identity)));
   if (establishedComingSoon === 0) {
     lines.push("outcome: applied-without-coming-soon-membership");
     return finish(4, lines, snapshotPath);
   }
   if (matchedComingSoon.length === 0) {
     lines.push("outcome: applied-no-coming-soon-matches");
-    lines.push("No indexed document had a unique slug for an established Coming Soon source row. Nothing was inserted.");
+    lines.push(createdIds.size > 0
+      ? "Created documents did not include an established Coming Soon slug."
+      : "No indexed document had a unique slug for an established Coming Soon source row. Nothing was inserted.");
     return finish(4, lines, snapshotPath);
   }
   lines.push("outcome: applied");
