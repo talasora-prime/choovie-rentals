@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, ChevronRight, CircleCheck, Disc, Lock, Trash2 } from "lucide-react";
+import { chosenDiscIds, writeDiscSelection } from "@/lib/cart/browser-selection";
 import { findTitle } from "@/lib/catalog";
 import type { CartLine } from "@/lib/cart/types";
 import { dollars } from "@/lib/plans";
+
+const CHECKED_MARK = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.2 4.6 9 10 3' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`;
 
 function badgeLabel(format: string): string {
   if (format === "4K UHD") return "4K UHD";
@@ -23,10 +26,17 @@ function lineSuffix(line: CartLine): string {
   return parts.length ? ` · ${parts.join(" · ")}` : "";
 }
 
-export function CartReview({ lines, count }: { lines: CartLine[]; count: number }) {
+export function CartReview({ memberId, lines, count }: { memberId: string; lines: CartLine[]; count: number }) {
   const router = useRouter();
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => lines.map((line) => line.id));
+  const lineKey = lines.map((line) => line.id).join("|");
+
+  useEffect(() => {
+    const current = lineKey ? lineKey.split("|") : [];
+    setSelectedIds(chosenDiscIds(memberId, current));
+  }, [memberId, lineKey]);
 
   async function remove(line: CartLine) {
     if (pendingId) return;
@@ -51,7 +61,19 @@ export function CartReview({ lines, count }: { lines: CartLine[]; count: number 
     }
   }
 
-  const rentalLabel = `${count}x Included ${count === 1 ? "Rental" : "Rentals"} (${lines.map((line) => line.format).join(", ")})`;
+  function toggle(lineId: string) {
+    setSelectedIds((current) => {
+      const next = current.includes(lineId) ? current.filter((id) => id !== lineId) : [...current, lineId];
+      writeDiscSelection(memberId, { mode: "explicit", lineIds: next });
+      return next;
+    });
+  }
+
+  const selectedLines = lines.filter((line) => selectedIds.includes(line.id));
+  const rentalLabel = selectedLines.length === 0
+    ? "No discs selected"
+    : `${selectedLines.length}x Included ${selectedLines.length === 1 ? "Rental" : "Rentals"} (${selectedLines.map((line) => line.format).join(", ")})`;
+  const checkoutHref = `/checkout?lines=${selectedLines.map((line) => line.id).join(",")}`;
 
   return (
     <section className="w-full px-6 py-10 sm:py-12 xl:px-[106px]">
@@ -98,8 +120,16 @@ export function CartReview({ lines, count }: { lines: CartLine[]; count: number 
             {lines.map((line, index) => (
               <li
                 key={line.id}
-                className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-b border-line py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)_5.5rem_auto] sm:items-center"
+                className="grid grid-cols-[19px_4.5rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 border-b border-line py-4 sm:grid-cols-[19px_4.5rem_minmax(0,1fr)_5.5rem_auto] sm:items-center"
               >
+                <input
+                  type="checkbox"
+                  className="mt-5 size-[19px] shrink-0 appearance-none rounded-[3px] border-2 border-white/40 bg-transparent checked:border-[#ce9143] checked:bg-[#ce9143] checked:bg-[length:12px_12px] checked:bg-center checked:bg-no-repeat focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] sm:mt-0"
+                  style={selectedIds.includes(line.id) ? { backgroundImage: CHECKED_MARK } : undefined}
+                  checked={selectedIds.includes(line.id)}
+                  onChange={() => toggle(line.id)}
+                  aria-label={`Include ${line.title}, ${line.format} in this order`}
+                />
                 <span className="flex h-16 w-[4.5rem] flex-col items-center justify-center gap-1 rounded-md border border-line bg-night px-1 text-center text-[10px] font-semibold uppercase leading-tight text-gold-soft">
                   <Disc size={14} aria-hidden="true" />
                   {badgeLabel(line.format)}
@@ -127,13 +157,13 @@ export function CartReview({ lines, count }: { lines: CartLine[]; count: number 
                     )}
                   </p>
                 </div>
-                <p className="col-start-2 sm:col-start-auto sm:text-right">
+                <p className="col-start-3 sm:col-start-auto sm:text-right">
                   <span className="block text-base font-semibold text-[#3DDC97]">{dollars(line.priceCents)}</span>
                   <span className="block text-xs text-muted">Subscription Benefit</span>
                 </p>
                 <button
                   type="button"
-                  className="col-start-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-btn)] text-muted hover:text-white disabled:opacity-60 sm:col-start-auto"
+                  className="col-start-4 inline-flex min-h-11 min-w-11 items-center justify-center self-start rounded-[var(--radius-btn)] text-muted hover:text-white disabled:opacity-60 sm:col-start-auto sm:self-center"
                   aria-label={`Remove ${line.title}, ${line.format}`}
                   disabled={pendingId === line.id}
                   onClick={() => remove(line)}
@@ -183,10 +213,22 @@ export function CartReview({ lines, count }: { lines: CartLine[]; count: number 
             </div>
           </dl>
           <p className="mt-1 text-xs text-muted">Ground shipping is free. Disc rentals stay $0.00.</p>
-          <Link href="/checkout" className="btn mt-5 w-full justify-center">
-            Proceed to checkout
-            <ArrowRight size={16} aria-hidden="true" />
-          </Link>
+          {selectedLines.length > 0 ? (
+            <Link href={checkoutHref} className="btn mt-5 w-full justify-center">
+              Proceed to checkout
+              <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          ) : (
+            <button type="button" className="btn mt-5 w-full justify-center" disabled aria-describedby="cart-selection-empty">
+              Proceed to checkout
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          )}
+          <p id="cart-selection-empty" role="status" className="mt-3 text-center text-xs text-muted">
+            {selectedLines.length === 0
+              ? "Choose at least one disc to check out. Unselected discs stay in your cart."
+              : `${selectedLines.length} of ${count} ${count === 1 ? "disc" : "discs"} selected for checkout.`}
+          </p>
           <p className="mt-3 flex items-center justify-center gap-2 text-center text-xs text-muted">
             <Lock size={12} aria-hidden="true" className="text-[#3DDC97]" />
             256-bit Encrypted
