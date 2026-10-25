@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CheckoutForm } from "@/components/cart/CheckoutForm";
+import { EmptyCart } from "@/components/cart/EmptyCart";
 import { resolveCartMemberId } from "@/lib/cart/member";
 import { getCart } from "@/lib/cart/service";
 import type { CartLine } from "@/lib/cart/types";
@@ -80,7 +81,13 @@ export default async function CheckoutPage({
       else lines = selected.lines;
     }
   } else if (cart.count === 0) {
-    redirect("/cart");
+    return (
+      <>
+        <h1 className="px-4 pt-10 text-3xl font-bold sm:text-4xl xl:px-28">Checkout</h1>
+        <EmptyCart />
+        <p className="px-6 pb-10"><a href="/cart" className="btn inline-flex">Back to cart</a></p>
+      </>
+    );
   } else {
     blocked = "Choose which discs to check out. Checkout does not order every disc in your cart.";
   }

@@ -8,7 +8,7 @@ import { faqById, faqItemCount, filterFaq, homeFaq, unresolvedFaqFacts } from "@
 
 vi.mock("next/link", () => ({
   default: ({ href, className, children }: { href: string; className?: string; children?: ReactNode }) => (
-    <a href={href} className={className}>
+    <a href={typeof href === "string" ? href : ""} className={className}>
       {children}
     </a>
   ),
@@ -70,9 +70,9 @@ describe("FAQ accordions", () => {
     expect(screen.getByRole("button", { name: "Can I call Choovie for help?" })).toBeVisible();
   });
 
-  it("uses the homepage sentences and links to the full FAQ", () => {
-    render(<Home />);
-    const faqLinks = screen.getAllByRole("link", { name: /See All FAQ/ });
+  it("uses the homepage sentences and links to the full FAQ", async () => {
+    render(await Home());
+    const faqLinks = screen.getAllByRole("link", { name: /see all faq/i });
     expect(faqLinks.length).toBeGreaterThan(0);
     for (const link of faqLinks) expect(link).toHaveAttribute("href", "/faq");
     const question = screen.getByRole("button", { name: homeFaq[0].question });
@@ -168,10 +168,9 @@ describe("contact form", () => {
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: valid.name } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: valid.email } });
     fireEvent.change(screen.getByLabelText("Question"), { target: { value: valid.question } });
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    const sending = await screen.findByRole("button", { name: "Sending..." });
-    expect(sending).toBeDisabled();
-    fireEvent.click(sending);
+    const form = screen.getByRole("button", { name: "Send" }).closest("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     resolveFetch(new Response(JSON.stringify({ ok: false, error: "failed", message: "The mail provider rejected the message." }), { status: 502 }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled());

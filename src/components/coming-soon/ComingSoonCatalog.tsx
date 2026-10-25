@@ -34,17 +34,6 @@ const comingCardGridClass =
 
 const fieldClass = "h-9 w-full min-w-0 max-w-full rounded-[var(--radius-btn)] border border-white/15 bg-night px-2 text-sm text-white";
 
-export const emptyComingSoonQuery: ComingSoonQuery = {
-  s: "",
-  formats: [],
-  genres: [],
-  ratings: [],
-  year: "",
-  view: "grid",
-  page: 1,
-  orderby: "newest",
-};
-
 export function ComingSoonIntro() {
   return (
     <header className="border-b border-white/15 pb-10 lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-11">
@@ -122,7 +111,7 @@ function FilterColumn({ query }: { query: ComingSoonQuery }) {
   return (
     <Form key={formKey} action="/product-type/coming-soon" className="min-w-0 rounded-lg border border-line bg-panel p-4">
       <HiddenFields query={query} omit={["s", "formats", "genres", "ratings", "year", "page"]} />
-      <div className="mb-3 grid justify-items-start gap-1">
+      <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="text-sm font-medium">Filters</h2>
         <Link href={clearFiltersHref(query)} className="text-sm text-gold hover:text-gold-soft">
           Clear all
@@ -435,19 +424,19 @@ export function ComingSoonLoading() {
     <section className={comingPageClass}>
       <ComingSoonIntro />
       <div className={comingColumnsClass}>
-        <div className="min-w-0">
-          <FilterColumn query={emptyComingSoonQuery} />
-        </div>
+        <aside className="rounded-lg border border-line bg-panel p-4 text-sm">
+          <h2 className="text-sm font-medium">Filters</h2>
+          <p className="mt-4 text-muted">Format, genre, rating, and release year stay available when results return.</p>
+        </aside>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
             <p>Coming soon titles</p>
             <p>Updating results...</p>
           </div>
-          <ResultsToolbar query={emptyComingSoonQuery} />
           <div className="mt-4 rounded-lg border border-white/15 p-6" role="status">
             <h2 className="text-2xl font-semibold">Updating coming soon movies...</h2>
             <p className="mt-2 text-sm text-muted">Applying your selected filters and sorting.</p>
-            <ul className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-[repeat(4,minmax(0,1fr))]">
+            <ul className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
               {Array.from({ length: COMING_SOON_PAGE_SIZE }, (_, index) => (
                 <li key={index}>
                   <div className="aspect-[2/3] rounded bg-white/10" />

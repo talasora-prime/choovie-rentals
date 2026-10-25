@@ -1,16 +1,17 @@
 @import "tailwindcss";
 
 /* Choovie's look: Sora for headings and public nav, Libre Franklin for body and labels,
-   a deep night background, white text, and gold buttons with black labels and a 5px corner.
-   --font-sora and --font-libre are set by next/font on the document element. */
+   Inter for auth surfaces. Night background, white text, gold actions.
+   --font-sora, --font-libre, and --font-inter are set by next/font/local on html.
+   Motion: --ease-out, --ease-press, --motion-fast (140ms), --motion-base (220ms), --motion-slow (360ms). */
 @theme {
   --color-night: #020017;
-  --color-navy: #0c0828;
+  --color-navy: #03002b;
   --color-panel: #0b0826;
   --color-line: #2a2552;
   --color-muted: #a9a5c8;
-  --color-gold: #c9953a;
-  --color-gold-soft: #e3b765;
+  --color-gold: #ce9143;
+  --color-gold-soft: #dbab63;
   --radius-btn: 5px;
 }
 
@@ -20,92 +21,18 @@
   --font-display: var(--font-heading);
 }
 
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);
+  --motion-fast: 140ms;
+  --motion-base: 220ms;
+  --motion-slow: 360ms;
+}
+
 html {
   background: var(--color-night);
   color: #fff;
   scroll-behavior: smooth;
-}
-
-@keyframes back-to-top-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-3px);
-  }
-}
-
-.back-to-top {
-  animation: back-to-top-bob 1.6s ease-in-out infinite;
-}
-
-.footer-root {
-  margin-top: 7rem;
-}
-
-.footer-shell {
-  padding: 3rem 2rem;
-}
-
-.footer-top-slot {
-  margin-right: 0.75rem;
-}
-
-.footer-top {
-  width: 2.25rem;
-  height: 2.25rem;
-}
-
-/* On small screens the control stays a circle as tall as the two lines beside it. */
-@media (max-width: 1023px) {
-  .footer-top-slot {
-    display: flex;
-    align-items: stretch;
-    margin-right: 1.25rem;
-  }
-
-  .footer-top {
-    box-sizing: border-box;
-    width: auto;
-    height: 100%;
-    aspect-ratio: 1 / 1;
-    flex: none;
-  }
-}
-
-@media (min-width: 1024px) {
-  .footer-shell {
-    padding: 3.5rem 4rem;
-  }
-
-  .footer-meta {
-    align-items: center;
-  }
-
-  .footer-lines {
-    flex-direction: row;
-    align-items: center;
-  }
-
-  .footer-lines p:last-child {
-    margin-left: auto;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  .btn,
-  .btn-outline {
-    transition: none;
-  }
-
-  .back-to-top {
-    animation: none;
-  }
 }
 
 body {
@@ -166,6 +93,118 @@ header {
   outline-offset: 2px;
 }
 
+/* Document navigations only. Next client transitions stay instant. Resting opacity stays 1. */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .choovie-press {
+    transition:
+      transform var(--motion-fast) var(--ease-press),
+      color var(--motion-fast) var(--ease-out),
+      background-color var(--motion-fast) var(--ease-out),
+      border-color var(--motion-fast) var(--ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .choovie-press:hover {
+      transform: translateY(-1px);
+    }
+  }
+
+  .choovie-press:active {
+    transform: translateY(1px) scale(0.98);
+  }
+
+  .choovie-link {
+    transition: color var(--motion-fast) var(--ease-out);
+  }
+
+  .choovie-pop {
+    animation: choovie-pop var(--motion-base) var(--ease-out);
+  }
+
+  .btn,
+  .btn-outline {
+    transition:
+      transform var(--motion-fast) var(--ease-press),
+      background-color var(--motion-base) var(--ease-out),
+      border-color var(--motion-base) var(--ease-out),
+      color var(--motion-base) var(--ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover,
+    .btn-outline:hover {
+      transform: translateY(-1px);
+    }
+  }
+
+  .btn:active,
+  .btn-outline:active {
+    transform: translateY(1px) scale(0.98);
+  }
+}
+
+@keyframes choovie-route-enter {
+  from { opacity: 0.96; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .choovie-route-enter {
+    animation: choovie-route-enter var(--motion-base) var(--ease-out);
+  }
+}
+
+@keyframes choovie-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .btn,
+  .btn-outline,
+  .choovie-press,
+  .choovie-link,
+  .choovie-pop {
+    transition: none;
+    animation: none;
+  }
+
+  .btn:hover,
+  .btn:active,
+  .btn-outline:hover,
+  .btn-outline:active,
+  .choovie-press:hover,
+  .choovie-press:active {
+    transform: none;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}
+
 @layer components {
   .btn {
     @apply inline-flex items-center gap-2 rounded-[var(--radius-btn)] bg-gold px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-gold-soft;
@@ -173,7 +212,8 @@ header {
   .btn-outline {
     @apply inline-flex items-center gap-2 rounded-[var(--radius-btn)] border border-line px-5 py-2.5 text-sm font-semibold text-white transition hover:border-gold;
   }
+  /* 1440 frame, 1280 content: 20px mobile gutters, 80px from lg. */
   .shell {
-    @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+    @apply mx-auto w-full max-w-[1440px] px-5 lg:px-20;
   }
 }

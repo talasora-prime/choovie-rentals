@@ -7,6 +7,7 @@ import { idleForm } from "@/lib/account/form-state";
 import type { MemberPlanStatus } from "@/lib/account/plan-status";
 import { dollars, plans, type Plan, type PlanSlug } from "@/lib/plans";
 import { AccountIcon } from "./account-icon";
+import { accountMotionClass } from "./ui";
 
 function Feedback({ state, pending, pendingText }: { state: FormState; pending: boolean; pendingText: string }) {
   if (pending) {
@@ -62,7 +63,7 @@ function PlanButton({
     <form action={formAction} className="grid gap-2">
       <input type="hidden" name="plan" value={plan} />
       <Feedback state={state} pending={pending} pendingText="Changing the plan…" />
-      <button type="submit" className="btn h-12 w-full justify-center rounded" disabled={pending} aria-busy={pending}>
+      <button type="submit" className={`btn h-12 w-full justify-center rounded hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 ${accountMotionClass}`} disabled={pending} aria-busy={pending}>
         <span className="md:hidden">{label.short}</span>
         <span className="hidden items-center gap-2 md:inline-flex">
           {label.full}
@@ -85,7 +86,7 @@ function EmptySubscriptions() {
           <AccountIcon name="bell" className="size-[18px] shrink-0" />
           You don&apos;t have an active subscription.
         </p>
-        <Link href="/subscribe" className="btn h-10 shrink-0">
+        <Link href="/subscribe" className={`btn h-10 shrink-0 hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] active:scale-[0.98] ${accountMotionClass}`}>
           Explore Plans
         </Link>
       </div>
@@ -93,7 +94,7 @@ function EmptySubscriptions() {
         <p className="text-base leading-[26px]">No Active Subscriptions</p>
         <p className="text-sm font-light leading-[23px] text-muted">Choose a disc plan to start building your Movie Queue.</p>
       </div>
-      <Link href="/subscribe" className="inline-flex h-11 items-center gap-2 text-sm font-medium text-gold">
+      <Link href="/subscribe" className={`inline-flex h-11 items-center gap-2 rounded-sm text-sm font-medium text-gold hover:text-[#feba55] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] ${accountMotionClass}`}>
         Browse Plans
         <AccountIcon name="arrow-right" />
       </Link>
@@ -196,7 +197,7 @@ function NeighborButton({
   return (
     <form action={formAction} className="grid gap-2">
       <input type="hidden" name="plan" value={plan} />
-      <button type="submit" className="h-11 w-full rounded-lg border border-white/15 bg-[#03002b] px-4 text-sm font-medium text-gold lg:min-w-40 lg:w-auto lg:px-6" disabled={pending} aria-busy={pending}>
+      <button type="submit" className={`h-11 w-full rounded-lg border border-white/15 bg-[#03002b] px-4 text-sm font-medium text-gold hover:border-[#ce9143] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 lg:min-w-40 lg:w-auto lg:px-6 ${accountMotionClass}`} disabled={pending} aria-busy={pending}>
         {pending ? "Changing the plan…" : label}
       </button>
       <Feedback state={state} pending={false} pendingText="" />
@@ -222,7 +223,7 @@ function SimpleButton({
     <form action={formAction} className="grid gap-2">
       <button
         type="submit"
-        className={`h-11 w-full rounded-lg border border-white/15 bg-[#03002b] px-4 text-sm font-medium text-gold lg:w-auto lg:px-6 ${wide ? "lg:min-w-[12.5rem]" : "lg:min-w-40"}`}
+        className={`h-11 w-full rounded-lg border border-white/15 bg-[#03002b] px-4 text-sm font-medium text-gold hover:border-[#ce9143] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 lg:w-auto lg:px-6 ${accountMotionClass} ${wide ? "lg:min-w-[12.5rem]" : "lg:min-w-40"}`}
         disabled={disabled || pending}
         aria-busy={pending}
       >

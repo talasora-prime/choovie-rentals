@@ -78,7 +78,7 @@ export function ResetCompleteForm({
         <FieldLabel htmlFor="new-password">New password</FieldLabel>
         <PasswordControl id="new-password" name="password" autoComplete="new-password" />
       </div>
-      <p className="text-xs font-light leading-4 text-[#d5c4af] [font-family:var(--font-auth-libre),ui-sans-serif,sans-serif]">Use at least 8 characters.</p>
+      <p className="text-xs font-light leading-4 text-[#d5c4af] [font-family:var(--font-libre),ui-sans-serif,sans-serif]">Use at least 8 characters.</p>
       <FormFeedback pending={pending} pendingText="Updating the password…" state={state} />
       {state.status === "success" ? (
         <a href="/my-account" className="text-center text-sm font-light text-[#ce9143] underline [font-family:var(--font-sora),ui-sans-serif,sans-serif]">
