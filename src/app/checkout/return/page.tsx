@@ -22,12 +22,12 @@ export default function CheckoutReturnPage() {
     void fetch("/api/checkout/confirm", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ paymentIntentId }),
+      body: JSON.stringify({ paymentIntentId, termsAccepted: true }),
     })
       .then(async (response) => {
         const body = (await response.json().catch(() => null)) as { error?: string; order?: { id?: string } } | null;
-        if (response.ok && body?.order) {
-          router.replace("/my-account/orders");
+        if (response.ok && body?.order?.id) {
+          router.replace(`/checkout?order=${encodeURIComponent(body.order.id)}`);
           return;
         }
         setMessage(body?.error ?? "The payment is not complete. Your cart and address are unchanged.");

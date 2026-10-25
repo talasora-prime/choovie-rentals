@@ -47,7 +47,7 @@ const BENEFITS = [
   },
 ];
 
-export function HomePage({ movies }: { movies: Title[] }) {
+export function HomePage({ movies, catalogUnavailable = false }: { movies: Title[]; catalogUnavailable?: boolean }) {
   return (
     <>
       <section className={styles.hero} aria-labelledby="home-hero-title">
@@ -106,10 +106,14 @@ export function HomePage({ movies }: { movies: Title[] }) {
             {movies.map((movie) => <TitleCard key={movie.slug} title={movie} />)}
           </div>
         ) : (
-          <div className={styles.emptyMovies}>
-            <h3>No featured movies yet</h3>
-            <p>The movie catalog is empty right now.</p>
-            <Link href="/product-type/movies" className="btn">Browse movies</Link>
+          <div className={styles.emptyMovies} role={catalogUnavailable ? "alert" : undefined}>
+            <h3>{catalogUnavailable ? "Featured movies are temporarily unavailable" : "No featured movies yet"}</h3>
+            <p>{catalogUnavailable ? "We could not load the featured movies. Please try again in a moment." : "The movie catalog is empty right now."}</p>
+            {catalogUnavailable ? (
+              <a href="/" className="btn">Try again</a>
+            ) : (
+              <Link href="/product-type/movies" className="btn">Browse movies</Link>
+            )}
           </div>
         )}
       </section>

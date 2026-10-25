@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { releaseOrdinal } from "../lib/coming-soon";
-import { findTitles, search, titlesCollection } from "../lib/search";
+import { ensureTitlesIndexed, findTitles, search, titlesCollection } from "../lib/search";
 
 const host = process.env.TYPESENSE_TEST_HOST ?? "127.0.0.1";
 const port = Number(process.env.TYPESENSE_TEST_PORT ?? 8119);
@@ -111,8 +111,8 @@ describe("disposable Typesense collection", () => {
     await api.collections().create({
       name: "titles",
       fields: [
-        { name: "slug", type: "string", sort: true },
-        { name: "name", type: "string", sort: true },
+        { name: "slug", type: "string", sort: false },
+        { name: "name", type: "string", sort: false },
         { name: "kind", type: "string", facet: true },
         { name: "year", type: "int32", facet: true },
         { name: "formats", type: "string[]", facet: true },
@@ -134,6 +134,19 @@ describe("disposable Typesense collection", () => {
     await expect(findTitles("", undefined, 48, api, "coming-soon", { orderby: "newest", pageSize: 8 })).rejects.toThrow(/comingSoon field/);
     const before = await api.collections("titles").retrieve();
     expect(before.num_documents).toBe(2);
+
+    const exportedBefore = await api.collections("titles").documents().export();
+    await expect(api.collections("titles").documents().search({ q: "*", query_by: "name", sort_by: "name:asc,slug:asc" })).rejects.toThrow(/schema for sorting/);
+    expect(await ensureTitlesIndexed(api)).toBe("ready");
+    const upgraded = await api.collections("titles").retrieve();
+    expect(upgraded.fields.find((field) => field.name === "slug")?.sort).toBe(true);
+    expect(upgraded.fields.find((field) => field.name === "name")?.sort).toBe(true);
+    expect((await api.collections("titles").documents().export()).trim().split("\n").sort()).toEqual(exportedBefore.trim().split("\n").sort());
+    const sortedLegacy = await findTitles("", undefined, 48, api, "all", { orderby: "name" });
+    expect(sortedLegacy.items.map((item) => item.slug)).toEqual(["legacy-one", "legacy-two"]);
+    expect(await findTitles("", undefined, 48, api, "coming-soon", { orderby: "release-date-asc" })).toEqual({ items: [], total: 0 });
+    expect(await ensureTitlesIndexed(api)).toBe("ready");
+    expect((await api.collections("titles").retrieve()).num_documents).toBe(2);
 
     await api.collections("titles").delete();
     await api.collections().create(titlesCollection);
@@ -204,5 +217,26 @@ describe("disposable Typesense collection", () => {
     expect(found.items[0]?.comingSoon).toBe(true);
 
     expect((await api.collections("titles").retrieve()).num_documents).toBe(docs.length);
+
+    await api.collections("titles").delete();
+    await api.collections().create(titlesCollection);
+    await expect(findTitles("", undefined, 48, api, "coming-soon", { pageSize: 8 })).rejects.toThrow(/no documents/);
+    expect((await api.collections("titles").retrieve()).num_documents).toBe(0);
+
+    await api.collections("titles").documents().import(
+      [{ slug: "only-movie", name: "Only Movie", kind: "movie", year: 2001, formats: ["DVD"], genres: ["Drama"], rating: "PG", comingSoon: false }],
+      { action: "create" },
+    );
+    const none = await findTitles("", undefined, 48, api, "coming-soon", { pageSize: 8 });
+    expect(none).toEqual({ items: [], total: 0 });
+    expect((await api.collections("titles").retrieve()).num_documents).toBe(1);
+
+    const previousPort = process.env.TYPESENSE_PORT;
+    process.env.TYPESENSE_PORT = "1";
+    await expect(findTitles("made")).rejects.toMatchObject({ code: "unavailable" });
+    process.env.TYPESENSE_PORT = previousPort;
+    const recovered = await findTitles("", undefined, 48, api, "movies");
+    expect(recovered.total).toBe(1);
+    expect(recovered.items.map((item) => item.slug)).toEqual(["only-movie"]);
   });
 });

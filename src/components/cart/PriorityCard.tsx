@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CardElement, Elements, useElements, useStripe } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
 import type { PostalAddress, RentalOrder } from "@/lib/checkout/types";
@@ -23,7 +23,9 @@ export function PriorityCard({
   billing,
   delivery,
   agreed,
+  autoFocus = false,
   onOrder,
+  onDeclined,
   onMessage,
   children,
 }: {
@@ -34,7 +36,9 @@ export function PriorityCard({
   billing: PostalAddress;
   delivery: PostalAddress;
   agreed: boolean;
+  autoFocus?: boolean;
   onOrder: (order: RentalOrder) => void;
+  onDeclined?: () => void;
   onMessage: (message: string) => void;
   children?: ReactNode;
 }) {
@@ -51,7 +55,9 @@ export function PriorityCard({
         billing={billing}
         delivery={delivery}
         agreed={agreed}
+        autoFocus={autoFocus}
         onOrder={onOrder}
+        onDeclined={onDeclined}
         onMessage={onMessage}
       >
         {children}
@@ -67,7 +73,9 @@ function CardFields({
   billing,
   delivery,
   agreed,
+  autoFocus = false,
   onOrder,
+  onDeclined,
   onMessage,
   children,
 }: {
@@ -77,13 +85,20 @@ function CardFields({
   billing: PostalAddress;
   delivery: PostalAddress;
   agreed: boolean;
+  autoFocus?: boolean;
   onOrder: (order: RentalOrder) => void;
+  onDeclined?: () => void;
   onMessage: (message: string) => void;
   children?: ReactNode;
 }) {
   const stripe = useStripe();
   const elements = useElements();
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    if (!autoFocus) return;
+    elements?.getElement(CardElement)?.focus();
+  }, [autoFocus, elements]);
 
   async function pay() {
     if (!agreed) {
@@ -105,7 +120,9 @@ function CardFields({
       { handleActions: true },
     );
     if (result.error) {
-      onMessage(result.error.message ?? "The card was not charged. Your cart and address are unchanged.");
+      const declined = result.error.code === "card_declined" || Boolean(result.error.decline_code);
+      if (declined && onDeclined) onDeclined();
+      else onMessage(result.error.message ?? "The card was not charged. Your cart and address are unchanged.");
       setPending(false);
       return;
     }

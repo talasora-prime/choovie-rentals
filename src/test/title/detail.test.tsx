@@ -84,11 +84,74 @@ describe("Made sample", () => {
     const buttons = screen.getAllByRole("button", { name: /add to cart/i });
     expect(buttons).toHaveLength(2);
     for (const button of buttons) expect(button).toBeDisabled();
+    for (const button of screen.getAllByRole("button", { name: "Add to Movie Queue" })) expect(button).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Added to Cart" })).not.toBeInTheDocument();
+  });
+
+  it("lists every Made related title without inventing formats", () => {
+    const related = (findTitle("made")?.related ?? []).map((slug) => findTitle(slug));
+    expect(related.map((title) => title?.slug)).toEqual([
+      "johnny-handsome",
+      "undisputed",
+      "eddington",
+      "a-bridge-too-far",
+      "night-of-the-juggler",
+      "toy-story-5",
+    ]);
+    for (const title of related) {
+      expect(title).toBeTruthy();
+      expect(title?.formats).toEqual([]);
+    }
   });
 });
 
 describe("title actions", () => {
+  it("uses the opened title's format after leaving the previous title", async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        return cartResponse({ line: { title: "Glasshouse", format: "Blu-Ray" }, count: 1, alreadyPresent: false });
+      }
+      return cartResponse({ lines: [], count: 0 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { rerender } = render(
+      <TitleFormatProvider slug="made" formats={["4K UHD", "Blu-Ray"]}>
+        <TitleActions slug="made" formats={["4K UHD", "Blu-Ray"]} />
+      </TitleFormatProvider>,
+    );
+    expect(screen.getByRole("radio", { name: "4k UHD", checked: true })).toBeInTheDocument();
+    rerender(
+      <TitleFormatProvider slug="glasshouse" formats={["Blu-Ray", "DVD"]}>
+        <TitleActions slug="glasshouse" formats={["Blu-Ray", "DVD"]} />
+      </TitleFormatProvider>,
+    );
+    expect(screen.getByRole("radio", { name: "Blu-Ray", checked: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add to Cart" }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/cart",
+        expect.objectContaining({ body: JSON.stringify({ slug: "glasshouse", format: "Blu-Ray" }) }),
+      );
+    });
+  });
+
+  it("keeps add disabled when a formatted title is replaced by one with no formats", () => {
+    const { rerender } = render(
+      <TitleFormatProvider slug="made" formats={["4K UHD", "Blu-Ray"]}>
+        <TitleActions slug="made" formats={["4K UHD", "Blu-Ray"]} />
+      </TitleFormatProvider>,
+    );
+    rerender(
+      <TitleFormatProvider slug="undisputed" formats={[]}>
+        <TitleActions slug="undisputed" formats={[]} />
+      </TitleFormatProvider>,
+    );
+    expect(screen.getByText("No format is available for this sample yet.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add to Cart" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add to Movie Queue" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Added to Cart" })).not.toBeInTheDocument();
+  });
+
   it("adds the selected format and sends a logged-out shopper to account", async () => {
     const fetchMock = vi.fn(async () => ({ status: 401, ok: false, json: async () => ({ code: "unauthenticated" }) }));
     vi.stubGlobal("fetch", fetchMock);

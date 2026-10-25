@@ -15,6 +15,18 @@ import {
   type ShippingMethod,
 } from "@/lib/checkout/types";
 
+const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function rememberOrder(orderId: string) {
+  if (!ORDER_ID.test(orderId)) return;
+  const next = new URL(window.location.href);
+  if (next.searchParams.get("order") === orderId) return;
+  next.searchParams.set("order", orderId);
+  window.history.replaceState(null, "", `${next.pathname}?${next.searchParams.toString()}`);
+}
+
+
+
 const fieldClass = "w-full rounded-md border border-line bg-night px-3 py-2.5 text-sm text-white";
 const cardClass = "rounded-xl border border-line bg-panel p-4 sm:p-5";
 
@@ -87,7 +99,7 @@ const BILLING_FIELDS: { key: keyof Draft; label: string; autoComplete: string; t
 
 const DELIVERY_FIELDS: { key: keyof Draft; label: string; autoComplete: string; type?: string; required?: boolean }[] = [
   { key: "fullName", label: "Delivery full name", autoComplete: "shipping name" },
-  { key: "email", label: "Delivery email", autoComplete: "email", type: "email" },
+  { key: "email", label: "Delivery email", autoComplete: "shipping email", type: "email" },
   { key: "line1", label: "Delivery address", autoComplete: "shipping address-line1" },
   { key: "line2", label: "Delivery address line 2", autoComplete: "shipping address-line2", required: false },
   { key: "city", label: "Delivery city", autoComplete: "shipping address-level2" },
@@ -126,7 +138,7 @@ function SplitNameFields({
           name={`${id}-first`}
           value={firstName}
           required
-          autoComplete="given-name"
+          autoComplete={legend === "Delivery" ? "shipping given-name" : "given-name"}
           onChange={(event) => {
             const next = event.target.value;
             setFirstName(next);
@@ -147,7 +159,7 @@ function SplitNameFields({
           name={`${id}-last`}
           value={lastName}
           required
-          autoComplete="family-name"
+          autoComplete={legend === "Delivery" ? "shipping family-name" : "family-name"}
           onChange={(event) => {
             const next = event.target.value;
             setLastName(next);
@@ -268,15 +280,18 @@ export function CheckoutForm({
   initialDelivery,
   publishableKey = "",
   resume = null,
+  placedOrder = null,
 }: {
   lines: CartLine[];
   initialBilling?: Draft;
   initialDelivery?: Draft;
   publishableKey?: string;
   resume?: { clientSecret: string; paymentIntentId: string; idempotencyKey: string } | null;
+  placedOrder?: RentalOrder | null;
 }) {
   const formId = useId();
   const alertRef = useRef<HTMLParagraphElement>(null);
+  const orderRef = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
   const [idempotencyKey] = useState(() => resume?.idempotencyKey ?? createIdempotencyKey());
   const [billing, setBilling] = useState<Draft>(initialBilling ?? blankAddress());
@@ -287,10 +302,11 @@ export function CheckoutForm({
   });
   const [notes, setNotes] = useState("");
   const [agreed, setAgreed] = useState(false);
-  const [shippingMethod, setShippingMethod] = useState<ShippingMethod>(resume ? "priority" : "ground");
+  const [shippingMethod, setShippingMethod] = useState<ShippingMethod>(placedOrder?.shippingMethod ?? (resume ? "priority" : "ground"));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [order, setOrder] = useState<RentalOrder | null>(null);
+  const [order, setOrder] = useState<RentalOrder | null>(placedOrder);
+  const [cardEpoch, setCardEpoch] = useState(0);
   const [card, setCard] = useState<{ clientSecret: string; paymentIntentId: string } | null>(
     resume ? { clientSecret: resume.clientSecret, paymentIntentId: resume.paymentIntentId } : null,
   );
@@ -299,9 +315,16 @@ export function CheckoutForm({
     if (error) alertRef.current?.focus();
   }, [error]);
 
+  useEffect(() => {
+    if (order) {
+      rememberOrder(order.id);
+      orderRef.current?.focus();
+    }
+  }, [order]);
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting.current) return;
+    if (submitting.current || order) return;
     if (!agreed) {
       setError("Agree to the terms and conditions to place the order.");
       return;
@@ -392,7 +415,7 @@ export function CheckoutForm({
             </p>
           ) : null}
           {order ? (
-            <div role="status" className="order-2 rounded-[var(--radius-btn)] border border-line bg-panel px-4 py-3 text-sm lg:col-start-1">
+            <div ref={orderRef} role="status" tabIndex={-1} className="order-2 rounded-[var(--radius-btn)] border border-line bg-panel px-4 py-3 text-sm outline-none lg:col-start-1">
               <p className="font-semibold">Order placed.</p>
               <p className="mt-1 break-all text-muted">Order {order.id}</p>
               <p className="mt-2">These discs have not been shipped.</p>
@@ -501,6 +524,12 @@ export function CheckoutForm({
             {showCard ? (
               <div className="mt-4">
                 <PriorityCard
+                  key={cardEpoch}
+                  autoFocus={cardEpoch > 0}
+                  onDeclined={() => {
+                    setError("Your card was declined. No charge was made, and no order was created. Enter another card to retry.");
+                    setCardEpoch((current) => current + 1);
+                  }}
                   publishableKey={publishableKey}
                   clientSecret={card.clientSecret}
                   idempotencyKey={idempotencyKey}
@@ -534,7 +563,7 @@ export function CheckoutForm({
                 <button
                   type="submit"
                   className="btn min-h-11 w-full justify-center"
-                  disabled={pending}
+                  disabled={pending || Boolean(order)}
                   aria-label={pending ? "Placing order…" : "Place order"}
                 >
                   <Lock size={16} aria-hidden="true" />

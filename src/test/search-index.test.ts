@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { ensureTitlesIndexed, findTitles, titlesCollection } from "../lib/search";
+import { CatalogError, ensureTitlesIndexed, findTitles, planTitleFieldUpgrade, titlesCollection } from "../lib/search";
 import { movieHref, pageMovies, readMovieQuery, type MovieQuery } from "../components/catalog/browse";
 import type { Title } from "../lib/catalog";
 
@@ -12,6 +12,8 @@ type Hit = {
     comingSoon?: boolean;
     releaseDate?: string;
     formats?: string[];
+    sound?: string;
+    boutique?: string;
   };
 };
 
@@ -21,11 +23,14 @@ function fakeClient(options: {
   createStatus?: number;
   hits?: Hit[];
   found?: number;
-  fields?: Array<{ name: string }>;
+  fields?: Array<{ name: string; type?: string; sort?: boolean; facet?: boolean; optional?: boolean; locale?: string }>;
+  updateStatus?: number;
+  importFailure?: boolean;
 }) {
   const calls: string[] = [];
   const imported: unknown[] = [];
   const searches: Record<string, unknown>[] = [];
+  const updates: Array<{ fields: Array<{ name: string; sort?: boolean; drop?: boolean }> }> = [];
   const client = {
     collections(name?: string) {
       if (!name) {
@@ -51,8 +56,8 @@ function fakeClient(options: {
           return {
             num_documents: options.documents ?? 0,
             fields: options.fields ?? [
-              { name: "slug" },
-              { name: "name" },
+              { name: "slug", type: "string", sort: true },
+              { name: "name", type: "string", sort: true },
               { name: "year" },
               { name: "formats" },
               { name: "genres" },
@@ -63,11 +68,21 @@ function fakeClient(options: {
             ],
           };
         },
+        async update(schema: { fields: Array<{ name: string; sort?: boolean; drop?: boolean }> }) {
+          updates.push(schema);
+          calls.push(`update:${schema.fields.map((field) => field.name).join(",")}`);
+          if (options.updateStatus) throw Object.assign(new Error("upgrade failed"), { httpStatus: options.updateStatus });
+          for (const field of schema.fields) {
+            const existing = options.fields?.find((item) => item.name === field.name);
+            if (existing && !field.drop && field.sort === true) existing.sort = true;
+          }
+        },
         documents() {
           return {
             async import(docs: unknown[]) {
               calls.push(`import:${name}`);
               imported.push(...docs);
+              return docs.map(() => ({ success: !options.importFailure }));
             },
             async search(params: Record<string, unknown>) {
               calls.push(`search:${name}`);
@@ -79,7 +94,7 @@ function fakeClient(options: {
       };
     },
   };
-  return { client, calls, imported, searches };
+  return { client, calls, imported, searches, updates };
 }
 
 beforeEach(() => {
@@ -92,6 +107,64 @@ describe("ensureTitlesIndexed", () => {
     const result = await ensureTitlesIndexed(client as never);
     expect(result).toBe("ready");
     expect(calls).toEqual([`retrieve:${titlesCollection.name}`]);
+  });
+
+  it("adds missing fields without replacing populated collection documents", async () => {
+    const { client, calls, imported } = fakeClient({ documents: 12, fields: [{ name: "slug", sort: true }, { name: "comingSoon" }] });
+    expect(await ensureTitlesIndexed(client as never)).toBe("ready");
+    expect(calls).toEqual(["retrieve:titles", "update:releaseDate,releaseOrdinal"]);
+    expect(imported).toEqual([]);
+  });
+
+  it("propagates schema upgrade failures", async () => {
+    const { client, calls } = fakeClient({ documents: 12, fields: [], updateStatus: 422 });
+    await expect(ensureTitlesIndexed(client as never)).rejects.toThrow("upgrade failed");
+    expect(calls).not.toContain("import:titles");
+  });
+
+  it("repairs legacy sort fields, preserves their settings, and is safe to rerun", async () => {
+    const fields = [
+      { name: "slug", type: "string", sort: false, optional: false },
+      { name: "name", type: "string", sort: false, facet: true, locale: "en" },
+      { name: "comingSoon" },
+      { name: "releaseDate" },
+      { name: "releaseOrdinal" },
+    ];
+    const original = fields.map((field) => ({ ...field }));
+    const { client, calls, imported, updates } = fakeClient({ documents: 6, fields });
+
+    expect(await ensureTitlesIndexed(client as never)).toBe("ready");
+    expect(updates).toEqual([
+      { fields: [{ name: "slug", drop: true }, { ...original[0], sort: true }] },
+      { fields: [{ name: "name", drop: true }, { ...original[1], sort: true }] },
+    ]);
+    expect(imported).toEqual([]);
+    expect(calls).not.toContain("create:titles");
+
+    expect(await ensureTitlesIndexed(client as never)).toBe("ready");
+    expect(updates).toHaveLength(2);
+    expect(imported).toEqual([]);
+  });
+
+  it.each([404, 422])("propagates sort upgrade failure %i without creating or importing", async (status) => {
+    const { client, calls, imported } = fakeClient({
+      documents: 6,
+      fields: [
+        { name: "slug", type: "string", sort: false },
+        { name: "comingSoon" },
+        { name: "releaseDate" },
+        { name: "releaseOrdinal" },
+      ],
+      updateStatus: status,
+    });
+    await expect(ensureTitlesIndexed(client as never)).rejects.toThrow("upgrade failed");
+    expect(calls).toEqual(["retrieve:titles", "update:slug,slug"]);
+    expect(imported).toEqual([]);
+  });
+
+  it("reports unsuccessful document imports", async () => {
+    const { client } = fakeClient({ documents: 0, importFailure: true });
+    await expect(ensureTitlesIndexed(client as never)).rejects.toThrow(/Failed to index/);
   });
 
   it("creates and loads the sample catalog when the collection is missing", async () => {
@@ -150,11 +223,7 @@ describe("findTitles", () => {
       hits: [{ document: { slug: "made", name: "Made", kind: "movie", year: 2026, comingSoon: false } }],
     });
     const result = await findTitles("", undefined, 48, client as never, "movies");
-    expect(calls).toEqual([
-      `retrieve:${titlesCollection.name}`,
-      `retrieve:${titlesCollection.name}`,
-      `search:${titlesCollection.name}`,
-    ]);
+    expect(calls).toEqual([`retrieve:${titlesCollection.name}`, `search:${titlesCollection.name}`]);
     expect(calls).not.toContain(`import:${titlesCollection.name}`);
     expect(searches[0]).toMatchObject({
       q: "*",
@@ -224,6 +293,69 @@ describe("findTitles", () => {
     ).rejects.toThrow(/comingSoon field/);
     expect(calls).not.toContain(`import:${titlesCollection.name}`);
   });
+
+  it("does not seed an empty or missing collection and does not fall back to samples", async () => {
+    process.env.TYPESENSE_API_KEY = "test-key";
+    const empty = fakeClient({ documents: 0 });
+    await expect(findTitles("made", undefined, 5, empty.client as never)).rejects.toMatchObject({
+      name: "CatalogError",
+      code: "not-ready",
+    });
+    expect(empty.calls).toEqual([`retrieve:${titlesCollection.name}`]);
+    expect(empty.imported).toEqual([]);
+
+    const missing = fakeClient({ missing: true });
+    await expect(findTitles("made", undefined, 5, missing.client as never)).rejects.toMatchObject({ code: "not-ready" });
+    expect(missing.calls).not.toContain(`create:${titlesCollection.name}`);
+    expect(missing.imported).toEqual([]);
+
+    const down = fakeClient({ documents: 4 });
+    down.client.collections = () => {
+      throw Object.assign(new Error("refused"), { code: "ECONNREFUSED" });
+    };
+    await expect(findTitles("made", undefined, 5, down.client as never)).rejects.toBeInstanceOf(CatalogError);
+    await expect(findTitles("made", undefined, 5, down.client as never)).rejects.toMatchObject({ code: "unavailable" });
+
+    const recovered = fakeClient({
+      documents: 2,
+      found: 1,
+      hits: [{ document: { slug: "made", name: "Made", kind: "movie", year: 2026 } }],
+    });
+    const again = await findTitles("made", undefined, 5, recovered.client as never);
+    expect(again.items.map((item) => item.slug)).toEqual(["made"]);
+    expect(again.items[0]?.poster).toEqual(["#6b3fa0", "#1b0f3a"]);
+  });
+
+  it("returns no coming-soon rows when the index has titles but none are eligible", async () => {
+    process.env.TYPESENSE_API_KEY = "test-key";
+    const { client, searches } = fakeClient({ documents: 4, found: 0, hits: [] });
+    const result = await findTitles("", undefined, 48, client as never, "coming-soon", { pageSize: 8 });
+    expect(result).toEqual({ items: [], total: 0 });
+    expect(searches[0]).toMatchObject({ filter_by: "comingSoon:=true" });
+  });
+
+  it("rejects an unusable year instead of ignoring it", async () => {
+    process.env.TYPESENSE_API_KEY = "test-key";
+    const { client, searches } = fakeClient({ documents: 4, found: 0, hits: [] });
+    await findTitles("", undefined, 48, client as never, "coming-soon", { year: "nope", pageSize: 8 });
+    expect(searches[0]?.filter_by).toContain("year:=-1");
+    await findTitles("", undefined, 48, client as never, "coming-soon", { year: "2010-1988", pageSize: 8 });
+    expect(searches[1]?.filter_by).toContain("year:=-1");
+  });
+});
+
+describe("planTitleFieldUpgrade", () => {
+  it("adds only missing optional fields and leaves a current schema alone", () => {
+    expect(planTitleFieldUpgrade([{ name: "slug" }, { name: "name" }, { name: "year" }]).map((field) => field.name)).toEqual([
+      "comingSoon",
+      "releaseDate",
+      "releaseOrdinal",
+    ]);
+    expect(
+      planTitleFieldUpgrade([{ name: "comingSoon" }, { name: "releaseDate" }, { name: "releaseOrdinal" }]),
+    ).toEqual([]);
+    expect(planTitleFieldUpgrade([{ name: "comingSoon" }]).map((field) => field.name)).toEqual(["releaseDate", "releaseOrdinal"]);
+  });
 });
 describe("movie filter URLs", () => {
   const query: MovieQuery = { s: "mary", format: "4K UHD", genres: ["Drama"], genreSearch: "dra", ratings: ["PG-13"], sounds: ["Dolby Atmos"], boutiques: ["Criterion"], from: "1990", to: "2026", orderby: "release-year", page: 2, view: "list" };
@@ -244,4 +376,18 @@ describe("movie filter URLs", () => {
     expect(movieHref({ ...query, page: 1 }, { page: 2 }, false)).toContain("page=2");
     expect(pageMovies(titles, 9, 24).page).toBe(2);
   });
+});
+
+it("preserves indexed sound and boutique metadata for the existing movie filters", async () => {
+  process.env.TYPESENSE_API_KEY = "test-key";
+  const { client } = fakeClient({
+    documents: 1,
+    hits: [{ document: { slug: "external-title", name: "External Title", kind: "movie", year: 2026, formats: ["DVD"], sound: "Dolby Atmos", boutique: "Criterion" } }],
+  });
+  const { items } = await findTitles("", undefined, 48, client as never);
+  expect(items[0]).toMatchObject({ sound: "Dolby Atmos", boutique: "Criterion" });
+  expect(titlesCollection.fields).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: "sound", facet: true, optional: true }),
+    expect.objectContaining({ name: "boutique", facet: true, optional: true }),
+  ]));
 });

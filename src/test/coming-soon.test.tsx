@@ -7,6 +7,7 @@ import {
   comingSoonPath,
   formatReleaseDate,
   parseComingSoonQuery,
+  requestedComingSoonPath,
   selectTitles,
 } from "@/lib/coming-soon";
 import { findTitles } from "@/lib/search";
@@ -30,6 +31,7 @@ vi.mock("next/form", () => ({
 import ComingSoonPage from "../app/product-type/coming-soon/page";
 import ComingSoonLoading from "../app/product-type/coming-soon/loading";
 import ComingSoonError from "../app/product-type/coming-soon/error";
+import { ComingSoonFailure } from "../components/coming-soon/ComingSoonCatalog";
 import MoviesPage from "../app/product-type/movies/page";
 import Home from "../app/page";
 
@@ -166,8 +168,63 @@ describe("coming soon page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Release Date ASC" }));
     expect(screen.getByRole("menuitemradio", { name: /Name A-Z/ })).toHaveAttribute("href", comingSoonPath(query, { orderby: "name", page: 1 }));
     expect(screen.getByRole("menu", { name: "Sort movies" }).className).toContain("motion-reduce:transition-none");
+    const sortButton = screen.getByRole("button", { name: "Release Date ASC" });
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("menu", { name: "Sort movies" })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(sortButton);
+    expect(document.querySelector('form')?.querySelector('input[name="page"]')).toBeNull();
+    expect(screen.getByRole("searchbox", { name: "Search titles" })).toHaveClass("min-w-0", "w-full");
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search genres" }), { target: { value: "zzz" } });
+    expect(screen.getByRole("checkbox", { name: "Comedy" })).toBeChecked();
+  });
+
+  it("drops a default year and an empty search from the address", () => {
+    const raw = { s: "", year: "1908-2026", orderby: "newest", page: "1", view: "grid" };
+    expect(requestedComingSoonPath(raw)).toBe("/product-type/coming-soon?s=&year=1908-2026&view=grid&orderby=newest&page=1".replace("s=&", ""));
+    expect(comingSoonPath(parseComingSoonQuery(raw))).toBe("/product-type/coming-soon");
+    expect(requestedComingSoonPath(raw)).not.toBe(comingSoonPath(parseComingSoonQuery(raw)));
+  });
+
+  it("keeps an invalid year and a page past the end distinct from a real empty catalog", async () => {
+    render(await ComingSoonPage({ searchParams: Promise.resolve({ year: "nope" }) }));
+    expect(screen.getByRole("heading", { name: "No coming soon movies found" })).toBeInTheDocument();
+    render(await ComingSoonPage({ searchParams: Promise.resolve({ year: "2010-1988" }) }));
+    expect(screen.getAllByRole("heading", { name: "No coming soon movies found" })).toHaveLength(2);
+    render(await ComingSoonPage({ searchParams: Promise.resolve({ page: "40" }) }));
+    expect(screen.getByRole("heading", { name: "No titles on this page" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "First page" })).toHaveAttribute("href", "/product-type/coming-soon");
+  });
+
+  it("keeps a selected genre visible while the genre search hides the others", async () => {
+    render(await ComingSoonPage({ searchParams: Promise.resolve({ genre: "Western" }) }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search genres" }), { target: { value: "zzz" } });
+    expect(screen.getByRole("checkbox", { name: "Western" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Western" }).closest("span")).not.toHaveClass("hidden");
+    expect(screen.getByRole("checkbox", { name: "Action" }).closest("span")).toHaveClass("hidden");
+  });
+
+  it("names a configured failure and does not fill it with sample titles", () => {
+    const query = parseComingSoonQuery({ s: "farm", orderby: "release-date-asc" });
+    render(
+      <ComingSoonFailure
+        query={query}
+        failure={{
+          code: "incompatible",
+          message: "The titles collection has no comingSoon field. The existing collection was left unchanged.",
+        }}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("no comingSoon field");
+    expect(screen.getByRole("link", { name: "Check again" })).toHaveAttribute("href", "/product-type/coming-soon?s=farm&orderby=release-date-asc");
+    expect(screen.getByText(/does not repair/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Coyote/ })).not.toBeInTheDocument();
+    render(
+      <ComingSoonFailure
+        query={parseComingSoonQuery({})}
+        failure={{ code: "unavailable", message: "The catalog did not respond. Sample titles were not substituted." }}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Try again" })).toHaveAttribute("href", "/product-type/coming-soon");
   });
 
   it("shows the empty recovery and the loading and retry states", async () => {
@@ -176,7 +233,10 @@ describe("coming soon page", () => {
     expect(screen.getByRole("link", { name: "Clear filters" })).toHaveAttribute("href", "/product-type/coming-soon");
     expect(screen.getByRole("link", { name: "Browse Coming Soon" })).toHaveAttribute("href", "/product-type/coming-soon");
     render(<ComingSoonLoading />);
-    expect(screen.getByRole("status")).toHaveTextContent("Updating coming soon movies...");
+    const loading = screen.getByRole("heading", { name: "Updating coming soon movies..." }).closest("section");
+    expect(loading).not.toBeNull();
+    expect(within(loading as HTMLElement).getByText("Format, genre, rating, and release year stay available when results return.")).toBeInTheDocument();
+    expect(within(loading as HTMLElement).getByRole("status")).toHaveTextContent("Applying your selected filters and sorting.");
     const reset = vi.fn();
     render(<ComingSoonError error={new Error("down")} reset={reset} />);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));

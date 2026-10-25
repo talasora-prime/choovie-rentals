@@ -22,14 +22,17 @@ import {
   visiblePages,
   type ComingSoonQuery,
 } from "@/lib/coming-soon";
+import type { CatalogFailureCode } from "@/lib/search";
 
 /** Page-local 1440 frame: 1328px content, not the shared max-w-6xl shell. */
 export const comingPageClass = "mx-auto w-[min(1328px,calc(100%-2rem))] py-10 sm:w-[min(1328px,calc(100%-3rem))] lg:py-12";
 
-const comingColumnsClass = "mt-8 grid gap-8 lg:grid-cols-[224px_minmax(0,1fr)]";
+const comingColumnsClass = "mt-8 grid gap-8 lg:grid-cols-[minmax(0,224px)_minmax(0,1fr)]";
 
 const comingCardGridClass =
-  "mt-6 grid grid-cols-2 gap-4 lg:max-[1355px]:grid-cols-4 min-[1356px]:grid-cols-[repeat(4,246.5px)] min-[1356px]:gap-x-[22px] min-[1356px]:gap-y-[34px]";
+  "mt-6 grid grid-cols-2 gap-4 lg:max-[1355px]:grid-cols-[repeat(4,minmax(0,1fr))] min-[1356px]:grid-cols-[repeat(4,minmax(0,246.5px))] min-[1356px]:gap-x-[22px] min-[1356px]:gap-y-[34px]";
+
+const fieldClass = "h-9 w-full min-w-0 max-w-full rounded-[var(--radius-btn)] border border-white/15 bg-night px-2 text-sm text-white";
 
 export function ComingSoonIntro() {
   return (
@@ -106,7 +109,7 @@ function FilterColumn({ query }: { query: ComingSoonQuery }) {
   const needle = genreQuery.trim().toLowerCase();
 
   return (
-    <Form key={formKey} action="/product-type/coming-soon" className="rounded-lg border border-line bg-panel p-4">
+    <Form key={formKey} action="/product-type/coming-soon" className="min-w-0 rounded-lg border border-line bg-panel p-4">
       <HiddenFields query={query} omit={["s", "formats", "genres", "ratings", "year", "page"]} />
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="text-sm font-medium">Filters</h2>
@@ -114,9 +117,9 @@ function FilterColumn({ query }: { query: ComingSoonQuery }) {
           Clear all
         </Link>
       </div>
-      <label className="mb-3 grid gap-1 text-xs text-muted">
+      <label className="mb-3 grid min-w-0 gap-1 text-xs text-muted" htmlFor="coming-soon-title-search">
         Search titles
-        <input type="search" name="s" defaultValue={query.s} className="h-9 rounded-[var(--radius-btn)] border border-white/15 bg-night px-2 text-sm text-white" />
+        <input id="coming-soon-title-search" type="search" name="s" size={1} defaultValue={query.s} className={fieldClass} />
       </label>
       <Group title="Format" open={formatOpen} onToggle={() => setFormatOpen((open) => !open)}>
         {FORMAT_OPTIONS.map((format) => (
@@ -130,7 +133,8 @@ function FilterColumn({ query }: { query: ComingSoonQuery }) {
           onChange={(event) => setGenreQuery(event.target.value)}
           placeholder="Search genres"
           aria-label="Search genres"
-          className="mb-1 h-9 w-full rounded-[var(--radius-btn)] border border-white/15 bg-night px-2 text-xs text-white"
+          size={1}
+          className="mb-1 h-9 w-full min-w-0 max-w-full rounded-[var(--radius-btn)] border border-white/15 bg-night px-2 text-xs text-white"
         />
         {genreQuery && (
           <button type="button" className="mb-1 text-xs font-medium text-gold" onClick={() => setGenreQuery("")}>
@@ -139,7 +143,8 @@ function FilterColumn({ query }: { query: ComingSoonQuery }) {
         )}
         {GENRE_OPTIONS.map((genre, index) => {
           const matches = !needle || genre.toLowerCase().includes(needle);
-          const hidden = !matches || (!genresExpanded && !needle && index >= GENRE_PREVIEW);
+          const selected = query.genres.includes(genre);
+          const hidden = !selected && (!matches || (!genresExpanded && !needle && index >= GENRE_PREVIEW));
           return (
             <span key={genre} className={hidden ? "hidden" : "block"}>
               <CheckOption name="genre" value={genre} checked={query.genres.includes(genre)} />
@@ -157,13 +162,15 @@ function FilterColumn({ query }: { query: ComingSoonQuery }) {
           <CheckOption key={rating} name="rating" value={rating} checked={query.ratings.includes(rating)} />
         ))}
       </Group>
-      <label className="mt-3 grid gap-2 text-sm font-medium">
+      <label className="mt-3 grid min-w-0 gap-2 text-sm font-medium" htmlFor="coming-soon-year">
         Release Year
         <input
+          id="coming-soon-year"
           name="year"
+          size={1}
           defaultValue={query.year || DEFAULT_YEAR}
           aria-label="Release year range"
-          className="h-10 bg-transparent text-sm font-medium text-gold outline-none"
+          className="h-10 w-full min-w-0 bg-transparent text-sm font-medium text-gold outline-none"
         />
       </label>
       <button type="submit" className="btn mt-4 w-full justify-center">
@@ -177,10 +184,17 @@ function FilterColumn({ query }: { query: ComingSoonQuery }) {
 function SortMenu({ query }: { query: ComingSoonQuery }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  function closeMenu(restoreFocus: boolean) {
+    setOpen(false);
+    if (restoreFocus) buttonRef.current?.focus();
+  }
   useEffect(() => {
     if (!open) return;
+    menuRef.current?.focus();
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") closeMenu(true);
     }
     function onPointer(event: MouseEvent) {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
@@ -195,8 +209,9 @@ function SortMenu({ query }: { query: ComingSoonQuery }) {
   return (
     <div className="relative" ref={rootRef}>
       <button
+        ref={buttonRef}
         type="button"
-        className="flex h-11 w-60 items-center justify-center rounded-[var(--radius-btn)] border border-line bg-navy px-4 text-sm font-medium"
+        className="flex h-11 w-full min-w-0 max-w-60 items-center justify-center rounded-[var(--radius-btn)] border border-line bg-navy px-4 text-sm font-medium sm:w-60"
         aria-expanded={open}
         aria-haspopup="menu"
         aria-controls="coming-soon-sort"
@@ -206,14 +221,16 @@ function SortMenu({ query }: { query: ComingSoonQuery }) {
       </button>
       {open && (
         <div
+          ref={menuRef}
           id="coming-soon-sort"
           role="menu"
+          tabIndex={-1}
           aria-label="Sort movies"
-          className="absolute right-0 z-20 mt-2 w-[280px] rounded-lg border-[1.5px] border-gold bg-navy p-3 shadow-[0_10px_14px_rgb(0_0_0/0.6)] motion-safe:transition motion-safe:duration-150 motion-reduce:transition-none"
+          className="absolute right-0 z-20 mt-2 w-[min(280px,calc(100vw-2rem))] rounded-lg border-[1.5px] border-gold bg-navy p-3 shadow-[0_10px_14px_rgb(0_0_0/0.6)] outline-none motion-safe:transition motion-safe:duration-150 motion-reduce:transition-none"
         >
           <div className="flex items-center justify-between">
             <p className="font-semibold text-gold">Sort movies</p>
-            <button type="button" aria-label="Close sort menu" className="grid size-11 place-items-center text-2xl leading-none" onClick={() => setOpen(false)}>
+            <button type="button" aria-label="Close sort menu" className="grid size-11 place-items-center text-2xl leading-none" onClick={() => closeMenu(true)}>
               ×
             </button>
           </div>
@@ -226,7 +243,7 @@ function SortMenu({ query }: { query: ComingSoonQuery }) {
                 aria-checked={selected}
                 href={comingSoonPath(query, { orderby: sort.id, page: 1 })}
                 className="mt-2 flex h-11 items-center rounded-[var(--radius-btn)] border border-white/15 px-4 text-sm"
-                onClick={() => setOpen(false)}
+                onClick={() => closeMenu(false)}
               >
                 <span className="flex-1">{sort.label}</span>
                 {selected && <span className="text-gold">✓</span>}
@@ -263,6 +280,18 @@ function ViewToggle({ query }: { query: ComingSoonQuery }) {
 
 function pageClass(current: boolean) {
   return `grid size-11 place-items-center rounded-[var(--radius-btn)] border text-xs ${current ? "border-gold bg-gold text-white" : "border-white/15 bg-navy text-white"}`;
+}
+
+function ResultsToolbar({ query }: { query: ComingSoonQuery }) {
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <p className="text-base">{genreLabel(query.genres)}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <SortMenu query={query} />
+        <ViewToggle query={query} />
+      </div>
+    </div>
+  );
 }
 
 function PaginationBar({ query, total }: { query: ComingSoonQuery; total: number }) {
@@ -329,10 +358,22 @@ function PaginationBar({ query, total }: { query: ComingSoonQuery; total: number
   );
 }
 
+function OutOfRange({ query }: { query: ComingSoonQuery }) {
+  return (
+    <div className="grid justify-items-center gap-4 rounded-lg border border-white/15 px-6 py-10 text-center" role="status">
+      <h2 className="text-[22px] font-semibold">No titles on this page</h2>
+      <p className="max-w-xl text-base text-white/70">This page is past the last result. The filters are unchanged.</p>
+      <Link href={comingSoonPath(query, { page: 1 })} className="btn justify-center">
+        First page
+      </Link>
+    </div>
+  );
+}
+
 function EmptyState({ query }: { query: ComingSoonQuery }) {
   const href = clearFiltersHref(query);
   return (
-    <div className="grid justify-items-center gap-4 rounded-lg border border-gold px-6 py-10 text-center">
+    <div className="grid justify-items-center gap-4 rounded-lg border border-gold px-6 py-10 text-center" role="status">
       <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true" className="text-gold">
         <circle cx="24" cy="24" r="12" fill="none" stroke="currentColor" strokeWidth="3" />
         <path d="M33 33 44 44" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
@@ -349,6 +390,32 @@ function EmptyState({ query }: { query: ComingSoonQuery }) {
       </div>
       <p className="text-xs text-muted">Clear filters to browse all coming soon movies.</p>
     </div>
+  );
+}
+
+export function ComingSoonFailure({
+  query,
+  failure,
+}: {
+  query: ComingSoonQuery;
+  failure: { code: CatalogFailureCode; message: string };
+}) {
+  const retry = comingSoonPath(query);
+  return (
+    <section className={comingPageClass}>
+      <ComingSoonIntro />
+      <div className="mt-8 rounded-lg border border-red-400/70 bg-red-950/40 px-6 py-5" role="alert">
+        <h2 className="text-xl font-semibold">Coming soon movies could not be loaded</h2>
+        <p className="mt-2 text-sm text-white/80">{failure.message}</p>
+        <p className="mt-2 text-sm text-white/80">Your filters are still in the address bar.</p>
+        <Link href={retry} className="btn mt-4 inline-flex">
+          {failure.code === "unavailable" ? "Try again" : "Check again"}
+        </Link>
+        {failure.code === "incompatible" ? (
+          <p className="mt-3 text-xs text-muted">Checking again reads the catalog. It does not repair or replace the index.</p>
+        ) : null}
+      </div>
+    </section>
   );
 }
 
@@ -390,22 +457,22 @@ export function ComingSoonCatalog({ query, items, total }: { query: ComingSoonQu
     <section className={comingPageClass}>
       <ComingSoonIntro />
       <div className={comingColumnsClass}>
-        <FilterColumn query={query} />
+        <div className="min-w-0">
+          <FilterColumn query={query} />
+        </div>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
-            <p>{countLabel}</p>
+            <p aria-live="polite">{countLabel}</p>
             <p>{showingLabel(total, query.page)}</p>
           </div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-base">{genreLabel(query.genres)}</p>
-            <div className="flex flex-wrap items-center gap-3">
-              <SortMenu query={query} />
-              <ViewToggle query={query} />
-            </div>
-          </div>
-          {items.length === 0 ? (
+          <ResultsToolbar query={query} />
+          {total === 0 ? (
             <div className="mt-6">
               <EmptyState query={query} />
+            </div>
+          ) : items.length === 0 ? (
+            <div className="mt-6">
+              <OutOfRange query={query} />
             </div>
           ) : query.view === "list" ? (
             <div className="mt-6 grid gap-6">

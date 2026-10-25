@@ -78,7 +78,7 @@ function ComingSoonCard({ title, layout }: { title: Title; layout: "grid" | "lis
     );
   }
   return (
-    <article className="grid content-start">
+    <article className="grid min-w-0 content-start">
       <Link href={`/product/${title.slug}`} className="block">
         {poster}
       </Link>
