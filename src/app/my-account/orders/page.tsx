@@ -4,6 +4,7 @@ import { getSessionMember } from "@/lib/account/member";
 import { listMemberOrders } from "@/lib/account/orders";
 import { dollars } from "@/lib/plans";
 import { AccountIcon } from "../account-icon";
+import { accountMotionClass } from "../ui";
 
 export default async function OrdersPage() {
   const member = await getSessionMember();
@@ -30,7 +31,7 @@ export default async function OrdersPage() {
             <p className="text-base leading-[26px]">No orders have been made yet.</p>
             <p className="text-sm leading-[23px] text-muted">Your order history will appear here after your first purchase.</p>
           </div>
-          <Link href="/product-type/movies" className="inline-flex h-11 items-center gap-2 text-sm font-medium text-gold">
+          <Link href="/product-type/movies" className={`inline-flex h-11 items-center gap-2 rounded-sm text-sm font-medium text-gold hover:text-[#feba55] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] ${accountMotionClass}`}>
             Browse products
             <AccountIcon name="arrow-right" />
           </Link>

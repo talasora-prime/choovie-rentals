@@ -14,5 +14,5 @@ export default async function CartPage() {
   if (!memberId) redirect("/my-account?next=/cart");
   const cart = await getCart(memberId, getRentalStore());
   if (cart.count === 0) return <EmptyCart />;
-  return <CartReview lines={cart.lines} count={cart.count} />;
+  return <CartReview memberId={memberId} lines={cart.lines} count={cart.count} />;
 }

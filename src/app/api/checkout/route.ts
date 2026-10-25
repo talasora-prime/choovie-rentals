@@ -1,6 +1,7 @@
 import { saveAddress } from "@/lib/account/addresses";
 import { resolveCartMemberId } from "@/lib/cart/member";
 import { assertServerOwnsPrice } from "@/lib/cart/price";
+import { getCart } from "@/lib/cart/service";
 import { CartError } from "@/lib/cart/types";
 import { isTestRentalStore, getRentalStore } from "@/lib/cart/store";
 import { placeOrder } from "@/lib/checkout/service";
@@ -53,6 +54,7 @@ export async function POST(request: Request) {
       delivery: body.delivery,
       termsAccepted: body.termsAccepted === true,
       notes: body.notes,
+      lineIds: body.lineIds,
     },
     getRentalStore(),
   );
@@ -64,12 +66,14 @@ export async function POST(request: Request) {
         error: result.error,
         code: result.code,
         ...(result.code === "payment_required" && "paymentIntentId" in result
-          ? { paymentIntentId: result.paymentIntentId, clientSecret: result.clientSecret }
+          ? { paymentIntentId: result.paymentIntentId, clientSecret: result.clientSecret, idempotencyKey: result.idempotencyKey }
           : {}),
       },
       { status },
     );
   }
+
+  const cartCount = (await getCart(memberId, getRentalStore())).count;
 
   if (!isTestRentalStore() && !result.replayed) {
     try {
@@ -80,5 +84,5 @@ export async function POST(request: Request) {
     }
   }
 
-  return Response.json({ order: result.order, replayed: result.replayed }, { status: result.replayed ? 200 : 201 });
+  return Response.json({ order: result.order, replayed: result.replayed, cartCount }, { status: result.replayed ? 200 : 201 });
 }

@@ -12,11 +12,6 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-vi.mock("next/font/google", () => ({
-  Inter: () => ({ variable: "font-auth-inter", className: "font-auth-inter" }),
-  Libre_Franklin: () => ({ variable: "font-auth-libre", className: "font-auth-libre" }),
-  Sora: () => ({ variable: "font-sora", className: "font-sora" }),
-}));
 
 import { AddPaymentForm, AddressForm, DetailsForm } from "../../app/my-account/account-forms";
 import { addressSavedNotice, AddressesView } from "../../app/my-account/addresses-view";
@@ -110,10 +105,8 @@ describe("registration", () => {
 
 describe("account dashboard", () => {
   it("shows empty orders, subscriptions, addresses, and payment methods", () => {
-    render(<DashboardView dashboard={emptyDashboard} />);
+    render(<DashboardView dashboard={emptyDashboard} logout={async () => {}} />);
     expect(screen.getByRole("heading", { name: "Hello, Ada." })).toBeInTheDocument();
-    expect(screen.queryByText("Not Ada?")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Log out" })).not.toBeInTheDocument();
     expect(screen.getByText("No orders have been made yet.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Browse products" })).toHaveAttribute("href", "/product-type/movies");
     expect(screen.getByText("You have no subscriptions.")).toBeInTheDocument();
@@ -133,6 +126,7 @@ describe("account dashboard", () => {
     if (!plan) throw new Error("fixture plan missing");
     render(
       <DashboardView
+        logout={async () => {}}
         dashboard={{
           ...emptyDashboard,
           orders: [{ id: "order-1", kind: "rental", status: "placed", shipped: false, totalCents: 0, createdAt: "2026-10-21T00:00:00.000Z" }],

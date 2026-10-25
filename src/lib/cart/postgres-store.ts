@@ -6,15 +6,28 @@ import { isCanonicalFormat } from "./types";
 import type { CheckoutPayment, PostalAddress, RentalOrder } from "@/lib/checkout/types";
 import type { RentalStore } from "./store";
 
-function isUniqueViolation(error: unknown): boolean {
+function errorChain(error: unknown): unknown[] {
   const seen = new Set<unknown>();
+  const chain: unknown[] = [];
   let current: unknown = error;
   while (current && typeof current === "object" && !seen.has(current)) {
     seen.add(current);
-    if ((current as { code?: string }).code === "23505") return true;
+    chain.push(current);
     current = (current as { cause?: unknown }).cause;
   }
-  return false;
+  return chain;
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return errorChain(error).some((item) => (item as { code?: string }).code === "23505");
+}
+
+class LinesMissing extends Error {
+  readonly selectionLinesMissing = true;
+}
+
+function isLinesMissing(error: unknown): boolean {
+  return errorChain(error).some((item) => (item as { selectionLinesMissing?: boolean }).selectionLinesMissing === true);
 }
 
 function address(value: unknown): PostalAddress {
@@ -184,6 +197,81 @@ export class PostgresRentalStore implements RentalStore {
       }
       throw error;
     }
+  }
+
+  async commitPlacedOrder(order: RentalOrder): Promise<RentalOrder | null> {
+    const ids = order.lines.map((line) => line.id);
+    if (ids.length === 0 || new Set(ids).size !== ids.length) return null;
+    try {
+      const saved = await db().transaction(async (tx) => {
+        const [existing] = await tx
+          .select({ id: rentalOrders.id })
+          .from(rentalOrders)
+          .where(and(eq(rentalOrders.memberId, order.memberId), eq(rentalOrders.idempotencyKey, order.idempotencyKey)))
+          .limit(1);
+        if (existing) return existing.id;
+        if (order.stripePaymentIntentId) {
+          const [samePayment] = await tx
+            .select({ id: rentalOrders.id })
+            .from(rentalOrders)
+            .where(eq(rentalOrders.stripePaymentIntentId, order.stripePaymentIntentId))
+            .limit(1);
+          if (samePayment) return samePayment.id;
+        }
+        const held = await tx
+          .select({ id: cartLines.id })
+          .from(cartLines)
+          .where(and(eq(cartLines.memberId, order.memberId), inArray(cartLines.id, ids)))
+          .for("update");
+        if (held.length !== ids.length) throw new LinesMissing("The selected discs are no longer all in the cart.");
+        await tx.insert(rentalOrders).values({
+          id: order.id,
+          memberId: order.memberId,
+          idempotencyKey: order.idempotencyKey,
+          shippingMethod: order.shippingMethod,
+          shippingCents: order.shippingCents,
+          totalCents: order.totalCents,
+          stripePaymentIntentId: order.stripePaymentIntentId ?? null,
+          status: "placed",
+          shipped: false,
+          emailSent: false,
+          billing: billingSnapshot(order.billing, order.notes),
+          delivery: order.delivery,
+          createdAt: new Date(order.createdAt),
+        });
+        await tx.insert(rentalOrderLines).values(
+          order.lines.map((line) => ({
+            orderId: order.id,
+            lineId: line.id,
+            slug: line.slug,
+            title: line.title,
+            format: line.format,
+            priceCents: 0,
+          })),
+        );
+        await tx.delete(cartLines).where(and(eq(cartLines.memberId, order.memberId), inArray(cartLines.id, ids)));
+        return order.id;
+      });
+      if (saved === order.id) return order;
+      return (await this.findOrder(order.memberId, order.idempotencyKey)) ?? (order.stripePaymentIntentId ? this.findOrderByPaymentIntent(order.memberId, order.stripePaymentIntentId) : null);
+    } catch (error) {
+      if (isLinesMissing(error)) return null;
+      if (!isUniqueViolation(error)) throw error;
+      const existing = await this.findOrder(order.memberId, order.idempotencyKey);
+      if (existing) return existing;
+      if (order.stripePaymentIntentId) return this.findOrderByPaymentIntent(order.memberId, order.stripePaymentIntentId);
+      throw error;
+    }
+  }
+
+  async findOrderedLineIds(memberId: string, lineIds: string[]): Promise<string[]> {
+    if (lineIds.length === 0) return [];
+    const rows = await db()
+      .select({ lineId: rentalOrderLines.lineId })
+      .from(rentalOrderLines)
+      .innerJoin(rentalOrders, eq(rentalOrderLines.orderId, rentalOrders.id))
+      .where(and(eq(rentalOrders.memberId, memberId), inArray(rentalOrderLines.lineId, lineIds)));
+    return rows.map((row) => row.lineId);
   }
 
   async listPayments(memberId: string): Promise<CheckoutPayment[]> {

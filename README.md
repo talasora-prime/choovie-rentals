@@ -16,8 +16,11 @@ Xam's server. **Payments are demo only** (Stripe test mode). It is not productio
 | Stripe Billing, test mode | The three monthly plans (`src/lib/stripe.ts` refuses live keys) |
 | Auth.js | Login, registration, password reset (`src/auth.ts`) |
 
-The look is Choovie's own: Poppins, background `#020017`, white text, gold `#C9953A` buttons with
-black labels and a 5px corner. The tokens are in `src/app/globals.css`.
+The look uses Choovie's Figma type: Sora for headings and navigation, Libre Franklin for body
+copy, and Inter on account and auth surfaces. Those three faces are local files under
+`public/figma/fonts/` (`sora-latin.woff2`, `libre-franklin-latin.woff2`, `inter-latin.woff2`),
+loaded with `next/font/local`. Night `#03002b`, white text, and gold `#ce9143` actions live in
+`src/app/globals.css`. No Google font request runs at build or runtime.
 
 ## Run it on your workstation
 
@@ -32,6 +35,9 @@ npm run db:seed                          # three plans and a sample catalog
 npm run search:index                     # load the sample catalog into Typesense
 npm run dev                              # http://localhost:3000, with hot reload
 ```
+
+`AUTH_SECRET` is required before auth routes work. The app does not ship an insecure default.
+Leave it only in `.env` (or a one-off process environment for a local preview). Do not commit it.
 
 Without `TYPESENSE_API_KEY`, pages read the sample catalog in `src/lib/catalog.ts`. With that key set,
 catalog reads use Typesense and do not create or fill the collection; run `npm run search:index` for a
@@ -119,24 +125,27 @@ migration that changes or drops data.
 
 ## The MVP cards and where they live
 
-Every card is on the Choovie Rentals board at planka.obsidian-shards.com. A page that isn't built yet
-shows its card name and its Done when line.
+Every card is on the Choovie Rentals board at planka.obsidian-shards.com. Backend readiness and
+the Figma presentation are separate. A designed page can still be waiting on search, payments,
+cart, or queue data.
 
-| Card | Route | State in this scaffold |
-| --- | --- | --- |
-| Framework and theme | `src/app/layout.tsx`, `globals.css` | Theme, stack and config in place |
-| Header, search, and footer | `src/components/SiteHeader.tsx`, `SiteFooter.tsx` | Built; live search suggestions to do |
-| Marketing homepage | `/` | Hero and featured titles |
-| Privacy and terms | `/privacy-policy`, `/terms-and-conditions` | Stub |
-| Movies catalog and filters | `/product-type/movies` | Grid, search and format filter on sample data |
-| Title detail | `/product/[slug]` | Facts and format choice; Add to cart to do |
-| Subscribe plans | `/subscribe` | The three plans; Stripe checkout to do |
-| Login and account | `/my-account` | Stub; Auth.js wired, `authorize()` to do |
-| Movie queue | `/movie-que` | Stub |
-| Cart and checkout | `/cart`, `/checkout` | Stub |
+| Card | Route | Backend | Presentation |
+| --- | --- | --- | --- |
+| Framework and theme | `src/app/layout.tsx`, `globals.css` | Theme, stack, and config in place | Local Sora, Libre Franklin, and Inter; Figma color and motion tokens |
+| Header, search, and footer | `src/components/SiteHeader.tsx`, `SiteFooter.tsx` | Search suggestions call the existing catalog API | Shared Figma shell, account, and cart entry |
+| Marketing homepage | `/` | No new catalog records | Editorial hero, featured crops, FAQ, and plan banner |
+| Privacy and terms | `/privacy-policy`, `/terms-and-conditions` | Legal prose unchanged | Designed legal layout |
+| Movies catalog and filters | `/product-type/movies` | Sample catalog, or Typesense after `search:index` | Filters, sort, and grid or list in the query string |
+| Shows and coming soon | `/product-type/tv-shows`, `/product-type/coming-soon` | No show or upcoming inventory yet | Designed empty states; no invented discs |
+| Title detail | `/product/[slug]` | Facts and format choice from the catalog | Figma detail layout; exact poster match or the missing-poster state |
+| Subscribe plans | `/subscribe` | The three plans; Stripe test checkout still to do | Plan frames and existing account destinations |
+| Login and account | `/my-account` | Auth.js login, registration, and password reset | Designed auth and dashboard; empty account data stays empty |
+| Movie queue | `/movie-que` | No queue API | Guest login prompt; no invented queue rows |
+| Cart and checkout | `/cart`, `/checkout` | No cart store and no payment on these routes | Designed empty cart; checkout stays closed |
+| FAQ | `/faq` | No new contact backend | Accordion and local FAQ images |
 
-After launch: Shows catalog (`/product-type/tv-shows`), Coming soon (`/product-type/coming-soon`),
-Digital downloads, and FAQ and contact form (`/faq`).
+Digital downloads remain unbuilt. Figma frames for a filled cart, a subscriber queue, and checkout
+are visual reference only until those backends exist.
 
 ## How we work
 
@@ -145,6 +154,3 @@ Digital downloads, and FAQ and contact form (`/faq`).
 - Move the card to In review when it meets its Done when line. QA checks it on staging.
 - Bugs go on the board as cards, with steps and a screenshot.
 - Never commit `.env` or any key. Never use a live Stripe key.
-
-
-
