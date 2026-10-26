@@ -4,6 +4,9 @@ import { featuredMovies } from "./featured-movies";
 
 export type Format = "4K UHD" | "Blu-Ray" | "Blu-Ray + Blu-Ray 3D" | "DVD";
 
+/** Show filters that are not cart formats and not values of the disc enum. */
+export const CATALOG_ONLY_FORMATS = ["SD on Blu-Ray"] as const;
+
 export type Title = {
   slug: string;
   name: string;
@@ -15,6 +18,8 @@ export type Title = {
   runtime: string;
   genres: string[];
   formats: Format[];
+  /** Filter labels such as SD on Blu-Ray. Omitted from the cart and from disc rows. */
+  catalogFormats?: string[];
   sound?: string;
   boutique?: string;
   director?: string;
@@ -318,6 +323,244 @@ export const titles: Title[] = [...featuredMovies,
   },
 ];
 
+function showDisc(input: {
+  slug: string;
+  name: string;
+  year: number;
+  rating: string;
+  synopsis: string;
+  poster: [string, string];
+  genres?: string[];
+  formats?: Format[];
+  catalogFormats?: string[];
+  runtime?: string;
+  related?: string[];
+}): Title {
+  return {
+    slug: input.slug,
+    name: input.name,
+    kind: "show",
+    year: input.year,
+    synopsis: input.synopsis,
+    rating: input.rating,
+    runtime: input.runtime ?? "",
+    genres: input.genres ?? ["Drama"],
+    formats: input.formats ?? [],
+    catalogFormats: input.catalogFormats,
+    poster: input.poster,
+    related: input.related,
+  };
+}
+
+// Sample discs, including bonus discs. A blank runtime is a disc the reference grid does not time.
+const showDiscs: Title[] = [
+  showDisc({
+    slug: "after-hours-unit-s4-d1",
+    name: "After Hours Unit - Season 4 - Disc 1",
+    year: 2026,
+    rating: "TV-MA",
+    synopsis: "The night desk opens a case that the day shift already closed.",
+    genres: ["Crime", "Drama"],
+    formats: ["4K UHD"],
+    poster: ["#3a1d6e", "#100818"],
+    related: ["after-hours-unit-s4-d2"],
+  }),
+  showDisc({
+    slug: "after-hours-unit-s4-d2",
+    name: "After Hours Unit - Season 4 - Disc 2",
+    year: 2026,
+    rating: "TV-MA",
+    runtime: "58m",
+    synopsis: "A second disc of the night desk's fourth season.",
+    genres: ["Crime", "Drama"],
+    formats: ["Blu-Ray + Blu-Ray 3D"],
+    poster: ["#2a1458", "#0c0618"],
+    related: ["after-hours-unit-s4-d1"],
+  }),
+  showDisc({
+    slug: "northline-s2-d1",
+    name: "Northline - Season 2 - Disc 1",
+    year: 2025,
+    rating: "TV-14",
+    synopsis: "A coastal town starts the season with a missing ferry and a quiet witness.",
+    genres: ["Drama", "Mystery"],
+    formats: ["4K UHD", "Blu-Ray"],
+    poster: ["#1a4a62", "#071018"],
+    related: ["northline-s2-d2", "northline-s2-d4-bonus"],
+  }),
+  showDisc({
+    slug: "northline-s2-d2",
+    name: "Northline - Season 2 - Disc 2",
+    year: 2025,
+    rating: "TV-14",
+    runtime: "46m",
+    synopsis: "The ferry case moves inland.",
+    genres: ["Drama", "Mystery"],
+    formats: ["Blu-Ray"],
+    poster: ["#164258", "#08141c"],
+    related: ["northline-s2-d1", "northline-s2-d3"],
+  }),
+  showDisc({
+    slug: "northline-s2-d3",
+    name: "Northline - Season 2 - Disc 3",
+    year: 2025,
+    rating: "TV-14",
+    synopsis: "A third disc of the second season, with no listed runtime.",
+    genres: ["Drama", "Mystery"],
+    formats: ["Blu-Ray"],
+    poster: ["#12384c", "#070f16"],
+    related: ["northline-s2-d2", "northline-s2-d4-bonus"],
+  }),
+  showDisc({
+    slug: "northline-s2-d4-bonus",
+    name: "Northline - Season 2 - Disc 4 (Bonus Features)",
+    year: 2025,
+    rating: "TV-14",
+    synopsis: "Interviews and deleted scenes from the second season. This bonus disc has no runtime.",
+    genres: ["Drama", "Mystery"],
+    formats: ["4K UHD"],
+    poster: ["#0e3044", "#050c12"],
+    related: ["northline-s2-d1", "northline-s2-d3"],
+  }),
+  showDisc({
+    slug: "northline-s1-d1",
+    name: "Northline - Season 1 - Disc 1",
+    year: 2024,
+    rating: "TV-MA",
+    runtime: "51m",
+    synopsis: "The first season starts on the harbor road.",
+    genres: ["Drama", "Mystery"],
+    formats: ["Blu-Ray"],
+    poster: ["#1b3a4a", "#0a1014"],
+    related: ["northline-s1-d2", "northline-s1-d3-bonus"],
+  }),
+  showDisc({
+    slug: "northline-s1-d2",
+    name: "Northline - Season 1 - Disc 2",
+    year: 2024,
+    rating: "TV-MA",
+    synopsis: "The second disc of the first season. Runtime is not listed.",
+    genres: ["Drama", "Mystery"],
+    formats: ["Blu-Ray"],
+    poster: ["#163240", "#080e12"],
+    related: ["northline-s1-d1", "northline-s1-d3-bonus"],
+  }),
+  showDisc({
+    slug: "northline-s1-d3-bonus",
+    name: "Northline - Season 1 - Disc 3 (Bonus Features)",
+    year: 2024,
+    rating: "TV-14",
+    synopsis: "Bonus features for the first season.",
+    genres: ["Drama"],
+    formats: ["DVD"],
+    poster: ["#243038", "#0c1014"],
+    related: ["northline-s1-d1"],
+  }),
+  showDisc({
+    slug: "glass-orchard-s1-d1",
+    name: "Glass Orchard - Season 1 - Disc 1",
+    year: 2023,
+    rating: "TV-MA",
+    synopsis: "A family orchard keeps a ledger the county has never seen.",
+    genres: ["Drama", "Thriller"],
+    formats: ["Blu-Ray"],
+    poster: ["#4a2030", "#14080c"],
+    related: ["glass-orchard-s1-d2-bonus"],
+  }),
+  showDisc({
+    slug: "glass-orchard-s1-d2-bonus",
+    name: "Glass Orchard - Season 1 - Disc 2 (Bonus Features)",
+    year: 2023,
+    rating: "TV-MA",
+    synopsis: "A bonus disc sold as SD on Blu-Ray. It has no listed runtime.",
+    genres: ["Drama"],
+    catalogFormats: ["SD on Blu-Ray"],
+    poster: ["#3a1828", "#10060c"],
+    related: ["glass-orchard-s1-d1"],
+  }),
+  showDisc({
+    slug: "paper-static-s3-d1",
+    name: "Paper Static - Season 3 - Disc 1",
+    year: 2022,
+    rating: "TV-MA",
+    runtime: "44m",
+    synopsis: "A late-night call-in show records one more season.",
+    genres: ["Comedy", "Drama"],
+    formats: ["DVD"],
+    poster: ["#4a3a18", "#141006"],
+    related: ["paper-static-s2-d1", "paper-static-s1-d1"],
+  }),
+  showDisc({
+    slug: "paper-static-s2-d1",
+    name: "Paper Static - Season 2 - Disc 1",
+    year: 2021,
+    rating: "TV-MA",
+    synopsis: "The second season of the call-in show. Runtime is not listed.",
+    genres: ["Comedy", "Drama"],
+    formats: ["Blu-Ray"],
+    poster: ["#3e3214", "#100e06"],
+    related: ["paper-static-s3-d1", "paper-static-s1-d1"],
+  }),
+  showDisc({
+    slug: "paper-static-s1-d1",
+    name: "Paper Static - Season 1 - Disc 1",
+    year: 2020,
+    rating: "TV-MA",
+    synopsis: "The first season. This disc has no listed runtime.",
+    genres: ["Comedy"],
+    formats: ["4K UHD"],
+    poster: ["#322814", "#0e0c06"],
+    related: ["paper-static-s2-d1"],
+  }),
+  showDisc({
+    slug: "low-tide-club-s1-d1",
+    name: "Low Tide Club - Season 1 - Disc 1",
+    year: 2018,
+    rating: "TV-PG",
+    runtime: "22m",
+    synopsis: "Four friends run a summer radio hour from a bait shop.",
+    genres: ["Comedy", "Family"],
+    formats: ["DVD"],
+    poster: ["#1a4a3a", "#071410"],
+  }),
+  showDisc({
+    slug: "scout-saturday-s2-d1",
+    name: "Scout Saturday - Season 2 - Disc 1",
+    year: 2006,
+    rating: "TV-Y7",
+    synopsis: "A weekend nature club. Runtime is not listed.",
+    genres: ["Family", "Adventure"],
+    formats: ["DVD"],
+    poster: ["#2a4a18", "#0c1408"],
+  }),
+  showDisc({
+    slug: "yard-birds-s1-d1",
+    name: "Yard Birds - Season 1 - Disc 1",
+    year: 1998,
+    rating: "TV-G",
+    synopsis: "A backyard bird count, told one disc at a time. No runtime is listed.",
+    genres: ["Family"],
+    formats: ["DVD"],
+    poster: ["#3a4a28", "#101408"],
+  }),
+  showDisc({
+    slug: "harbor-desk-s1-d1",
+    name: "Harbor Desk - Season 1 - Disc 1",
+    year: 1939,
+    rating: "TV-MA",
+    synopsis: "A restored early television drama. The disc has no listed runtime.",
+    genres: ["Drama"],
+    formats: ["Blu-Ray"],
+    poster: ["#2a2a32", "#0c0c10"],
+  }),
+];
+
+titles.push(...showDiscs);
+
+export function listedFormats(title: Pick<Title, "formats" | "catalogFormats">) {
+  return [...title.formats, ...(title.catalogFormats ?? [])];
+}
+
 export function findTitle(slug: string) {
   return titles.find((t) => t.slug === slug);
 }
@@ -325,6 +568,6 @@ export function findTitle(slug: string) {
 export function searchTitles(query: string, format?: string) {
   const q = query.trim().toLowerCase();
   return titles.filter(
-    (title) => (!q || title.name.toLowerCase().includes(q)) && (!format || title.formats.includes(format as Format)),
+    (title) => (!q || title.name.toLowerCase().includes(q)) && (!format || listedFormats(title).includes(format)),
   );
 }

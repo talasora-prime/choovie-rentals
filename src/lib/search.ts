@@ -1,5 +1,5 @@
 import Typesense from "typesense";
-import { findTitle, titles, type Format, type Title } from "./catalog";
+import { CATALOG_ONLY_FORMATS, findTitle, titles, type Format, type Title } from "./catalog";
 import {
   calendarReleaseDate,
   normalizeSort,
@@ -92,7 +92,7 @@ function titleDocuments() {
       name: title.name,
       kind: title.kind,
       year: title.year,
-      formats: title.formats,
+      formats: [...title.formats, ...(title.catalogFormats ?? [])],
       genres: title.genres,
       rating: title.rating,
       comingSoon: title.comingSoon === true,
@@ -160,16 +160,25 @@ export async function ensureTitlesIndexed(client: SearchClient = search()): Prom
   return "indexed";
 }
 
-function asFormats(values: unknown): Format[] {
-  if (!Array.isArray(values)) return [];
-  return values.filter((value): value is Format => typeof value === "string" && FORMATS.has(value));
+const CATALOG_FORMAT_LABELS = new Set<string>(CATALOG_ONLY_FORMATS);
+
+function splitFormats(values: unknown): { formats: Format[]; catalogFormats: string[] } {
+  if (!Array.isArray(values)) return { formats: [], catalogFormats: [] };
+  const formats: Format[] = [];
+  const catalogFormats: string[] = [];
+  for (const value of values) {
+    if (typeof value !== "string") continue;
+    if (FORMATS.has(value)) formats.push(value as Format);
+    else if (CATALOG_FORMAT_LABELS.has(value)) catalogFormats.push(value);
+  }
+  return { formats, catalogFormats };
 }
 
 function listedReleaseDate(value: unknown) {
   return typeof value === "string" ? calendarReleaseDate(value) : null;
 }
 
-type CollectionField = { name?: string };
+type CollectionField = { name?: string; sort?: boolean };
 
 function quoteFilter(value: string) {
   return `\`${value.replaceAll("`", "")}\``;
@@ -196,21 +205,32 @@ function filterClause(format: string | undefined, audience: Audience, options: T
       );
     }
     parts.push("comingSoon:=true");
-  } else if (audience === "movies" && fields.has("comingSoon")) {
-    parts.push("comingSoon:!=true");
+  } else if (audience === "shows") {
+    if (!fields.has("kind")) {
+      throw new CatalogError(
+        "incompatible",
+        "The titles collection has no kind field. The existing collection was left unchanged, so Shows cannot be filtered until that field is indexed.",
+      );
+    }
+    parts.push("kind:=show");
+    if (fields.has("comingSoon")) parts.push("comingSoon:!=true");
+  } else if (audience === "catalog" || audience === "movies") {
+    if (fields.has("comingSoon")) parts.push("comingSoon:!=true");
+    if (audience === "movies" && fields.has("kind")) parts.push("kind:!=show");
   }
   return parts.join(" && ");
 }
 
-function sortClause(orderby: string | undefined, query: string, fields: Set<string>) {
-  const tie = fields.has("slug") ? ",slug:asc" : "";
+function sortClause(orderby: string | undefined, query: string, fields: CollectionField[]) {
+  const names = fieldNames(fields);
+  const tie = fields.some((field) => field.name === "slug" && field.sort === true) ? ",slug:asc" : "";
   if (!orderby) return query.trim() ? undefined : "year:desc";
   const sort = normalizeSort(orderby);
   if (sort === "name") return `name:asc${tie}`;
   if (sort === "release-year-asc") return `year:asc${tie}`;
   if (sort === "release-date-asc" || sort === "release-date-desc") {
     const direction = sort === "release-date-asc" ? "asc" : "desc";
-    const key = fields.has("releaseOrdinal") ? "releaseOrdinal" : fields.has("releaseDate") ? "releaseDate" : "";
+    const key = names.has("releaseOrdinal") ? "releaseOrdinal" : names.has("releaseDate") ? "releaseDate" : "";
     if (!key) {
       throw new CatalogError(
         "incompatible",
@@ -228,6 +248,7 @@ function toTitle(document: Record<string, unknown> | undefined): Title | null {
   if (!slug || !name) return null;
   const known = findTitle(slug);
   if (known) return known;
+  const formats = splitFormats(document?.formats);
   return {
     slug,
     name,
@@ -237,7 +258,8 @@ function toTitle(document: Record<string, unknown> | undefined): Title | null {
     rating: typeof document?.rating === "string" ? document.rating : "",
     runtime: "",
     genres: Array.isArray(document?.genres) ? document.genres.filter((genre): genre is string => typeof genre === "string") : [],
-    formats: asFormats(document?.formats),
+    formats: formats.formats,
+    catalogFormats: formats.catalogFormats,
     sound: typeof document?.sound === "string" ? document.sound : "",
     boutique: typeof document?.boutique === "string" ? document.boutique : "",
     poster: NEUTRAL,
@@ -287,13 +309,14 @@ export async function findTitles(
   if (!info.num_documents) {
     throw new CatalogError("not-ready", "The titles collection has no documents. The read path did not load sample titles.");
   }
-  const fields = fieldNames(info.fields ?? []);
+  const schemaFields = info.fields ?? [];
+  const fields = fieldNames(schemaFields);
   const q = query.trim();
   const paging = Boolean(options.pageSize && options.pageSize > 0);
   const perPage = paging ? Math.min(250, Math.max(1, Math.floor(options.pageSize ?? size))) : size;
   const page = paging ? Math.max(1, Math.floor(options.page && Number.isFinite(options.page) ? options.page : 1)) : 1;
   const filterBy = filterClause(format, audience, options, fields);
-  const sortBy = sortClause(options.orderby, q, fields);
+  const sortBy = sortClause(options.orderby, q, schemaFields);
   try {
     const res = await api.collections(titlesCollection.name).documents().search({
       q: q || "*",
