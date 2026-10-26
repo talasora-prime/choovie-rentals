@@ -3,16 +3,16 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ChevronDown, ChevronUp, ChevronsUp, GripVertical, Info, ListPlus, X } from "lucide-react";
+import { ChevronDown, ChevronUp, GripVertical, Info, ListPlus, X } from "lucide-react";
 import type { Plan } from "@/lib/plans";
 import type { QueueLimits } from "@/lib/queue/limits";
 import { coveredQueueIndex } from "@/lib/queue/drag";
-import { shipmentGroups } from "@/lib/queue/limits";
-import { moveTo, moveToTop, remove } from "@/lib/queue/order";
+import { moveTo, remove } from "@/lib/queue/order";
 import { AddTitlesDialog } from "./AddTitlesDialog";
 import { QueueGuide } from "./QueueGuide";
 import { QueuePage } from "./QueuePage";
 import { QueuePoster } from "./QueuePoster";
+import { TitleDetailsDialog } from "./TitleDetailsDialog";
 import type { CatalogChoice, QueuePayload, QueueRow } from "./types";
 
 function kindLabel(kind: QueueRow["kind"]) {
@@ -74,6 +74,7 @@ export function QueueView({
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const [adding, setAdding] = useState(false);
+  const [previewSlug, setPreviewSlug] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const retry = useRef<(() => Promise<void>) | null>(null);
   const itemsRef = useRef(items);
@@ -311,7 +312,7 @@ export function QueueView({
     await commit(items, () => request("POST", { slug, format }), `${title?.name ?? "Title"} added to your queue.`);
   }
 
-  const groups = shipmentGroups(items, limits);
+  const preview = catalog.find((title) => title.slug === previewSlug) ?? null;
 
   return (
     <QueuePage>
@@ -324,13 +325,14 @@ export function QueueView({
         </p>
       ) : null}
       {error ? (
-        <div role="alert" className="grid gap-3 rounded-md border border-line bg-navy p-4">
-          <p>Your queue wasn&apos;t updated</p>
-          <div className="flex flex-wrap gap-3">
+        <div role="alert" className="grid gap-3 rounded-md border border-line bg-navy p-5">
+          <p className="text-lg font-semibold">Your queue wasn&apos;t updated</p>
+          <p className="text-sm text-muted">Your queue and order are unchanged. Retry or return to your queue.</p>
+          <div className="flex flex-wrap items-center gap-4">
             <button type="button" className="btn" onClick={() => void retry.current?.()}>
               Retry
             </button>
-            <button type="button" className="btn-outline" onClick={() => setError("")}>
+            <button type="button" className="text-sm font-semibold text-gold hover:text-gold-soft" onClick={() => setError("")}>
               Back to queue
             </button>
           </div>
@@ -344,11 +346,11 @@ export function QueueView({
             </span>
             <h2 className="text-2xl">Your queue starts with one title</h2>
             <p className="max-w-xl text-muted">Your Movie Queue is empty. Find something you&apos;d love to watch, then add it to start your list.</p>
-            <div className="flex flex-wrap items-center gap-4">
-              <button type="button" className="btn" onClick={() => setAdding(true)}>
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+              <button type="button" className="btn w-full justify-center sm:w-auto" onClick={() => setAdding(true)}>
                 Add your first title
               </button>
-              <Link href="/product-type/movies" className="font-semibold text-gold hover:text-gold-soft">
+              <Link href="/product-type/movies" className="text-center font-semibold text-gold hover:text-gold-soft">
                 Browse Movies
               </Link>
             </div>
@@ -358,122 +360,102 @@ export function QueueView({
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_336px]">
           <section className="grid gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
+            <div className="grid gap-1">
+              <div className="flex items-center justify-between gap-3">
                 <h2 className="text-lg">
                   {items.length} {items.length === 1 ? "title" : "titles"} · Priority order
                 </h2>
-                <p className="text-sm text-muted">Drag to reorder, or use the up and down arrows.</p>
+                <button type="button" className="btn shrink-0" onClick={() => setAdding(true)}>
+                  Add titles
+                </button>
               </div>
-              <button type="button" className="btn" onClick={() => setAdding(true)}>
-                Add titles
-              </button>
+              <p className="text-sm text-muted">Drag to reorder, or use the up and down arrows.</p>
             </div>
             {atLimit ? (
               <p role="status" className="rounded-md border border-gold/40 bg-navy px-4 py-3 text-sm text-gold-soft">
                 Queue limit reached
               </p>
             ) : null}
-            <div ref={listRef} className="queue-list relative grid gap-4 overflow-hidden rounded-md border border-line p-3">
-              {groups.map((batch) => (
-                <div key={batch.batch} className="grid gap-3">
-                  <h3 className="text-sm font-semibold text-muted">Shipping batch {batch.batch}</h3>
-                  {batch.orders.map((order) => (
-                    <div key={order.order} className="grid gap-3">
-                      <p className="text-sm text-gold">{order.order === 1 ? "Order 1 · Next shipment" : `Order ${order.order}`}</p>
-                      <ul className="grid gap-3">
-                        {order.titles.map((item) => {
-                          const index = items.findIndex((row) => row.discId === item.discId);
-                          const ids = items.map((row) => row.discId);
-                          return (
-                            <li
-                              key={item.discId}
-                              data-queue-id={item.discId}
-                              style={{ viewTransitionName: `queue-item-${item.discId}` }}
-                              className={`flex min-w-0 gap-4 rounded-md border bg-navy p-3 ${dragId === item.discId ? "queue-row-lift border-gold" : "border-line"}`}
+            <div ref={listRef} className="queue-list relative overflow-hidden rounded-md border border-line p-3">
+              <ul className="grid gap-3">
+                {items.map((item, index) => {
+                  const ids = items.map((row) => row.discId);
+                  return (
+                    <li
+                      key={item.discId}
+                      data-queue-id={item.discId}
+                      style={{ viewTransitionName: `queue-item-${item.discId}` }}
+                      className={`flex min-w-0 gap-3 rounded-md border bg-navy p-2.5 sm:gap-4 sm:p-3 ${dragId === item.discId ? "queue-row-lift border-gold" : "border-line"}`}
+                    >
+                      <QueuePoster item={item} className="h-28 w-[4.5rem] shrink-0 sm:h-[156px] sm:w-[104px]" />
+                      <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-semibold text-gold">Priority {item.position}</p>
+                          <button
+                            type="button"
+                            className="inline-flex h-8 shrink-0 cursor-grab touch-none items-center gap-1 px-1 text-sm text-muted active:cursor-grabbing"
+                            aria-label={`Drag ${item.name}`}
+                            onPointerDown={(event) => beginDrag(event, item.discId)}
+                          >
+                            <GripVertical size={16} aria-hidden="true" />
+                            Drag
+                          </button>
+                        </div>
+                        <p className="text-xs text-muted">{kindLabel(item.kind)}</p>
+                        <h3 className="text-lg leading-snug">
+                          {item.name}
+                          {item.year ? ` (${item.year})` : ""}
+                        </h3>
+                        <p className="text-sm text-muted">{[item.runtimeLabel, item.rating].filter(Boolean).join(" · ")}</p>
+                        <div className="mt-2 flex flex-nowrap gap-1.5 sm:gap-2">
+                          {index > 0 ? (
+                            <button
+                              type="button"
+                              className="grid size-8 shrink-0 place-items-center rounded-[4px] border border-line bg-night hover:border-gold sm:size-9"
+                              aria-label={`Move ${item.name} up`}
+                              onClick={() => void change(moveTo(ids, item.discId, index - 1), `Moved ${item.name} up.`)}
                             >
-                              <QueuePoster item={item} className="h-[156px] w-[104px] shrink-0" />
-                              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                                <p className="text-sm font-semibold text-gold">Priority {item.position}</p>
-                                <p className="text-xs text-muted">{kindLabel(item.kind)}</p>
-                                <h3 className="text-lg">
-                                  {item.name}
-                                  {item.year ? ` (${item.year})` : ""}
-                                </h3>
-                                <p className="text-sm text-muted">
-                                  {[item.runtimeLabel, item.rating, item.format].filter(Boolean).join(" · ")}
-                                </p>
-                                <div className="mt-2 flex flex-wrap gap-2">
-                                  {index > 0 ? (
-                                    <button
-                                      type="button"
-                                      className="grid h-11 w-11 place-items-center rounded-[4px] border border-line hover:border-gold"
-                                      aria-label={`Move ${item.name} up`}
-                                      onClick={() => void change(moveTo(ids, item.discId, index - 1), `Moved ${item.name} up.`)}
-                                    >
-                                      <ChevronUp size={18} aria-hidden="true" />
-                                    </button>
-                                  ) : null}
-                                  {index < items.length - 1 ? (
-                                    <button
-                                      type="button"
-                                      className="grid h-11 w-11 place-items-center rounded-[4px] border border-line hover:border-gold"
-                                      aria-label={`Move ${item.name} down`}
-                                      onClick={() => void change(moveTo(ids, item.discId, index + 1), `Moved ${item.name} down.`)}
-                                    >
-                                      <ChevronDown size={18} aria-hidden="true" />
-                                    </button>
-                                  ) : null}
-                                  {index > 0 ? (
-                                    <button
-                                      type="button"
-                                      className="grid h-11 w-11 place-items-center rounded-[4px] border border-line hover:border-gold"
-                                      aria-label={`Move ${item.name} to top`}
-                                      onClick={() => void change(moveToTop(ids, item.discId), `Moved ${item.name} to the top.`)}
-                                    >
-                                      <ChevronsUp size={18} aria-hidden="true" />
-                                    </button>
-                                  ) : null}
-                                  <button
-                                    type="button"
-                                    className="grid h-11 w-11 place-items-center rounded-[4px] border border-line hover:border-gold"
-                                    aria-label={`Remove ${item.name}`}
-                                    onClick={() =>
-                                      void commit(
-                                        rowsFromIds(items, remove(ids, item.discId)),
-                                        () => request("DELETE", { discId: item.discId }),
-                                        `Removed ${item.name}.`,
-                                      )
-                                    }
-                                  >
-                                    <X size={18} aria-hidden="true" />
-                                  </button>
-                                  <Link
-                                    href={`/product/${item.slug}`}
-                                    className="grid h-11 w-11 place-items-center rounded-[4px] border border-line hover:border-gold"
-                                    aria-label={`Details for ${item.name}`}
-                                  >
-                                    <Info size={18} aria-hidden="true" />
-                                  </Link>
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                className="inline-flex h-11 shrink-0 cursor-grab touch-none items-center gap-1 self-start px-2 text-sm text-muted active:cursor-grabbing"
-                                aria-label={`Drag ${item.name}`}
-                                onPointerDown={(event) => beginDrag(event, item.discId)}
-                              >
-                                <GripVertical size={16} aria-hidden="true" />
-                                Drag
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-              ))}
+                              <ChevronUp size={16} aria-hidden="true" />
+                            </button>
+                          ) : null}
+                          {index < items.length - 1 ? (
+                            <button
+                              type="button"
+                              className="grid size-8 shrink-0 place-items-center rounded-[4px] border border-line bg-night hover:border-gold sm:size-9"
+                              aria-label={`Move ${item.name} down`}
+                              onClick={() => void change(moveTo(ids, item.discId, index + 1), `Moved ${item.name} down.`)}
+                            >
+                              <ChevronDown size={16} aria-hidden="true" />
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="grid size-8 shrink-0 place-items-center rounded-[4px] border border-line bg-night hover:border-gold sm:size-9"
+                            aria-label={`Remove ${item.name}`}
+                            onClick={() =>
+                              void commit(
+                                rowsFromIds(items, remove(ids, item.discId)),
+                                () => request("DELETE", { discId: item.discId }),
+                                `Removed ${item.name}.`,
+                              )
+                            }
+                          >
+                            <X size={16} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="grid size-8 shrink-0 place-items-center rounded-[4px] border border-line bg-night hover:border-gold sm:size-9"
+                            aria-label={`Details for ${item.name}`}
+                            onClick={() => setPreviewSlug(item.slug)}
+                          >
+                            <Info size={16} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           </section>
           <aside className="grid gap-4">
@@ -489,7 +471,7 @@ export function QueueView({
                 </p>
               </div>
               <p className="text-sm">
-                In your queue: {items.length} of {limits.maxTitles} titles
+                {items.length} of {limits.maxTitles} discs · {orderCount} of {limits.ordersPerMonth} orders
               </p>
               <Link href="/my-account/subscriptions" className="btn-outline w-full justify-center">
                 Review plan limits
@@ -514,7 +496,24 @@ export function QueueView({
           </aside>
         </div>
       )}
-      <AddTitlesDialog catalog={catalog} queued={items} open={adding} onClose={() => setAdding(false)} onAdd={(slug, format) => void addTitle(slug, format)} />
+      <AddTitlesDialog
+        catalog={catalog}
+        queued={items}
+        open={adding}
+        onClose={() => setAdding(false)}
+        onAdd={(slug, format) => void addTitle(slug, format)}
+        onDetails={(slug) => setPreviewSlug(slug)}
+      />
+      <TitleDetailsDialog
+        title={preview}
+        queued={items}
+        open={preview !== null}
+        onClose={() => setPreviewSlug(null)}
+        onAdd={(slug, format) => {
+          setPreviewSlug(null);
+          void addTitle(slug, format);
+        }}
+      />
     </QueuePage>
   );
 }

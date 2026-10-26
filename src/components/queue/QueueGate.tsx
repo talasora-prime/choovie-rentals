@@ -23,10 +23,10 @@ export function QueueGate({ kind }: { kind: "login" | "subscribe" }) {
             <h2 className="text-2xl">Log in to access your Movie Queue</h2>
             <p className="max-w-xl text-muted">Log in to view your queue. An active subscription lets you add titles and put them in your preferred order.</p>
             <div className="flex flex-wrap gap-3">
-              <Link href={LOGIN_REDIRECT} className="btn w-fit">
+              <Link href={LOGIN_REDIRECT} className="btn w-full sm:w-fit">
                 Log in
               </Link>
-              <Link href={SUBSCRIBE_REDIRECT} className="btn-outline w-fit">
+              <Link href={SUBSCRIBE_REDIRECT} className="btn-outline w-full sm:w-fit">
                 View plans
               </Link>
             </div>
@@ -39,13 +39,13 @@ export function QueueGate({ kind }: { kind: "login" | "subscribe" }) {
 
   return (
     <QueuePage>
-      <section role="status" aria-label="Queue unavailable" className="grid content-start gap-4 rounded-md border border-line bg-navy p-6">
+      <section role="status" aria-label="Queue unavailable" className="grid justify-items-center gap-4 rounded-md border border-line bg-navy px-6 py-12 text-center">
         <LockMark />
         <h2 className="text-2xl">No active plan</h2>
         <p className="max-w-xl text-muted">
           Subscribe to a disc plan to add movies and shows, save your preferred order, and use your plan&apos;s disc allowance.
         </p>
-        <Link href={SUBSCRIBE_REDIRECT} className="btn w-fit">
+        <Link href={SUBSCRIBE_REDIRECT} className="btn w-full sm:w-auto">
           View subscription plans
         </Link>
       </section>

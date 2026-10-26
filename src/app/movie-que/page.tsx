@@ -83,6 +83,8 @@ export default async function Page() {
     formats: title.formats,
     poster: title.poster,
     posterSrc: title.posterSrc,
+    synopsis: title.synopsis,
+    genres: title.genres,
   }));
 
   return <QueueView plan={access.plan} limits={limitsForPlan(access.plan)} initialItems={items} catalog={catalog} />;

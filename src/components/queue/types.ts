@@ -25,6 +25,8 @@ export type CatalogChoice = {
   formats: Format[];
   poster: [string, string];
   posterSrc?: string;
+  synopsis?: string;
+  genres?: string[];
 };
 
 export type QueuePayload = {

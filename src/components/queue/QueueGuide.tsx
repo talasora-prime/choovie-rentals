@@ -6,7 +6,7 @@ const steps = [
 
 export function QueueGuide() {
   return (
-    <div className="grid gap-4 border-line lg:border-l lg:pl-6">
+    <div className="hidden gap-4 border-line lg:grid lg:border-l lg:pl-6">
       <h2 className="text-lg">How your queue works</h2>
       <ol className="grid gap-3 text-sm">
         {steps.map((step) => (

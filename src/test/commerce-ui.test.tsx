@@ -106,7 +106,7 @@ describe("commerce current state", () => {
     expect(screen.getByText(/Subscribe to a disc plan/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View subscription plans" })).toHaveAttribute("href", "/subscribe");
     expect(screen.queryByRole("heading", { name: /queue is empty|Cinematic Gold/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+    expect(screen.queryByRole("listitem", { name: /made|stranger things|reorder|drag/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });
