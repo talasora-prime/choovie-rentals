@@ -4,9 +4,9 @@ import type { Result } from "lighthouse";
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { FORMS, GENTLE_PAUSE_MS, PAGES, load, machine, pageUrl, saveSite, wait, type Form, type Measured, type Options, type Run } from "./common";
+import { FORMS, GENTLE_PAUSE_MS, PAGES, isBroken, load, machine, pageUrl, saveSite, wait, type Form, type Measured, type Options, type Run } from "./common";
 
-type Request = { resourceType?: string; transferSize?: number; url: string };
+type Request = { resourceType?: string; transferSize?: number; statusCode?: number; url: string };
 
 function numbers(lhr: Result): Run {
   const audit = (id: string) => {
@@ -45,6 +45,10 @@ async function measure(url: string, form: Form): Promise<Result> {
   const { stdout } = await promisify(execFile)(process.execPath, args, { env, maxBuffer: 2 ** 27, timeout: 120_000 });
   const lhr = JSON.parse(stdout) as Result;
   if (lhr.runtimeError) throw new Error(`${url}: ${lhr.runtimeError.message}`);
+  // A page without its styles and scripts is very fast. That must never count as a good result.
+  const details = lhr.audits["network-requests"]?.details as { items?: Request[] } | undefined;
+  const broken = details?.items?.find((r) => isBroken(url, r.url, r.resourceType, r.statusCode));
+  if (broken) throw new Error(`${url} is broken: ${broken.url} answered ${broken.statusCode}`);
   return lhr;
 }
 

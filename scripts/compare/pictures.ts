@@ -4,7 +4,7 @@ import { chromium, type Browser, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
-import { GENTLE_PAUSE_MS, PAGES, SIZES, WIDTHS, pageUrl, saveSite, wait, type AxeResult, type Options, type Width } from "./common";
+import { GENTLE_PAUSE_MS, PAGES, SIZES, WIDTHS, isBroken, pageUrl, saveSite, wait, type AxeResult, type Options, type Width } from "./common";
 
 const SCREENS = 2; // how many screens of the page a picture shows
 
@@ -55,9 +55,12 @@ async function onePage(browser: Browser, o: Options, name: string, url: string) 
   const context = await browser.newContext({ viewport: { width: 1440, height: SIZES[1440] }, reducedMotion: "reduce" });
   try {
     const page = await context.newPage();
+    const broken: string[] = [];
+    page.on("response", (r) => { if (isBroken(url, r.url(), r.request().resourceType(), r.status())) broken.push(`${r.url()} answered ${r.status()}`); });
     const response = await page.goto(url, { waitUntil: "load", timeout: 45_000 });
     const status = response?.status() ?? 0;
     if (status >= 400) throw new Error(`${url} answered ${status}`);
+    if (broken.length) throw new Error(`${url} is broken: ${broken[0]}`);
     const checks = {} as Record<Width, AxeResult>;
     let version = "";
     for (const width of [...WIDTHS].reverse()) {

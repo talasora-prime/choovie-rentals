@@ -73,6 +73,9 @@ export async function pageUrl(o: Options, path: string) {
   if (!answer.ok) throw new Error(`${url} answered ${answer.status}`);
   return answer.url;
 }
+/** A style, script or font of the site itself that did not arrive. */
+export const isBroken = (page: string, file: string, type = "", status = 0) =>
+  status >= 400 && /^(stylesheet|script|font)$/i.test(type) && new URL(file).origin === new URL(page).origin;
 export const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** Between two page loads on a site that is not ours. */
 export const GENTLE_PAUSE_MS = 8_000;

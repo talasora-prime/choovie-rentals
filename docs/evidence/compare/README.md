@@ -20,6 +20,7 @@ npm run compare -- --base https://choovie.example --note "What this build is"
 
 Pictures take about 15 seconds: pages run side by side. Speed takes about 3 minutes: 18 Lighthouse runs, one after the other, because
 two at once would disturb each other. Measure a **production build**, never `next dev`, and look at the load of the machine in the table.
+A page whose own styles, scripts or fonts are missing is refused, because a broken page measures very fast.
 Speed needs a Chromium from `npx playwright install chromium`.
 
 | File | What it is |
