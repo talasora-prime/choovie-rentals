@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CartIcon, UserIcon } from "./icons";
 import { Logo } from "./Logo";
 import type { HeaderState } from "./header-state";
-import { MainNav, MenuButton, QueueLink, SearchButton } from "./header-parts";
+import { DiscCount, MainNav, MenuButton, QueueLink, SearchButton } from "./header-parts";
 import "./site.css";
 
 export function SiteHeader({ state }: { state: HeaderState }) {
@@ -15,8 +15,8 @@ export function SiteHeader({ state }: { state: HeaderState }) {
           <SearchButton />
           <QueueLink known={state.queue} />
           {state.cart > 0 ? (
-            <Link href="/cart" prefetch={false} className="site-tool" aria-label={`Cart, ${state.cart} ${state.cart === 1 ? "disc" : "discs"}`}>
-              <CartIcon /><b className="site-count">{state.cart}</b>
+            <Link href="/cart" prefetch={false} className="site-tool">
+              <CartIcon /><i className="sr-only">Cart</i><DiscCount count={state.cart} />
             </Link>
           ) : null}
           <Link href="/my-account" prefetch={false} className="site-tool site-account">

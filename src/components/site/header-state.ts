@@ -22,7 +22,7 @@ export async function readHeaderState(): Promise<HeaderState> {
     return { signedIn: true, name: member.name?.trim() || member.username, queue: queue?.n ?? 0, cart };
   } catch (error) {
     // The page itself may still work, so the header must not take it down.
-    console.error("Header state could not be read", error);
+    console.error(`Header state could not be read: ${error instanceof Error ? error.message : "unknown error"}`);
     return VISITOR;
   }
 }

@@ -30,9 +30,9 @@ export function DiscCase({ title, format, sizes, priority }: { title: Pick<Title
 
 /**
  * Discs standing on a shelf. Those in `faceOut` (slugs) show their front, the others only their spine and turn to you when pointed at.
- * It scrolls sideways when it is wider than the screen. The first `priority` fronts load at once.
+ * It scrolls sideways when it is wider than the screen. `sizes` says how wide a front is shown. The first `priority` fronts load at once.
  */
-export function Shelf({ titles, faceOut, label, priority = 0 }: { titles: TitleCard[]; faceOut: ReadonlySet<string>; label: string; priority?: number }) {
+export function Shelf({ titles, faceOut, label, sizes, priority = 0 }: { titles: TitleCard[]; faceOut: ReadonlySet<string>; label: string; sizes: string; priority?: number }) {
   let fronts = 0;
   return (
     <div className="ui-shelf">
@@ -46,7 +46,7 @@ export function Shelf({ titles, faceOut, label, priority = 0 }: { titles: TitleC
                 <Spine name={title.name} format={title.discs[0]?.format ?? "Blu-Ray"} color={title.posterColor} />
                 {title.discLabel ? <span className="sr-only">, {title.discLabel}</span> : null}
                 {front ? (
-                  <Poster posterKey={title.posterKey} color={title.posterColor} alt="" sizes="(max-width: 800px) 200px, 22vw" priority={fronts <= priority} />
+                  <Poster posterKey={title.posterKey} color={title.posterColor} alt="" sizes={sizes} priority={fronts <= priority} />
                 ) : (
                   <span className="ui-peek" style={{ backgroundColor: title.posterColor }} aria-hidden="true"><img src={posterUrl(title.posterKey, 240)} alt="" width={240} height={360} loading="lazy" /></span>
                 )}

@@ -10,9 +10,7 @@ async function main() {
 
 main()
   .catch((error) => {
-    // A database error keeps its reason in `cause`; its own message is only the long query.
-    const reason = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-    console.error(`Search index not built: ${reason instanceof Error ? reason.message : reason}`);
+    console.error(`Search index not built: ${error instanceof Error ? error.message : error}`);
     process.exitCode = 1;
   })
   .finally(closeDb);

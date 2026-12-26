@@ -2,6 +2,7 @@ import { ComingSoonList, Decades, Hero, HowItWorks, NewOn4k, Plans, Returns, Sho
 import { readHome } from "@/components/home/data";
 import { pageMeta } from "@/lib/seo";
 import "@/components/home/home.css";
+import "@/components/plans/plans.css";
 
 export const metadata = pageMeta({ path: "/" });
 
