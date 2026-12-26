@@ -43,6 +43,7 @@ export default async function BoxPage({ params }: Props) {
     <>
       <StaffHead
         title={<>Box {box.number}</>}
+        trail={[{ href: "/staff/orders", label: "Orders" }]}
         action={inHouse ? <ButtonLink href={`/staff/boxes/${box.number}/slip`} prefetch={false}>Packing slip</ButtonLink> : null}
       >
         <BoxStatus status={box.status} returns={box.returns} /> <Link className="st-link" href={`/staff/members/${box.member.id}`} prefetch={false}>{box.member.name}</Link>

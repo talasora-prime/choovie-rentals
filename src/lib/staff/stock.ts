@@ -30,6 +30,13 @@ export const LOW_STOCK = 1;
 /** Copies on the shelf in the format that has the fewest. A title without a disc has none. */
 const fewest = sql`(select coalesce(min(n), 0) from (select count(c.id) filter (where c.status = 'available') as n from ${discs} d left join ${discCopies} c on c.disc_id = d.id where d.title_id = ${titles.id} group by d.id) s)`;
 
+const isLow = () => and(isOut(), eq(titles.hidden, false), sql`${fewest} <= ${LOW_STOCK}`)!;
+
+export async function countLow(): Promise<number> {
+  const [row] = await db().select({ n: count() }).from(titles).where(isLow());
+  return row?.n ?? 0;
+}
+
 export async function searchTitles(q: string, filter: TitleFilter, page: number, { format, lowFirst = false }: { format?: DiscFormat | null; lowFirst?: boolean } = {}): Promise<Page<TitleRow>> {
   const code = normalizeDiscCode(q);
   const matches = q ? or(ilike(titles.name, contains(q)), ilike(titles.slug, contains(q)), code ? hasCopy(eq(discCopies.code, code)) : undefined) : undefined;
@@ -40,7 +47,7 @@ export async function searchTitles(q: string, filter: TitleFilter, page: number,
     "coming-soon": comingSoonNow(),
     hidden: eq(titles.hidden, true),
     "none-left": and(isOut(), eq(titles.hidden, false), sql`not ${hasCopy(eq(discCopies.status, "available"))}`),
-    low: and(isOut(), eq(titles.hidden, false), sql`${fewest} <= ${LOW_STOCK}`),
+    low: isLow(),
     problems: hasCopy(inArray(discCopies.status, ["damaged", "lost"])),
     preview: exists(db().select({ one: sql`1` }).from(discs).where(and(eq(discs.titleId, titles.id), eq(discs.previewData, true)))),
   };

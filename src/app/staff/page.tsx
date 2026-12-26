@@ -1,115 +1,142 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { MissingDiscs } from "@/components/staff/MissingDiscs";
-import { StaffHead, Table } from "@/components/staff/parts";
-import { EmptyState, Notice } from "@/components/ui/Notice";
-import { requireStaff } from "@/lib/staff/access";
-import { boxesFor, boxesWithMissingDiscs, failedRenewals, ordersWithoutPlan, readToday, type ShortBox } from "@/lib/staff/boxes";
-import { dayText, timeText } from "@/lib/staff/format";
+import type { ReactNode } from "react";
+import { AlertIcon, CardIcon, ChevronIcon, FeeIcon, LabelIcon, MailFailedIcon, type StaffIcon } from "@/components/staff/icons";
+import { BOX_ICON } from "@/components/staff/labels";
+import { OrdersChart } from "@/components/staff/OrdersChart";
+import { StaffHead, Status } from "@/components/staff/parts";
+import { EmptyState } from "@/components/ui/Notice";
 import { now } from "@/lib/clock";
-import { PURCHASE_DAY } from "@/lib/rentals/rules";
+import { requireStaff } from "@/lib/staff/access";
+import { boxesFor, failedRenewals, firstBox, ordersWithoutPlan, readToday, type Today } from "@/lib/staff/boxes";
+import { readFacts, RENEWAL_DAYS } from "@/lib/staff/facts";
+import { dayText, shortTime } from "@/lib/staff/format";
+import { latestLog, type LogRow } from "@/lib/staff/log";
+import { logSentence } from "@/lib/staff/log-words";
+import { tasksFor, type Task, type TaskSign } from "@/lib/staff/tasks";
 
 export const metadata: Metadata = { title: "Today" };
 
-type Task = { n: number; what: string; why: string; href: string };
+const SIGNS: Record<TaskSign, StaffIcon> = {
+  job: AlertIcon, email: MailFailedIcon, card: CardIcon, label: LabelIcon, fee: FeeIcon,
+  ready: BOX_ICON.ready, packed: BOX_ICON.packed, waiting: BOX_ICON.open, returning: BOX_ICON.returning, arriving: BOX_ICON.delivered, missing: BOX_ICON.missing,
+};
+/** So many boxes or members are named in one line. */
+const NAMED = 4;
 
 export default async function TodayPage() {
   await requireStaff();
-  const [today, newLabels, lost, missing, stuck, renewals] = await Promise.all([readToday(), boxesFor("newLabels"), boxesFor("lostReturns"), boxesWithMissingDiscs(), ordersWithoutPlan(), failedRenewals()]);
-  const tasks: Task[] = [
-    { n: today.ready, what: "Boxes to pack", why: "Priority Mail first, then the longest wait", href: "/staff/orders" },
-    { n: today.packed, what: "Boxes to ship", why: "Packed, waiting for a USPS label", href: "/staff/orders?view=packed" },
-    { n: today.singleRequests, what: "Members who want one order shipped alone", why: "They don't want to wait for order 2", href: "/staff/orders?view=waiting" },
-    { n: today.arriving, what: "Boxes that may have arrived", why: "Check them at USPS and tick them in the list. The return date counts from that day", href: "/staff/orders?view=out" },
-    { n: today.returning, what: "Boxes on their way back", why: "Check the discs in when they arrive", href: "/staff/check-in" },
-    { n: today.pendingFees, what: "Fees to decide", why: "Nothing is charged until you approve it", href: "/staff/fees" },
-    { n: today.failedFees, what: "Fees that could not be charged", why: "Try again, or waive them", href: "/staff/fees?view=failed" },
-    { n: today.failedEmails, what: "Emails that could not be sent", why: "The member has not heard from us", href: "/staff/emails?view=failed" },
-  ].filter((task) => task.n > 0);
-  const quiet: [string, number, string][] = [
-    ["Waiting for order 2", today.waiting, "/staff/orders?view=waiting"], ["With members", today.out, "/staff/orders?view=out"], ["Past the return date", today.overdue, "/staff/orders?view=overdue"],
-  ];
+  const at = now();
+  const [today, ready, packed, newLabels, lost, stuck, renewals, facts, latest] = await Promise.all([
+    readToday(at), firstBox("ready", at), firstBox("packed", at), boxesFor("newLabels", at), boxesFor("lostReturns", at), ordersWithoutPlan(), failedRenewals(at), readFacts(at), latestLog(8),
+  ]);
+  const tasks = tasksFor({ today, first: { ready, packed }, newLabels, lost, stuck, renewals });
+  const { orders, members, discs } = facts;
+  const placed = (days: number) => orders.slice(-days).reduce((sum, { n }) => sum + n, 0);
   return (
     <>
-      <StaffHead title="Today">{dayText(now())}, Milwaukee time</StaffHead>
-      {today.job.late ? (
-        <Notice tone="warn" title="The daily job is late" action={<Link className="st-link" href="/staff/jobs">Open jobs</Link>}>
-          {today.job.last ? `It last finished on ${timeText(today.job.last)}.` : "It has not run yet."} Reminders, renewals and fees wait for it.
-        </Notice>
-      ) : null}
+      <StaffHead title="Today">{dayText(at)}, Milwaukee time</StaffHead>
       {tasks.length ? (
-        <ul className="st-tasks">
-          {tasks.map(({ n, what, why, href }) => (
-            <li key={what}><Link href={href} prefetch={false}><b>{n}</b><span><strong>{what}</strong><small>{why}</small></span><span aria-hidden="true">Open</span></Link></li>
-          ))}
-        </ul>
+        <>
+          <h2 className="sr-only">Needs you now</h2>
+          <ul className="st-tasks">{tasks.map((task, index) => <TaskLine key={task.key} task={task} first={index === 0} />)}</ul>
+        </>
       ) : (
         <EmptyState title="Nothing to do right now">New boxes show up here as soon as both orders are in.</EmptyState>
       )}
-      <Boxes title="Send a new return label" boxes={newLabels}>No USPS scan by day 28. Make a label, email it to the member and note its number on the box page.</Boxes>
-      <Boxes title="Scanned, but never arrived" boxes={lost}>USPS scanned these returns, but the discs are not here 60 days after delivery. Look for them, then decide on the box page.</Boxes>
-      {missing.length ? (
-        <>
-          <h2 className="st-h2">Discs missing from a return</h2>
-          <p className="st-dim">The box is here, these discs are not. Look on the shelf and in the packaging first. The member is reminded by email, and from day {PURCHASE_DAY} each disc is a fee for you to decide.</p>
-          <MissingDiscs rows={missing} />
-          {today.missing > missing.length ? <p><Link className="st-link" href="/staff/orders?view=missing" prefetch={false}>All {today.missing} boxes</Link></p> : null}
-        </>
-      ) : null}
-      {stuck.length ? (
-        <>
-          <h2 className="st-h2">Order 1 waits, but order 2 cannot come</h2>
-          <p className="st-dim">The plan is paused or has ended. Ask the member, then ship order 1 alone or cancel it on the box page.</p>
-          <Table label="Orders without a running plan" head={["Box", "Member", "Plan", "Since"]}>
-            {stuck.map((box) => (
-              <tr key={box.id}>
-                <td><Link className="st-link st-num" href={`/staff/boxes/${box.number}`}>{box.number}</Link></td>
-                <td><Link className="st-link" href={`/staff/members/${box.memberId}`} prefetch={false}>{box.member}</Link></td>
-                <td>{box.plan === "paused" ? "Paused" : "Ended"}</td>
-                <td>{dayText(box.openedAt)}</td>
-              </tr>
-            ))}
-          </Table>
-        </>
-      ) : null}
-      {renewals.length ? (
-        <>
-          <h2 className="st-h2">Plans that could not be renewed</h2>
-          <Table label="Failed renewals" head={["Member", "Tries", "Next"]}>
-            {renewals.map((row) => (
-              <tr key={row.memberId}>
-                <td><Link className="st-link" href={`/staff/members/${row.memberId}`}>{row.member}</Link></td>
-                <td className="st-num">{row.tries}</td>
-                <td>{row.givenUp ? "No more tries. The member can pay in My Account." : "Tried again tomorrow"}</td>
-              </tr>
-            ))}
-          </Table>
-        </>
-      ) : null}
-      <h2 className="st-h2">Boxes out</h2>
-      <ul className="st-row items-baseline">
-        {quiet.map(([what, n, href]) => <li key={what}><Link className="st-link" href={href} prefetch={false}>{what}: {n}</Link></li>)}
-        {today.openIssues ? <li className="st-dim">Free replacements still to send: {today.openIssues}. They are packed with the member&apos;s next box.</li> : null}
-      </ul>
+
+      <h2 className="st-h2">Where the boxes are</h2>
+      <Flow today={today} />
+
+      <div className="st-facts-grid">
+        <Part title="Orders" className="st-span">
+          <Numbers rows={[["Last 7 days", placed(7)], ["Last 30 days", placed(30)]]} wide />
+          <OrdersChart days={orders} />
+        </Part>
+        <Part title="Members with a plan" more={["All members", "/staff/members?show=active"]}>
+          <Numbers
+            rows={[
+              ...members.plans.map(({ name, members: n }): [string, number] => [name, n]), ["All plans", members.total, "total"],
+              ["Paused now", members.paused], ["End after this month", members.ending], [`Renew in the next ${RENEWAL_DAYS} days`, members.renewing],
+            ]}
+          />
+          {members.preview ? <p className="st-note">{members.preview === members.total ? "All of them are" : `${members.preview} of them ${members.preview === 1 ? "is" : "are"}`} preview plans, without a card.</p> : null}
+        </Part>
+        <Part title="Latest activity" className="st-span" more={["All activity", "/staff/log"]}>
+          {latest.length ? <ol className="st-latest">{latest.map((row) => <Latest key={row.id} row={row} at={at} />)}</ol> : <p className="st-dim">Every change staff and jobs make appears here.</p>}
+        </Part>
+        <Part title="Discs" more={["Titles that run low", "/staff/titles?show=low"]}>
+          <Numbers
+            rows={[
+              ["On the shelf", discs.shelf], ["Kept for orders here", discs.reserved], ["With members", discs.out], ["Damaged or lost", discs.broken],
+              ["Titles with 1 copy or none left", discs.low], ...(today.openIssues ? [["Free replacements to send", today.openIssues] as [string, number]] : []),
+            ]}
+          />
+          {discs.preview ? <p className="st-note">{discs.preview.toLocaleString("en-US")} of these copies are preview data, not real stock yet.</p> : null}
+        </Part>
+      </div>
     </>
   );
 }
 
-function Boxes({ title, boxes, children }: { title: string; boxes: ShortBox[]; children: string }) {
-  if (boxes.length === 0) return null;
+function TaskLine({ task: { sign, tone, title, why, button, href, about = [] }, first }: { task: Task; first: boolean }) {
+  const Sign = SIGNS[sign];
   return (
-    <>
-      <h2 className="st-h2">{title}</h2>
-      <p className="st-dim">{children}</p>
-      <Table label={title} head={["Box", "Member", "Delivered"]}>
-        {boxes.map((box) => (
-          <tr key={box.id}>
-            <td><Link className="st-link st-num" href={`/staff/boxes/${box.number}`}>{box.number}</Link></td>
-            <td>{box.member}</td>
-            <td>{box.deliveredAt ? dayText(box.deliveredAt) : ""}</td>
-          </tr>
-        ))}
-      </Table>
-    </>
+    <li data-tone={tone}>
+      <Sign size={24} />
+      <div>
+        <strong>{title}</strong>
+        <p>{why}</p>
+        {about.length > 1 ? (
+          <ul>
+            {about.slice(0, NAMED).map((one) => <li key={one.href}><Link href={one.href} prefetch={false}>{one.label}</Link></li>)}
+            {about.length > NAMED ? <li>and {about.length - NAMED} more</li> : null}
+          </ul>
+        ) : null}
+      </div>
+      <Link href={href} prefetch={false} className={`ui-btn ui-btn-sm ${first ? "ui-btn-primary" : "ui-btn-secondary"}`}><span>{button}</span><span className="sr-only">: {title}</span><ChevronIcon size={22} /></Link>
+    </li>
   );
 }
+
+function Flow({ today }: { today: Today }) {
+  const steps: { icon: StaffIcon; n: number; name: string; view: string; note?: ReactNode }[] = [
+    { icon: BOX_ICON.open, n: today.waiting, name: "Waiting for order 2", view: "waiting" },
+    { icon: BOX_ICON.ready, n: today.ready, name: "To pack", view: "ready", note: today.priority ? `${today.priority} Priority Mail` : null },
+    { icon: BOX_ICON.packed, n: today.packed, name: "To ship", view: "packed" },
+    { icon: BOX_ICON.delivered, n: today.out, name: "With members", view: "out", note: today.overdue ? <Status tone="bad">{today.overdue} overdue</Status> : null },
+    { icon: BOX_ICON.returning, n: today.returning, name: "Coming back", view: "returning" },
+    { icon: BOX_ICON.missing, n: today.missing, name: "Missing discs", view: "missing" },
+  ];
+  return (
+    <ul className="st-flow">
+      {steps.map(({ icon: Icon, n, name, view, note }) => (
+        <li key={view}><Link href={`/staff/orders?view=${view}`} prefetch={false} data-none={n === 0 ? "" : undefined}><span><Icon size={22} /><b>{n}</b></span> {name}{note ? <small> {note}</small> : null}</Link></li>
+      ))}
+    </ul>
+  );
+}
+
+function Part({ title, more, className, children }: { title: string; more?: [label: string, href: string]; className?: string; children: ReactNode }) {
+  return (
+    <section className={className}>
+      <h2 className="st-h2">{title}</h2>
+      {children}
+      {more ? <p><Link className="st-link" href={more[1]} prefetch={false}>{more[0]}</Link></p> : null}
+    </section>
+  );
+}
+
+const Numbers = ({ rows, wide = false }: { rows: [name: string, n: number, look?: "total"][]; wide?: boolean }) => (
+  <dl className={wide ? "st-numbers st-numbers-wide" : "st-numbers"}>{rows.map(([name, n, look]) => <div key={name} data-look={look}><dt>{name}</dt><dd>{n.toLocaleString("en-US")}</dd></div>)}</dl>
+);
+
+const Latest = ({ row, at }: { row: LogRow; at: Date }) => (
+  <li>
+    <div>
+      {logSentence(row.action, row.data)}
+      {row.link ? <> <Link href={row.link.href} prefetch={false}>{row.link.label}<ChevronIcon size={14} /></Link></> : null}
+    </div>
+    <small>{row.who ?? "Scheduled job"}, {shortTime(row.at, at)}</small>
+  </li>
+);

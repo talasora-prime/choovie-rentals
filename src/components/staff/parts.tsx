@@ -3,12 +3,21 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
+import { ChevronIcon, type StaffIcon } from "./icons";
 import { code128 } from "@/lib/staff/barcode";
 import { listHref, one, type Page, type Search } from "@/lib/staff/paging";
 
-export function StaffHead({ title, children, action }: { title: ReactNode; children?: ReactNode; action?: ReactNode }) {
+export type Crumb = { href: string; label: string };
+
+/** `trail`: the pages above this one, the highest first. */
+export function StaffHead({ title, children, action, trail = [] }: { title: ReactNode; children?: ReactNode; action?: ReactNode; trail?: Crumb[] }) {
   return (
     <div className="st-head">
+      {trail.length ? (
+        <nav aria-label="Where you are" className="st-trail st-noprint">
+          <ol>{trail.map(({ href, label }) => <li key={href}><Link href={href} prefetch={false}>{label}</Link><ChevronIcon size={16} /></li>)}</ol>
+        </nav>
+      ) : null}
       <h1>{title}</h1>
       {action}
       {children ? <p>{children}</p> : null}
@@ -17,7 +26,10 @@ export function StaffHead({ title, children, action }: { title: ReactNode; child
 }
 
 export type Tone = "plain" | "good" | "warn" | "bad";
-export const Status = ({ tone = "plain", children }: { tone?: Tone; children: ReactNode }) => <span className={`st-status st-status-${tone}`}>{children}</span>;
+/** `icon` stands in the place of the dot, for a state that has a sign of its own. */
+export const Status = ({ tone = "plain", icon: Icon, children }: { tone?: Tone; icon?: StaffIcon; children: ReactNode }) => (
+  <span className={`st-status st-status-${tone}${Icon ? " st-status-sign" : ""}`}>{Icon ? <Icon size={18} /> : null}{children}</span>
+);
 
 /** Filter tabs. The choice lives in the URL under `name`; the first tab is the plain address. */
 export function Tabs({ path, search, name, current, tabs }: { path: string; search: Search; name: string; current: string; tabs: { value: string; label: string; count?: number }[] }) {

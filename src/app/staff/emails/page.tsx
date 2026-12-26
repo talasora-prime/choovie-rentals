@@ -24,7 +24,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
   const list = await listEmails(show, kind, q, pageOf(search));
   return (
     <>
-      <StaffHead title="Emails" />
+      <StaffHead title="Emails">Every email the shop wrote, newest first, and whether it went out.</StaffHead>
       <PreviewLine />
       <form action={PATH} role="search" aria-label="Emails" className="st-search">
         {show === "all" ? null : <input type="hidden" name="show" value={show} />}

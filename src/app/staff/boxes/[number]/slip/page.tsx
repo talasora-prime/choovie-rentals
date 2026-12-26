@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/staff/PrintButton";
 import { Slip } from "@/components/staff/Slip";
@@ -16,8 +15,7 @@ export default async function SlipPage({ params }: { params: Promise<{ number: s
   return (
     <>
       <div className="st-noprint">
-        <StaffHead title={`Slip for box ${box.number}`} action={<PrintButton>Print slip</PrintButton>} />
-        <p><Link className="st-link" href={`/staff/boxes/${box.number}`}>Back to box {box.number}</Link></p>
+        <StaffHead title={`Slip for box ${box.number}`} trail={[{ href: "/staff/orders", label: "Orders" }, { href: `/staff/boxes/${box.number}`, label: `Box ${box.number}` }]} action={<PrintButton>Print slip</PrintButton>} />
       </div>
       <Slip box={box} />
     </>

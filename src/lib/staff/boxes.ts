@@ -1,5 +1,5 @@
 // What the staff pages read about boxes. Changes are in src/lib/rentals/fulfilment.ts.
-import { and, asc, count, countDistinct, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, ilike, inArray, isNotNull, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, boxes, discCopies, discIssues, emailOutbox, fees, jobRuns, rentalOrderLines, rentalOrders, subscriptions, users } from "@/db/schema";
 import type { DiscFormat } from "@/lib/catalog/types";
@@ -51,6 +51,10 @@ const ORDER: Record<BoxListView, SQL[]> = {
   closed: [desc(boxes.closedAt), desc(boxes.number)],
 };
 
+/** Another box of this member is past its return date. */
+const memberPaused = (at: Date) => sql<boolean>`exists (select 1 from boxes late where late.member_id = boxes.member_id and ((late.status = 'delivered' and late.return_scanned_at is null) or ${partlyBack("late")})
+  and (late.shipped_at at time zone 'America/Chicago')::date >= ${RETURN_WINDOW_STARTS}::date and (late.delivered_at at time zone 'America/Chicago')::date < ${shopDay(at)}::date - ${RETURN_DAY}::int)`;
+
 export type BoxRow = {
   id: string; number: number; status: string; memberId: string; member: string; email: string; plan: string; service: string;
   orders: number; discs: number; packed: number; settled: number;
@@ -70,8 +74,7 @@ export async function listBoxes(view: BoxListView, q: string, page: number, at: 
       box: boxes, lastArrivalAt: lastArrival, name: users.name, username: users.username, email: users.email,
       orders: sql<number>`(select count(*) from ${rentalOrders} o where o.box_id = ${boxes.id} and o.status = 'placed')`.mapWith(Number),
       discs: lines(sql`true`), packed: lines(sql`l.packed_at is not null`), settled: lines(sql`l.condition is not null`),
-      paused: sql<boolean>`exists (select 1 from boxes late where late.member_id = ${boxes.memberId} and ((late.status = 'delivered' and late.return_scanned_at is null) or ${partlyBack("late")})
-        and (late.shipped_at at time zone 'America/Chicago')::date >= ${RETURN_WINDOW_STARTS}::date and (late.delivered_at at time zone 'America/Chicago')::date < ${shopDay(at)}::date - ${RETURN_DAY}::int)`,
+      paused: memberPaused(at),
     })
     .from(boxes)
     .innerJoin(users, eq(users.id, boxes.memberId))
@@ -87,6 +90,12 @@ export async function listBoxes(view: BoxListView, q: string, page: number, at: 
   );
 }
 
+/** The box to take first from the list: the same one as its "Start" button. A box of a member whose shipping is paused only when there is no other. */
+export async function firstBox(view: "ready" | "packed", at: Date = now()): Promise<number | null> {
+  const [row] = await db().select({ number: boxes.number }).from(boxes).where(WHERE[view](at)).orderBy(memberPaused(at), ...ORDER[view]).limit(1);
+  return row?.number ?? null;
+}
+
 /** Box number, member name or email. */
 function boxSearch(q: string): SQL {
   const number = /^(?:box\s*)?#?(\d{1,9})$/i.exec(q)?.[1];
@@ -100,26 +109,29 @@ export async function countBoxes(at: Date = now()): Promise<Record<BoxListView, 
 }
 
 export type Today = Record<
-  | "singleRequests" | "ready" | "packed" | "arriving" | "newLabels" | "lostReturns" | "overdue" | "missing" | "returning" | "waiting" | "out"
-  | "pendingFees" | "failedFees" | "failedRenewals" | "failedEmails" | "openIssues",
+  | "singleRequests" | "ready" | "priority" | "packed" | "arriving" | "newLabels" | "lostReturns" | "overdue" | "missing" | "returning" | "waiting" | "out"
+  | "pendingFees" | "failedFees" | "failedEmails" | "openIssues",
   number
 > & { job: { last: Date | null; late: boolean } };
 
 /** Everything that waits for a person. */
 export async function readToday(at: Date = now()): Promise<Today> {
   const n = (condition: SQL) => sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
-  const [box] = await db()
-    .select({
-      singleRequests: n(sql`${boxes.status} = 'open' and ${boxes.singleRequestedAt} is not null`),
-      ready: n(WHERE.ready(at)), packed: n(WHERE.packed(at)), waiting: n(WHERE.waiting(at)), out: n(WHERE.out(at)), overdue: n(overdue(at)), missing: n(WHERE.missing(at)), returning: n(WHERE.returning(at)),
-      arriving: n(arriving(at)), newLabels: n(newLabel(at)), lostReturns: n(lostReturn(at)),
-    })
-    .from(boxes);
-  const [fee] = await db().select({ pendingFees: n(eq(fees.status, "pending")), failedFees: n(eq(fees.status, "failed")) }).from(fees);
-  const [mail] = await db().select({ failedEmails: n(eq(emailOutbox.status, "failed")) }).from(emailOutbox);
-  const [issue] = await db().select({ openIssues: n(eq(discIssues.status, "open")) }).from(discIssues);
-  const stuck = await failedRenewals(at);
-  return { ...box!, ...fee!, ...mail!, ...issue!, failedRenewals: stuck.length, job: await dailyIsLate(at) };
+  const [[box], [fee], [mail], [issue], job] = await Promise.all([
+    db()
+      .select({
+        singleRequests: n(sql`${boxes.status} = 'open' and ${boxes.singleRequestedAt} is not null`), priority: n(sql`${boxes.status} = 'ready' and ${boxes.service} = 'priority'`),
+        ready: n(WHERE.ready(at)), packed: n(WHERE.packed(at)), waiting: n(WHERE.waiting(at)), out: n(WHERE.out(at)), overdue: n(overdue(at)), missing: n(WHERE.missing(at)), returning: n(WHERE.returning(at)),
+        arriving: n(arriving(at)), newLabels: n(newLabel(at)), lostReturns: n(lostReturn(at)),
+      })
+      .from(boxes)
+      .where(notInArray(boxes.status, ["closed", "cancelled"])),
+    db().select({ pendingFees: n(eq(fees.status, "pending")), failedFees: n(eq(fees.status, "failed")) }).from(fees),
+    db().select({ failedEmails: count() }).from(emailOutbox).where(eq(emailOutbox.status, "failed")),
+    db().select({ openIssues: count() }).from(discIssues).where(eq(discIssues.status, "open")),
+    dailyIsLate(at),
+  ]);
+  return { ...box!, ...fee!, ...mail!, ...issue!, job };
 }
 
 /** On its way long enough to have arrived. The 21 days only start when somebody marks the box as delivered. */

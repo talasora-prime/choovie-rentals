@@ -1,5 +1,5 @@
 // The activity list: who did what, by person, box and copy.
-import { and, asc, desc, count, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, count, eq, inArray, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, boxes, discCopies, discountCodes, discs, fees, subscriptions, titles, users } from "@/db/schema";
 import { isId } from "./box-tx";
@@ -22,6 +22,19 @@ export async function logPeople(): Promise<{ id: string; name: string }[]> {
   return db().selectDistinct({ id: users.id, name: personName }).from(auditLog).innerJoin(users, eq(users.id, auditLog.actorId)).orderBy(asc(personName));
 }
 
+/** The newest changes for Today. Packing and checking in write a line per disc; the line of the box says the same once. */
+export async function latestLog(size: number): Promise<LogRow[]> {
+  return withSubjects(await logRows(notInArray(auditLog.action, ["box.disc_packed", "disc.checked_in"])).limit(size));
+}
+
+const logRows = (where: SQL | undefined) =>
+  db().select({ row: auditLog, who: sql<string | null>`case when ${users.id} is null then null else ${personName} end` }).from(auditLog).leftJoin(users, eq(users.id, auditLog.actorId)).where(where).orderBy(desc(auditLog.at), desc(auditLog.id));
+
+async function withSubjects(rows: Awaited<ReturnType<typeof logRows>>): Promise<LogRow[]> {
+  const about = await readSubjects(rows.map(({ row }) => row));
+  return rows.map(({ row, who }) => ({ id: row.id, at: row.at, who, action: row.action, data: row.data as Record<string, unknown>, link: about.get(row.id)?.link ?? null, member: about.get(row.id)?.member ?? null }));
+}
+
 export async function readLog(filter: LogFilter, page: number): Promise<Page<LogRow>> {
   const parts: (SQL | undefined)[] = [
     filter.who === "jobs" ? isNull(auditLog.actorId) : isId(filter.who) ? eq(auditLog.actorId, filter.who) : undefined,
@@ -32,11 +45,10 @@ export async function readLog(filter: LogFilter, page: number): Promise<Page<Log
   ];
   const where = and(...parts);
   const [rows, [total]] = await Promise.all([
-    db().select({ row: auditLog, who: sql<string | null>`case when ${users.id} is null then null else ${personName} end` }).from(auditLog).leftJoin(users, eq(users.id, auditLog.actorId)).where(where).orderBy(desc(auditLog.at), desc(auditLog.id)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
+    logRows(where).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
     db().select({ n: count() }).from(auditLog).where(where),
   ]);
-  const about = await readSubjects(rows.map(({ row }) => row));
-  return toPage(rows.map(({ row, who }) => ({ id: row.id, at: row.at, who, action: row.action, data: row.data as Record<string, unknown>, link: about.get(row.id)?.link ?? null, member: about.get(row.id)?.member ?? null })), total?.n ?? 0, page);
+  return toPage(await withSubjects(rows), total?.n ?? 0, page);
 }
 
 type Subject = Pick<LogRow, "link" | "member">;

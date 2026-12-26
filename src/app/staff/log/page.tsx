@@ -42,7 +42,7 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
       {list.rows.length === 0 ? (
         <EmptyState title="Nothing here">{filtered ? "No activity fits these filters. Check the number or the code." : "Every change staff and jobs make appears here."}</EmptyState>
       ) : (
-        <Table label="Activity" head={["When", "Who", "What"]}>
+        <Table cards label="Activity" head={["When", "Who", "What"]}>
           {list.rows.map((row) => (
             <tr key={row.id}>
               <td className="st-dim st-num">{timeText(row.at)}</td>
