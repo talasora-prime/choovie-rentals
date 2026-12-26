@@ -311,6 +311,8 @@ export async function findTitles(
   }
   const schemaFields = info.fields ?? [];
   const fields = fieldNames(schemaFields);
+  // The new index (src/lib/catalog) has other fields. The first team's pages show their own list until lane B's pages replace them.
+  if (fields.has("plain")) return selectTitles(titles, { query, format, audience, limit: size, ...options });
   const q = query.trim();
   const paging = Boolean(options.pageSize && options.pageSize > 0);
   const perPage = paging ? Math.min(250, Math.max(1, Math.floor(options.pageSize ?? size))) : size;
