@@ -14,7 +14,7 @@
     "test": "npm run test:disposable && npm run test:legal && npm run test:catalog && npm run test:account",
     "test:catalog": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 tests/catalog/*.test.ts",
     "test:disposable": "node --import tsx --test --test-concurrency=1 tests/disposable-target.test.ts",
-    "test:account": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 tests/auth/*.test.ts tests/account/*.test.ts tests/cart/*.test.ts tests/queue/*.test.ts tests/rentals/*.test.ts tests/platform/*.test.ts",
+    "test:account": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 tests/auth/*.test.ts tests/account/*.test.ts tests/cart/*.test.ts tests/queue/*.test.ts tests/rentals/*.test.ts tests/platform/*.test.ts tests/staff/*.test.ts",
     "test:legal": "vitest run",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
@@ -24,6 +24,8 @@
     "search:time": "node --env-file-if-exists=.env --import tsx scripts/time-search.ts",
     "catalog:tmdb": "node --env-file-if-exists=.env --import tsx scripts/import-tmdb.ts",
     "catalog:images": "UV_THREADPOOL_SIZE=8 node --env-file-if-exists=.env --import tsx scripts/fetch-images.ts",
+    "jobs": "node --env-file-if-exists=.env --import tsx scripts/jobs.ts",
+    "make-staff": "node --env-file-if-exists=.env --import tsx scripts/make-staff.ts",
     "e2e": "playwright test",
     "speed": "node --import tsx e2e/speed.mts",
     "posters": "UV_THREADPOOL_SIZE=8 node --env-file-if-exists=.env --import tsx scripts/build-posters.ts"
