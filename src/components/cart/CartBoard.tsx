@@ -48,9 +48,19 @@ export function CartBoard({ cart, order, waiting, status, shelf }: Props) {
     run(disc.discId, () => moveBackAction(disc.discId), () =>
       toast({ text: `${discName(disc)} is back in your queue`, action: { label: "Undo", run: () => void run("undo", () => putBackAction(disc.discId)) } }));
 
+  /** Every disc that can't ship goes back in one step. */
+  const moveStuck = () =>
+    run("stuck", async () => {
+      for (const disc of stuck) {
+        const answer = await moveBackAction(disc.discId);
+        if (!answer.ok) return answer;
+      }
+      return { ok: true };
+    }, () => toast({ text: `${stuck.length === 1 ? discName(stuck[0]!) : plural(stuck.length, "disc")} moved back to your queue` }));
+
   const notice = status.notice && !status.canOrder ? status.notice : null;
   const fill = canFill > 0 ? (
-    <Button look={cart.length === 0 || !notice ? "primary" : "secondary"} busy={busy === "fill"} disabled={busy !== null || refreshing} onClick={() => void run("fill", fillOrderAction)}>
+    <Button look={cart.length === 0 || (!notice && stuck.length === 0) ? "primary" : "secondary"} busy={busy === "fill"} disabled={busy !== null || refreshing} onClick={() => void run("fill", fillOrderAction)}>
       {cart.length === 0 ? `Add ${canFill} from your queue` : "Fill the rest from my queue"}
     </Button>
   ) : null;
@@ -62,6 +72,11 @@ export function CartBoard({ cart, order, waiting, status, shelf }: Props) {
         <p>{cart.length} of {order.size} discs</p>
       </div>
       {notice ? <Notice tone={notice.tone} title={notice.title} action={notice.action ? <ButtonLink href={notice.action.href} look="primary" size="sm">{notice.action.label}</ButtonLink> : null}>{notice.text}</Notice> : null}
+      {stuck.length > 0 ? (
+        <Notice tone="warn" title={`${plural(stuck.length, "disc")} can't ship now`} action={<Button look="primary" size="sm" busy={busy === "stuck"} disabled={busy !== null || refreshing} onClick={() => void moveStuck()}>{stuck.length === 1 ? "Move it back to queue" : "Move them back to queue"}</Button>}>
+          Then add {stuck.length === 1 ? "another disc" : "other discs"} to this order.
+        </Notice>
+      ) : null}
       {cart.length === 0 ? (
         <EmptyState title="No discs in this order yet" action={<div className="flex flex-wrap gap-3">{fill}<ButtonLink href={canFill > 0 ? "/movie-que" : "/product-type/movies"} look={canFill > 0 ? "secondary" : "primary"}>{canFill > 0 ? "Open your queue" : "Browse movies"}</ButtonLink></div>}>
           {canFill > 0 ? "They come from your queue, first disc first." : "Add discs to your queue first."}
@@ -89,11 +104,10 @@ export function CartBoard({ cart, order, waiting, status, shelf }: Props) {
             <p className="od-total"><strong>$0.00 today</strong><span>Included in your plan</span></p>
             {free > 0 && !enough ? <p>Order {order.slot} needs {order.size} discs. Add {free} more.</p> : null}
             {free < 0 ? <p className="od-note">Order {order.slot} is full at {order.size} discs. Move {plural(-free, "disc")} back to your queue.</p> : null}
-            {stuck.length > 0 && free <= 0 ? <p className="od-note">{plural(stuck.length, "disc")} can&apos;t ship now. Move {stuck.length === 1 ? "it" : "them"} back to your queue.</p> : null}
             <div className="od-actions">
               {free > 0 ? fill : null}
               {enough && stuck.length === 0 && status.canOrder ? <ButtonLink look="primary" href="/checkout">Go to checkout</ButtonLink> : null}
-              <ButtonLink look={free > 0 && !fill ? "primary" : "secondary"} href={free > 0 && !fill ? "/product-type/movies" : "/movie-que"}>{free > 0 && !fill ? "Add discs" : "Open your queue"}</ButtonLink>
+              <ButtonLink look={free > 0 && !fill && stuck.length === 0 ? "primary" : "secondary"} href={free > 0 && !fill ? "/product-type/movies" : "/movie-que"}>{free > 0 && !fill ? "Add discs" : "Open your queue"}</ButtonLink>
             </div>
           </aside>
         </div>

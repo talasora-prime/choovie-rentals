@@ -32,7 +32,7 @@ export function Slip({ box }: { box: BoxDetail }) {
           {box.items.map((item) => (
             <tr key={item.id}>
               <td>{item.name}{item.kind === "replacement" ? " (free replacement)" : ""}</td>
-              <td>{FORMAT_LABEL[item.format]}</td>
+              <td className="whitespace-nowrap">{FORMAT_LABEL[item.format]}</td>
               <td className="st-code">{item.code ?? ""}</td>
             </tr>
           ))}
