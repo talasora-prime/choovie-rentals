@@ -39,7 +39,7 @@ export default async function TodayPage() {
       {tasks.length ? (
         <>
           <h2 className="sr-only">Needs you now</h2>
-          <ul className="st-tasks">{tasks.map((task, index) => <TaskLine key={task.key} task={task} first={index === 0} />)}</ul>
+          <ul className="st-tasks">{tasks.map((task) => <TaskLine key={task.key} task={task} first={task === tasks.find(({ go }) => go)} />)}</ul>
         </>
       ) : (
         <EmptyState title="Nothing to do right now">New boxes show up here as soon as both orders are in.</EmptyState>
@@ -79,7 +79,7 @@ export default async function TodayPage() {
   );
 }
 
-function TaskLine({ task: { sign, tone, title, why, button, href, about = [] }, first }: { task: Task; first: boolean }) {
+function TaskLine({ task: { sign, tone, title, why, go, about = [] }, first }: { task: Task; first: boolean }) {
   const Sign = SIGNS[sign];
   return (
     <li data-tone={tone}>
@@ -89,12 +89,12 @@ function TaskLine({ task: { sign, tone, title, why, button, href, about = [] }, 
         <p>{why}</p>
         {about.length > 1 ? (
           <ul>
-            {about.slice(0, NAMED).map((one) => <li key={one.href}><Link href={one.href} prefetch={false}>{one.label}</Link></li>)}
-            {about.length > NAMED ? <li>and {about.length - NAMED} more</li> : null}
+            {about.slice(0, go ? NAMED : undefined).map((one) => <li key={one.href}><Link href={one.href} prefetch={false}>{one.label}</Link></li>)}
+            {go && about.length > NAMED ? <li>and {about.length - NAMED} more</li> : null}
           </ul>
         ) : null}
       </div>
-      <Link href={href} prefetch={false} className={`ui-btn ui-btn-sm ${first ? "ui-btn-primary" : "ui-btn-secondary"}`}><span>{button}</span><span className="sr-only">: {title}</span><ChevronIcon size={22} /></Link>
+      {go ? <Link href={go.href} prefetch={false} className={`ui-btn ui-btn-sm ${first ? "ui-btn-primary" : "ui-btn-secondary"}`}><span>{go.label}</span><span className="sr-only">: {title}</span><ChevronIcon size={22} /></Link> : null}
     </li>
   );
 }
@@ -135,7 +135,7 @@ const Latest = ({ row, at }: { row: LogRow; at: Date }) => (
   <li>
     <div>
       {logSentence(row.action, row.data)}
-      {row.link ? <> <Link href={row.link.href} prefetch={false}>{row.link.label}<ChevronIcon size={14} /></Link></> : null}
+      {row.link ? <> <Link href={row.link.href} prefetch={false}>{row.link.label}<ChevronIcon size={14} /></Link></> : row.box ? ` Box ${row.box}` : null}
     </div>
     <small>{row.who ?? "Scheduled job"}, {shortTime(row.at, at)}</small>
   </li>

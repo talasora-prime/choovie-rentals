@@ -69,7 +69,7 @@ export function PlanAnswers() {
       <h2 id="answers" className="ui-h2">Before you choose</h2>
       <div className="pl-answers">
         <Answer question="Which plan fits me?">{masterpiece.name}, if you watch a movie or two a night. {infinite.name}, if you watch whole TV series.</Answer>
-        <Answer question="How do TV shows count?">Each disc counts as one. A season is usually 3-6 discs, and you add them one by one.</Answer>
+        <Answer question="How do TV shows count?">Each disc counts as one. A season is usually 3-6 discs. Add the whole season at once, or only the discs you want.</Answer>
         <Answer question="When do I pay?">When you sign up, then once a month from that date.</Answer>
         <Answer id="how-do-i-cancel-or-change-my-plan" question="Can I cancel?">Yes, in My Account. Your plan runs until the end of the month you paid for. We don&apos;t refund the rest of it.</Answer>
         <Answer id="how-do-i-cancel-or-change-my-plan" question="Can I change or pause my plan?">Yes. When you change, you pay the full price of the new plan and a new month starts. When you pause, you keep your queue.</Answer>

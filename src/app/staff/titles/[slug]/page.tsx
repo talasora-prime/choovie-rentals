@@ -69,7 +69,7 @@ export default async function TitlePage({ params, searchParams }: { params: Prom
           <Facts
             rows={[
               ["Kind", title.kind === "show" ? "TV disc" : "Movie"], ["Label", title.label], ["Release day", day ? dayText(day) : null], ["Coming soon", isComingSoon(title) ? "Yes, not rentable yet" : null],
-              ["Director", title.director], ["Cast", title.cast.join(", ")], ["Genres", title.genres.join(", ")], ["Episodes", title.episodes], ["Facts from", title.source],
+              ["Director", title.director], ["Cast", title.cast.join(", ")], ["Genres", title.genres.join(", ")], ["Episodes", title.episodes], ["Facts from", title.source === "tmdb" ? "TMDB" : "Our own list"],
             ]}
           />
           <div>

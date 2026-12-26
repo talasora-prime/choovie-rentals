@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { GET } from "../../src/app/api/staff/work/route";
 import { isOpen, sideOf } from "../../src/components/staff/nav";
 import { db } from "../../src/db";
-import { boxes, discCopies, fees, jobRuns, rentalOrders, titles } from "../../src/db/schema";
+import { boxes, discCopies, fees, jobRuns, rentalOrders, titles, users } from "../../src/db/schema";
 import { setClockForTests } from "../../src/lib/clock";
 import { checkInDisc, packScan } from "../../src/lib/rentals/fulfilment";
 import { setStaffSessionForTests } from "../../src/lib/staff/access";
@@ -47,14 +47,14 @@ test("the work is sorted by urgency, and each line leads to its own page", () =>
       renewals: [{ memberId: "m1", member: "Ben", tries: 3, givenUp: true }, { memberId: "m2", member: "Ada", tries: 1, givenUp: false }],
     },
   ));
-  assert.deepEqual(all.map(({ key, title, href }) => [key, title, href]), [
+  assert.deepEqual(all.map(({ key, title, go }) => [key, title, go?.href ?? null]), [
     ["job", "The daily job is late", "/staff/jobs"],
     ["ready", "Pack 9 boxes", "/staff/boxes/1044"],
     ["packed", "Ship 1 box", "/staff/boxes/1050"],
     ["single", "Answer 2 members who want order 1 shipped alone", "/staff/orders?view=waiting"],
     ["emails", "1 email could not be sent", "/staff/emails?show=failed"],
     ["failed-fees", "1 fee could not be charged", "/staff/fees?view=failed"],
-    ["renewals", "2 plans could not be renewed", "/staff/members/m1"],
+    ["renewals", "2 plans could not be renewed", null],
     ["labels", "Send 1 new return label", "/staff/boxes/7"],
     ["returning", "Check in 2 boxes", "/staff/check-in"], // The lost one has a line of its own.
     ["arriving", "Tick 2 boxes that may have arrived", "/staff/orders?view=out"],
@@ -64,7 +64,15 @@ test("the work is sorted by urgency, and each line leads to its own page", () =>
     ["stuck", "1 first order cannot get an order 2", "/staff/boxes/9"],
   ]);
   assert.match(all[0]!.why, /^It has not run yet\./);
+  assert.equal(all.find(({ key }) => key === "failed-fees")!.why, "Try again, or waive it.");
   assert.deepEqual(all.find(({ key }) => key === "renewals")!.about!.map(({ label }) => label), ["Ben, 3 tries, no more", "Ada, 1 try"]);
+});
+
+test("several boxes have their names in the line, and the button opens the list they are in", () => {
+  const [labels, lost, stuck] = tasksFor(waiting({ returning: 2 }, { newLabels: [box(1), box(2)], lost: [box(3), box(4)], stuck: [5, 6].map((n) => ({ ...box(n), memberId: "m", openedAt: NOW, plan: "ended" as const })) }));
+  assert.deepEqual([labels, lost, stuck].map((task) => [task!.go, task!.about!.length]), [
+    [{ label: "Open list", href: "/staff/orders?view=overdue" }, 2], [{ label: "Open list", href: "/staff/orders?view=returning" }, 2], [{ label: "Open list", href: "/staff/orders?view=waiting" }, 2],
+  ]);
 });
 
 test("Start packing opens the box that the list starts with: Priority Mail first, a paused member last", async () => {
@@ -170,7 +178,9 @@ test("the latest activity names each box once, not each disc", async () => {
   for (const { code } of made.lines) assert.ok((await packScan(staff, { boxId: made.id, code })).ok);
   assert.deepEqual((await latestLog(8)).map(({ action, link }) => [action, link?.label]), [["box.packed", `Box ${made.number}`]]);
   assert.ok((await readLog({ who: "", box: "", copy: "", area: "all" }, 1)).total > 1, "the Activity page keeps them all");
-  assert.equal((await latestLog(0)).length, 0);
+  // The number stays in the record when the box is gone.
+  await db().delete(users).where(eq(users.id, member.id));
+  assert.deepEqual((await latestLog(8)).map(({ link, box: number }) => [link, number]), [[null, String(made.number)]]);
 });
 
 test("a run of the daily job takes its line away", async () => {

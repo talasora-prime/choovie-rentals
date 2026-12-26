@@ -6,6 +6,9 @@ export const COMING_SOON = "/product-type/coming-soon";
 export const SEARCH = "/search";
 export const QUEUE = "/movie-que";
 
+/** Only shown to people who work here. */
+export const STAFF: NavItem = { href: "/staff", label: "Staff area" };
+
 export const mainNav: NavItem[] = [
   { href: MOVIES, label: "Movies" },
   { href: SHOWS, label: "Shows" },
@@ -16,7 +19,7 @@ export const mainNav: NavItem[] = [
 
 export const footerNav: { title: string; items: NavItem[] }[] = [
   { title: "Browse", items: mainNav.slice(0, 3) },
-  { title: "Membership", items: [...mainNav.slice(3), { href: QUEUE, label: "Movie Queue" }, { href: "/my-account", label: "My Account" }] },
+  { title: "Membership", items: [...mainNav.slice(3), { href: "/faq#contact", label: "Contact us" }, { href: QUEUE, label: "Movie Queue" }, { href: "/cart", label: "Cart" }, { href: "/my-account", label: "My Account" }] },
   { title: "Legal", items: [{ href: "/privacy-policy", label: "Privacy policy" }, { href: "/terms-and-conditions", label: "Terms and conditions" }] },
 ];
 

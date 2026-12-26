@@ -72,10 +72,8 @@ export function StaffShell({ staff, side: remembered, work: first, children }: {
       <a href="#staff-page" className="site-skip">Skip to content</a>
 
       <div className="st-side" {...tipEvents}>
-        <Link href="/staff" className="st-brand" aria-label="Choovie staff">
-          <img className="st-logo" src="/choovie-logo.svg" alt="" width={708} height={136} />
-          <img className="st-sign" src="/icon.svg" alt="" width={36} height={36} />
-        </Link>
+        {/* The logo is whole or not there. The folded menu starts with the search. */}
+        <Link href="/staff" className="st-brand"><img className="st-logo" src="/choovie-logo.svg" alt="Choovie staff" width={708} height={136} /></Link>
         <FindField id="staff-find" />
         {findLink("st-item st-find-button")}
         <nav aria-label="Staff" id="staff-menu" className="st-nav"><Groups path={path} work={work} id="side" /></nav>

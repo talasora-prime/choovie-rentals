@@ -264,7 +264,7 @@ function Disc({ item, box }: { item: BoxItem; box: BoxDetail }) {
       </span>
       {away || canMiss ? null : <span className="st-dim st-num">{item.settled || item.packed ? "" : spares ? `${spares} more on the shelf` : "No other copy"}</span>}
       {canMiss ? (
-        <ActionForm action={copyMissingAction} values={{ boxId: box.id, lineId: item.id, code: item.code! }} button="This copy is missing" look="quiet" confirm={`${item.code} is marked as lost. ${spares ? "Another copy takes its place." : "No other copy is on the shelf."}`} />
+        <ActionForm action={copyMissingAction} values={{ boxId: box.id, lineId: item.id, code: item.code! }} button="This copy is missing" look="quiet" confirm={`This marks ${item.code} as lost. ${spares ? "Another copy takes its place." : "No other copy is on the shelf."}`} />
       ) : null}
       {toPack && broken && !spares ? (
         box.items.filter((one) => one.slot === item.slot).length > 1 ? (

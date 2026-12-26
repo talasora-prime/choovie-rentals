@@ -49,7 +49,7 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
               <td>{row.who ?? <span className="st-dim">Scheduled job</span>}</td>
               <td>
                 <div>{logSentence(row.action, row.data)}</div>
-                {row.link ? <Link className="st-link" href={row.link.href} prefetch={false}>{row.link.label}</Link> : null}
+                {row.link ? <Link className="st-link" href={row.link.href} prefetch={false}>{row.link.label}</Link> : row.box ? <span className="st-dim">Box {row.box}</span> : null}
                 {row.link && row.member ? ", " : null}
                 {row.member ? <Link className="st-link" href={`/staff/members/${row.member.id}`} prefetch={false}>{row.member.name}</Link> : null}
               </td>

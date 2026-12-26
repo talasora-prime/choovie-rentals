@@ -16,7 +16,6 @@
   .st-side > * { flex: none; margin-inline: 10px; }
   .st-brand { display: flex; align-items: center; min-height: 44px; margin-block: 12px 8px; padding-inline: 10px; }
   .st-logo { flex: none; width: 146px; height: auto; }
-  .st-sign { display: none; flex: none; width: 36px; height: 36px; }
   .st-side .st-nav { flex: 1 0 auto; margin-top: 6px; }
   .st-group > p { overflow: hidden; margin: 0; padding: 11px 12px 3px; color: var(--color-muted); font-size: 14px; line-height: 20px; white-space: nowrap; }
   .st-group ul { margin: 0; padding: 0; list-style: none; }
@@ -38,17 +37,16 @@
 
   /* Folded: only the icons. The words stay for screen readers, and StaffShell shows them beside the icon. */
   @container side (max-width: 120px) {
-    .st-brand { margin-block: 6px 0; padding-inline: 4px; }
     .st-item { min-height: 36px; }
     .st-nav { margin-top: 2px; }
     .st-foot { margin-top: 5px; padding-block: 5px; }
-    .st-logo, .st-find { display: none; }
-    .st-sign { display: block; }
-    .st-find-button { display: flex; }
+    .st-brand, .st-find { display: none; }
+    .st-find-button { display: flex; margin-top: 12px; }
     .st-label, .st-me { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
     .st-group > p { height: 1px; margin: 5px 6px; padding: 0; background: var(--color-line); }
     .st-group:first-child > p { visibility: hidden; margin-block: 0; }
-    .st-count { position: absolute; top: 2px; right: 1px; min-width: 17px; margin: 0; padding: 0 4px; border-radius: 9px; background: var(--color-edge); font-size: 12px; line-height: 17px; text-align: center; }
+    /* Beside the icon, at its corner, so the icon stays whole. */
+    .st-count { position: absolute; top: 0; left: 30px; min-width: 16px; margin: 0; padding: 0 4px; border-radius: 8px; background: var(--color-edge); font-size: 11px; line-height: 16px; text-align: center; }
   }
   @media (pointer: coarse) { .st-side .st-item { min-height: 44px; } }
   .st-tip { position: fixed; z-index: 50; padding-left: 12px; translate: 0 -50%; }
@@ -103,6 +101,9 @@
     .st-main > .st-table-wrap tr { scroll-margin-top: 44px; }
   }
   .st-code { font: 600 15px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: nowrap; }
+  /* With the tick boxes in front, the count of discs is what a phone can do without. */
+  @media (max-width: 480px) { .st-table:has(.st-tick) .st-right { display: none; } }
+  @media (max-width: 359px) { .st-brand img { width: 112px; } }
   @media (max-width: 480px) { .st-code { white-space: normal; overflow-wrap: anywhere; } }
 
   .st-cards-only { display: none; }
@@ -261,7 +262,7 @@
     .st-bar { position: fixed; z-index: 30; inset: auto 0 0; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--color-line); background: var(--color-panel); }
     .st-bar ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .st-bar .st-item { flex-direction: column; justify-content: center; gap: 2px; min-height: 58px; padding: 0 2px; border-radius: 0; font-size: 14px; line-height: 18px; }
-    .st-bar .st-count { position: absolute; top: 5px; left: calc(50% + 7px); min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--color-edge); font-size: 12px; line-height: 18px; text-align: center; }
+    .st-bar .st-count { position: absolute; top: 3px; left: calc(50% + 10px); min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--color-edge); font-size: 12px; line-height: 18px; text-align: center; }
     .st-main { padding-bottom: 96px; }
     /* The whole line is the button. Only the first one, the most urgent, shows it with words. */
     .st-tasks > li { position: relative; column-gap: 12px; }

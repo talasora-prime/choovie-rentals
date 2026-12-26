@@ -13,7 +13,7 @@ const ENTITIES: Record<Exclude<LogArea, "all" | "other">, string[]> = {
 };
 
 export type LogFilter = { who: string; box: string; copy: string; area: LogArea };
-export type LogRow = { id: string; at: Date; who: string | null; action: string; data: Record<string, unknown>; link: { href: string; label: string } | null; member: { id: string; name: string } | null };
+export type LogRow = { id: string; at: Date; who: string | null; action: string; data: Record<string, unknown>; link: { href: string; label: string } | null; member: { id: string; name: string } | null; /** The number that was written down, also when the box itself is gone. */ box: string | null };
 
 const personName = sql<string>`coalesce(nullif(trim(${users.name}), ''), ${users.username})`;
 
@@ -30,9 +30,14 @@ export async function latestLog(size: number): Promise<LogRow[]> {
 const logRows = (where: SQL | undefined) =>
   db().select({ row: auditLog, who: sql<string | null>`case when ${users.id} is null then null else ${personName} end` }).from(auditLog).leftJoin(users, eq(users.id, auditLog.actorId)).where(where).orderBy(desc(auditLog.at), desc(auditLog.id));
 
+const boxNumber = (data: unknown): string | null => {
+  const box = (data as { box?: unknown } | null)?.box;
+  return typeof box === "number" || typeof box === "string" ? String(box) : null;
+};
+
 async function withSubjects(rows: Awaited<ReturnType<typeof logRows>>): Promise<LogRow[]> {
   const about = await readSubjects(rows.map(({ row }) => row));
-  return rows.map(({ row, who }) => ({ id: row.id, at: row.at, who, action: row.action, data: row.data as Record<string, unknown>, link: about.get(row.id)?.link ?? null, member: about.get(row.id)?.member ?? null }));
+  return rows.map(({ row, who }) => ({ id: row.id, at: row.at, who, action: row.action, data: row.data as Record<string, unknown>, link: about.get(row.id)?.link ?? null, member: about.get(row.id)?.member ?? null, box: boxNumber(row.data) }));
 }
 
 export async function readLog(filter: LogFilter, page: number): Promise<Page<LogRow>> {

@@ -14,7 +14,7 @@ import { orderStatus } from "@/lib/queue/status";
 import { readRentalState } from "@/lib/rentals/state";
 import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = pageMeta({ title: "Your order", path: "/cart", personal: true });
+export const metadata: Metadata = pageMeta({ title: "Cart", path: "/cart", personal: true });
 
 export default async function Page() {
   const member = await getSessionMember();
