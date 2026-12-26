@@ -107,3 +107,4 @@ Use `now()` from `src/lib/clock.ts`, never `new Date()`, in anything a rule depe
 - **Browser tests**: `npm run e2e` runs everything, `npm run e2e -- --project=journey-desktop` one rental from the first search to the check-in. Every journey test gets
   its own copy of the seeded database, its own server and a clock it moves (`site.addDays(3)`, `site.daily()`), so take `test` from `e2e/site.ts` and the steps from
   `e2e/people.ts`. It makes databases next to the one in `DATABASE_URL` and drops them again, only on this machine.
+  For the live address there is `e2e/live.spec.ts`: see "Check the live site" in `deploy/README.md`.
