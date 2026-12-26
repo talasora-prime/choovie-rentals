@@ -121,6 +121,7 @@ it("gives search engines the same answers as people", async () => {
 it("shows the first questions on the home page as native, closed details", () => {
   render(<HomeFaq />);
   expect(document.querySelectorAll("details:not([open])")).toHaveLength(homeFaq.length);
-  expect(screen.getByText("How long can I keep my rentals?").tagName).toBe("SUMMARY");
+  // The five the original shows on its home page, in its order.
+  expect(screen.getAllByText(/\?$/, { selector: "summary" }).map((node) => node.textContent)).toEqual(["How does Choovie ship my orders?", "Why hasn't my order shipped yet?", "How long can I keep my rentals?", "What happens if I miss my return date?", "How do I return my discs?"]);
   expect(screen.getByRole("link", { name: /see all faq/i })).toHaveAttribute("href", "/faq");
 });

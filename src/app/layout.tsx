@@ -1,5 +1,7 @@
 // First: it fixes the order of the CSS layers for every file after it.
 import "./globals.css";
+// Here and not in ProblemPage: Next preloads the styles of the not-found page on every page, and the browser warns when they are not used.
+import "@/components/errors/problem.css";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Suspense } from "react";

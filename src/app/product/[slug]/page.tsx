@@ -3,16 +3,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { JsonLd } from "@/components/JsonLd";
-import { dayText, fullName, runtimeText, splitDiscLabel } from "@/components/site/format";
+import { dayText, discDate, fullName, runtimeText, splitDiscLabel } from "@/components/site/format";
 import { COMING_SOON, MOVIES, SHOWS } from "@/components/site/nav";
 import { ChosenAdd, ChosenBar, ChosenSpine, FormatChoice, FormatPicker } from "@/components/title/FormatChoice";
 import { AllDiscs, TitleFacts } from "@/components/title/TitleFacts";
+import { PosterLarge } from "@/components/title/PosterLarge";
 import { TrailerButton } from "@/components/title/TrailerButton";
 import { youtubeId } from "@/components/title/trailer";
 import { Poster } from "@/components/ui/Poster";
 import { Shelf, Spine } from "@/components/ui/Shelf";
 import { getTitle, relatedTitles } from "@/lib/catalog/queries";
 import type { TitleCard, TitleDetail } from "@/lib/catalog/types";
+import { now, shopDay } from "@/lib/clock";
 import { backdropSrcSet, backdropUrl } from "@/lib/media";
 import { titleJsonLd, titleMeta } from "@/lib/seo";
 import "@/components/title/title.css";
@@ -46,14 +48,14 @@ export default async function Page({ params }: Props) {
             <div className="title-discs">
               <span className="ui-case title-case">
                 <span aria-hidden="true" className="contents"><ChosenSpine /></span>
-                <Poster posterKey={title.posterKey} color={title.posterColor} alt={`Poster of ${title.name}`} sizes="(max-width: 899px) 250px, (max-width: 1500px) 30vw, 440px" priority />
+                <PosterLarge posterKey={title.posterKey} name={fullName(title)}><Poster posterKey={title.posterKey} color={title.posterColor} alt={`Poster of ${title.name}`} sizes="(max-width: 899px) 250px, (max-width: 1500px) 30vw, 440px" priority /></PosterLarge>
               </span>
               {beside.length ? <Beside label={sameSeason.length ? `The other discs of ${season.toLowerCase()}` : `Next to ${title.name} on the shelf`} discs={beside} /> : null}
             </div>
             <div className="title-text">
               <h1 data-long={title.name.length > 28 || undefined}>{title.name}</h1>
               {title.discLabel ? <p className="title-disc">{title.discLabel}{title.episodes ? <small>{title.episodes}</small> : null}</p> : null}
-              <p className="title-facts">{[title.year, title.rating, runtimeText(title.runtimeMinutes)].filter(Boolean).map((fact) => <span key={fact}>{fact}</span>)}</p>
+              <p className="title-facts">{[title.year, title.rating, runtimeText(title.runtimeMinutes), title.comingSoon ? "" : discDate(title.releaseDate, shopDay(now()))].filter(Boolean).map((fact) => <span key={fact}>{fact}</span>)}</p>
               {title.comingSoon ? <ComingSoon day={title.releaseDate} /> : null}
               {title.synopsis ? <p className="title-synopsis">{title.synopsis}</p> : null}
               <FormatPicker />
