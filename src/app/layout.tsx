@@ -4,6 +4,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { readHeaderAccountLink, getSessionMember } from "@/lib/account/member";
 import { getHeaderCartCount } from "@/lib/cart/service";
+import { rootMetadata } from "@/lib/seo";
 import "./globals.css";
 
 // Two files, self-hosted. Sofia Sans for text, its extra condensed cut for titles: it reads like the spine of a disc case.
@@ -23,10 +24,9 @@ const title = localFont({
   adjustFontFallback: "Arial",
 });
 
-export const metadata: Metadata = {
-  title: { default: "Choovie Rentals: 4K Blu-ray & DVD Rentals by Mail", template: "%s | Choovie Rentals" },
-  description: "Rent 4K UHD, Blu-ray and DVD discs by mail with a monthly plan. Shipping included both ways.",
-};
+export function generateMetadata(): Metadata {
+  return rootMetadata();
+}
 
 export const dynamic = "force-dynamic";
 
