@@ -15,14 +15,21 @@ import { copyOf, copyStatus, deliveredBox, disc, emptyEverything, finish, mailsO
 const address = { fullName: "Ada Member", company: "", line1: "1 Main St", line2: "", city: "Milwaukee", region: "WI", postalCode: "53202", country: "US", phone: "" } as never;
 
 before(migrateTestDatabase);
-beforeEach(async () => {
+let filler: TestDisc[] = [];
+/** An empty shop with eight films nobody fights over: orders must be full, and these fill them. */
+async function freshShop() {
   await emptyEverything();
+  filler = await Promise.all(Array.from({ length: 8 }, (_, i) => disc(`Filler ${i}`, { copies: 25 })));
+}
+beforeEach(async () => {
+  await freshShop();
   setClockForTests("2027-02-01T16:00:00Z");
 });
 after(finish);
 
-const place = (memberId: string, discs: TestDisc[], key: string = randomUUID(), service: "ground" | "priority" = "ground") =>
-  db().transaction((tx) => placeOrderInBox(tx, { memberId, idempotencyKey: key, discIds: discs.map((one) => one.id), service, billing: address, delivery: address }));
+/** Places a full order: these discs, and fillers for the rest. */
+const place = (memberId: string, discs: TestDisc[], key: string = randomUUID(), size = 6, service: "ground" | "priority" = "ground") =>
+  db().transaction((tx) => placeOrderInBox(tx, { memberId, idempotencyKey: key, discIds: [...discs, ...filler].slice(0, size).map((one) => one.id), service, billing: address, delivery: address }));
 const code = async (work: Promise<unknown>) => {
   try { await work; return "ok"; } catch (error) { if (error instanceof PlacementError) return error.code; throw error; }
 };
@@ -56,7 +63,7 @@ test("one member, ten requests with different keys at once: Gold gets exactly tw
   assert.equal(results.filter((one) => one === "ok").length, 2);
   assert.equal(results.filter((one) => one === "month_used").length, 8);
   assert.equal((await db().select().from(boxes)).length, 1);
-  assert.equal((await db().select().from(discCopies).where(eq(discCopies.status, "reserved"))).length, 2);
+  assert.equal((await db().select().from(discCopies).where(eq(discCopies.status, "reserved"))).length, 12);
   await invariants();
 });
 
@@ -65,7 +72,7 @@ test("the same key ten times at once is one order", async () => {
   await subscribe(member.id, month);
   const results = await Promise.all(Array.from({ length: 10 }, () => place(member.id, [film], "double-click-key")));
   assert.equal(new Set(results.map((one) => one.orderId)).size, 1);
-  assert.equal((await db().select().from(discCopies).where(eq(discCopies.status, "reserved"))).length, 1);
+  assert.equal((await db().select().from(discCopies).where(eq(discCopies.status, "reserved"))).length, 6);
   assert.equal((await mailsOf(member.id)).length, 1);
 });
 
@@ -83,7 +90,7 @@ test("members ordering the same discs in opposite order never deadlock and never
 test("Infinite Cinema Pass: four orders at once make two boxes, the fifth waits, also after a single order shipped", async () => {
   const [film, member] = [await many(9, 1), await person()];
   await subscribe(member.id, month, "infinite");
-  const results = await Promise.all(film.slice(0, 5).map((one) => code(place(member.id, [one]))));
+  const results = await Promise.all(film.slice(0, 5).map((one) => code(place(member.id, [one], undefined, 8))));
   assert.equal(results.filter((one) => one === "ok").length, 4, results.join());
   const made = await db().select().from(boxes);
   assert.deepEqual(made.map((one) => one.status), ["ready", "ready"]);
@@ -103,15 +110,16 @@ test("a new month does not open a box while the old one is out, and placement af
   assert.ok((await shipBox(staff, { boxId: box!.id, tracking: tracking() })).ok);
   assert.ok((await markDelivered(staff, { boxId: box!.id })).ok);
   assert.ok((await returnScanned(staff, { boxId: box!.id })).ok);
-  assert.ok((await checkInDisc(staff, { code: codes[0]!.code, condition: "ok" })).ok);
-  assert.equal(await code(place(member.id, [film[2]!])), "boxes_out", "half a box back is not enough");
-  assert.ok((await checkInDisc(staff, { code: codes[1]!.code, condition: "ok" })).ok);
+  const last = codes.pop()!;
+  for (const one of codes) assert.ok((await checkInDisc(staff, { code: one.code, condition: "ok" })).ok);
+  assert.equal(await code(place(member.id, [film[2]!])), "boxes_out", "a box with one disc missing is not enough");
+  assert.ok((await checkInDisc(staff, { code: last.code, condition: "ok" })).ok);
   assert.equal(await code(place(member.id, [film[2]!])), "ok");
 });
 
 test("staff accept a single order while the member places the second one: one of them wins", async () => {
   for (let round = 0; round < 8; round += 1) {
-    await emptyEverything();
+    await freshShop();
     const [staff, member, film] = [await person("staff"), await person(), await many(2, 1)];
     await subscribe(member.id, month);
     const first = await place(member.id, [film[0]!]);
