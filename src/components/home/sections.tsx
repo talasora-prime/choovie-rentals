@@ -8,6 +8,7 @@ import { FormatMark } from "@/components/ui/FormatMark";
 import { Poster } from "@/components/ui/Poster";
 import { PosterCard } from "@/components/ui/PosterCard";
 import { DiscCase, Shelf, Spine } from "@/components/ui/Shelf";
+import { ShelfArrows } from "@/components/ui/ShelfArrows";
 import type { TitleCard } from "@/lib/catalog/types";
 import { dollars, plans } from "@/lib/plans";
 import { boxesPerMonth, LABEL_FEE_CENTS, LABEL_FEE_DAY, ORDERS_PER_BOX, PURCHASE_DAY, REMINDER_DAY, RETURN_DAY, RETURN_WINDOW_STARTS } from "@/lib/rentals/rules";
@@ -101,6 +102,7 @@ export function Decades({ decades }: { decades: Home["decades"] }) {
           ])}
         </ul>
         <div className="ui-ledge" aria-hidden="true" />
+        <ShelfArrows />
       </div>
     </section>
   );
@@ -112,7 +114,7 @@ export function ShowSets({ sets }: { sets: Home["sets"] }) {
   return (
     <section className="ui-wrap" aria-labelledby="shows">
       <Head id="shows" title="Shows, disc by disc" href={SHOWS} link="All shows" />
-      <p className="home-lede">A season comes on several discs. Each one takes one place in your order, so you can start with disc 1.</p>
+      <p className="home-lede">A season comes on several discs. Each disc takes one place in your order.</p>
       <ul className="home-sets">
         {sets.map(({ key, season, discs }) => (
           <li key={key}>
@@ -171,9 +173,9 @@ export function Plans({ discs }: { discs: TitleCard[] }) {
             <li key={plan.slug}>
               <h3>{plan.name}{plan.popular ? <small>Popular</small> : null}</h3>
               <p className="home-price"><b>{dollars(plan.priceCents)}</b> a month</p>
-              <div className="home-boxes">{Array.from({ length: boxes }, (_, index) => <BoxMeter key={index} orders={orders} label={`Box ${index + 1}`} />)}</div>
               <p><strong>{plan.discsPerMonth} discs a month</strong></p>
               <p className="home-facts">{plan.ordersPerMonth} orders of {plan.atATime}, {plural(boxes, "box", "boxes")} of {plan.atATime * ORDERS_PER_BOX}</p>
+              <div className="home-boxes">{Array.from({ length: boxes }, (_, index) => <BoxMeter key={index} orders={orders} label={`Box ${index + 1}`} />)}</div>
             </li>
           );
         })}

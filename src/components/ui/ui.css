@@ -27,7 +27,7 @@
   .ui-case { display: flex; height: 100%; filter: drop-shadow(0 24px 34px #000b); }
   .ui-case .ui-poster { height: 100%; border-radius: 0 4px 4px 0; }
 
-  .ui-shelf { --spine: clamp(29px, 2.7vw, 42px); }
+  .ui-shelf { position: relative; --spine: clamp(29px, 2.7vw, 42px); }
   .ui-shelf-row { display: flex; align-items: flex-end; gap: 4px; height: clamp(300px, 32vw, 500px); margin: 0; padding: 10px var(--gutter) 0; list-style: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); }
   .ui-shelf-row::-webkit-scrollbar { display: none; }
   .ui-shelf-row:focus-visible { outline-offset: -3px; }
@@ -50,6 +50,15 @@
   .ui-ledge { height: 15px; background: linear-gradient(#332c66, #0f0a2c); box-shadow: 0 26px 40px #000; }
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     .ui-disc a:hover { transform: translateY(-8px); }
+  }
+
+  .ui-arrows { display: none; }
+  @media (hover: hover) and (pointer: fine) {
+    .ui-arrows { display: contents; }
+    .ui-arrows button { position: absolute; z-index: 3; top: calc(50% - 32px); right: 14px; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #fff; color: #14102c; box-shadow: 0 6px 24px #000a; cursor: pointer; opacity: 0; transition: opacity var(--motion-fast); }
+    .ui-arrows button:first-child { right: auto; left: 14px; }
+    .ui-arrows button[hidden] { display: none; }
+    .ui-shelf:hover .ui-arrows button { opacity: 1; }
   }
 
   /* Grid of posters */
@@ -89,12 +98,14 @@
   .ui-box-empty a { display: grid; place-items: center; width: 100%; height: 100%; font-size: 26px; color: #fff; }
   @media (max-width: 640px) { .ui-box-slots[data-size="8"] { grid-template-columns: repeat(4, 1fr); } }
 
-  .ui-meter { display: inline-flex; gap: 6px; padding: 7px 7px 0; height: 62px; border-radius: 3px; background: linear-gradient(#1c1420 72%, transparent 0), linear-gradient(165deg, #b58a59, #8a6539); background-origin: border-box; border: 4px solid var(--color-kraft); border-top: 0; }
-  .ui-meter-order { display: flex; gap: 2px; align-items: flex-end; }
-  .ui-meter-order + .ui-meter-order { padding-left: 6px; border-left: 2px solid var(--color-kraft-dark); }
-  .ui-meter-disc, .ui-meter-empty { display: block; width: 9px; height: 46px; border-radius: 1.5px 1.5px 0 0; }
-  .ui-meter-disc { overflow: hidden; box-shadow: inset 1px 0 #ffffff40; }
-  .ui-meter-disc i { display: block; height: 9px; box-shadow: none; }
+  /* Discs standing in the open box, behind its front wall. */
+  .ui-meter { position: relative; display: inline-flex; gap: 5px; height: 66px; padding: 6px 7px 0; overflow: hidden; border: 4px solid var(--color-kraft); border-top: 0; border-radius: 0 0 3px 3px; background: #1c1420; }
+  .ui-meter::after { content: ""; position: absolute; inset: auto 0 0; height: 17px; background: linear-gradient(#b58a59, #9a7142); box-shadow: 0 -3px 8px #0008; }
+  .ui-meter-order { display: flex; gap: 2px; }
+  .ui-meter-order + .ui-meter-order { padding-left: 5px; border-left: 2px solid var(--color-kraft-dark); }
+  .ui-meter-disc, .ui-meter-empty { display: block; width: 9px; height: 100%; border-radius: 1px 1px 0 0; }
+  .ui-meter-disc { box-shadow: inset 1px 0 #ffffff40; }
+  .ui-meter-disc i { display: block; min-width: 0; height: 9px; border-radius: 1px 1px 0 0; }
   .ui-meter-empty { border: 1px dashed #77677f; border-bottom: 0; }
 
   /* Buttons */

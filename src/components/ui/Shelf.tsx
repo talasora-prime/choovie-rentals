@@ -4,6 +4,7 @@ import { formatTone } from "./FormatMark";
 import { FORMAT_MARK } from "@/lib/catalog/types";
 import { posterUrl } from "@/lib/media";
 import { Poster } from "./Poster";
+import { ShelfArrows } from "./ShelfArrows";
 
 /** The side of a disc case: format on top, title running down, in a colour taken from the poster. */
 export function Spine({ name, format, color }: { name: string; format: DiscFormat; color: string | null }) {
@@ -54,6 +55,7 @@ export function Shelf({ titles, faceOut, label, priority = 0 }: { titles: TitleC
         })}
       </ul>
       <div className="ui-ledge" aria-hidden="true" />
+      <ShelfArrows />
     </div>
   );
 }
