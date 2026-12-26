@@ -110,6 +110,7 @@
   /* A low window has no room for a bar: the button stands in the page, as on a wide screen. */
   @media (max-height: 559px) { .title-dock { display: none; } }
   @media (forced-colors: active) {
+    .title-backdrop { display: none; }
     .title-formats label[data-on] { border: 3px solid Highlight; }
     .title-dock select { appearance: auto; background-image: none; }
   }
