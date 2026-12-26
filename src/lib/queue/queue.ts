@@ -1,177 +1,87 @@
-import { and, asc, eq, sql } from "drizzle-orm";
-import { db } from "@/db";
-import { findTitle } from "@/lib/catalog";
-import { discFormat, discs, queueItems, titles } from "@/db/schema";
-import { addToEnd, applyOrder, moveTo, moveToTop, QueueError, remove } from "./order";
+import { and, asc, count, eq, sql } from "drizzle-orm";
+import { db, type DbOrTx, type Tx } from "@/db";
+import { cartLines, discs, queueItems, titles } from "@/db/schema";
+import { lockMember } from "@/lib/rentals/lock";
+import { discName, readDiscs, type DiscView } from "./discs";
+import { insertAt, moveTo } from "./order";
 
-type Database = ReturnType<typeof db>;
-type Reader = Pick<Database, "select">;
-type Mutator = Reader & Pick<Database, "insert" | "update" | "delete" | "execute">;
-type Writer = Mutator & Pick<Database, "transaction">;
+/** A wish list, so it holds more than one month of discs. */
+export const QUEUE_LIMIT = 100;
 
-export type QueueEntry = {
-  id: string;
-  discId: string;
-  position: number;
-  slug: string;
-  name: string;
-  kind: "movie" | "show";
-  year: number | null;
-  rating: string | null;
-  runtimeMinutes: number | null;
-  format: (typeof discFormat.enumValues)[number];
-};
-
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-export function isUuid(value: string): boolean {
-  return uuidPattern.test(value);
+export class QueueError extends Error {
+  constructor(readonly code: "unknown_disc" | "queue_full" | "not_in_queue", message: string) {
+    super(message);
+    this.name = "QueueError";
+  }
 }
 
-function isFormat(value: string): value is QueueEntry["format"] {
-  return (discFormat.enumValues as readonly string[]).includes(value);
-}
-
-export async function findDiscId(database: Reader, slug: string, format: string): Promise<string | null> {
-  if (!isFormat(format)) return null;
-  const [row] = await database
-    .select({ id: discs.id })
-    .from(discs)
-    .innerJoin(titles, eq(discs.titleId, titles.id))
-    .where(and(eq(titles.slug, slug), eq(discs.format, format)))
-    .limit(1);
-  return row?.id ?? null;
-}
-
-/** A sample movie or show can be queued when it offers that disc format. SD on Blu-Ray is not one of those formats. */
-export function queueableSampleFormat(slug: string, format: string): boolean {
-  if (!isFormat(format)) return false;
-  const sample = findTitle(slug);
-  return Boolean(sample && sample.formats.includes(format));
-}
-
-/**
- * The disc for a queue add. A sample title that is not in Postgres yet gets its title and disc rows,
- * the same way the seed loads movies. An unknown slug or a non-disc format stays unresolved.
- */
-export async function resolveCatalogDisc(database: Writer, slug: string, format: string): Promise<string | null> {
-  if (!isFormat(format)) return null;
-  const existing = await findDiscId(database, slug, format);
-  if (existing) return existing;
-  if (!queueableSampleFormat(slug, format)) return null;
-  const sample = findTitle(slug);
-  if (!sample) return null;
-
-  await database
-    .insert(titles)
-    .values({
-      slug: sample.slug,
-      name: sample.name,
-      kind: sample.kind,
-      year: sample.year,
-      synopsis: sample.synopsis,
-      rating: sample.rating,
-      genres: sample.genres,
-      comingSoon: sample.comingSoon === true,
-    })
-    .onConflictDoNothing();
-  const [title] = await database.select({ id: titles.id }).from(titles).where(eq(titles.slug, sample.slug)).limit(1);
-  if (!title) return null;
-  const again = await findDiscId(database, slug, format);
-  if (again) return again;
-  const [created] = await database.insert(discs).values({ titleId: title.id, format }).returning({ id: discs.id });
-  return created?.id ?? null;
-}
-
-export async function listQueue(database: Reader, memberId: string): Promise<QueueEntry[]> {
-  return database
-    .select({
-      id: queueItems.id,
-      discId: queueItems.discId,
-      position: queueItems.position,
-      slug: titles.slug,
-      name: titles.name,
-      kind: titles.kind,
-      year: titles.year,
-      rating: titles.rating,
-      runtimeMinutes: titles.runtimeMinutes,
-      format: discs.format,
-    })
-    .from(queueItems)
-    .innerJoin(discs, eq(queueItems.discId, discs.id))
-    .innerJoin(titles, eq(discs.titleId, titles.id))
-    .where(eq(queueItems.userId, memberId))
-    .orderBy(asc(queueItems.position));
-}
-
-async function discIds(database: Reader, memberId: string): Promise<string[]> {
-  const rows = await database
-    .select({ discId: queueItems.discId })
-    .from(queueItems)
-    .where(eq(queueItems.userId, memberId))
-    .orderBy(asc(queueItems.position));
+export async function queuedIds(memberId: string, reader: DbOrTx = db()): Promise<string[]> {
+  const rows = await reader.select({ discId: queueItems.discId }).from(queueItems).where(eq(queueItems.userId, memberId)).orderBy(asc(queueItems.position));
   return rows.map((row) => row.discId);
 }
 
-async function saveOrder(database: Mutator, memberId: string, order: readonly string[]) {
-  const current = await database.select({ id: queueItems.id, discId: queueItems.discId }).from(queueItems).where(eq(queueItems.userId, memberId));
-  const keep = new Set(order);
-  for (const row of current) {
-    if (!keep.has(row.discId)) await database.delete(queueItems).where(eq(queueItems.id, row.id));
-  }
-  for (let index = 0; index < order.length; index += 1) {
-    await database
-      .update(queueItems)
-      .set({ position: index + 1 })
-      .where(and(eq(queueItems.userId, memberId), eq(queueItems.discId, order[index]!)));
-  }
+export async function queueCount(memberId: string, reader: DbOrTx = db()): Promise<number> {
+  const [row] = await reader.select({ n: count() }).from(queueItems).where(eq(queueItems.userId, memberId));
+  return row?.n ?? 0;
 }
 
-async function locked<T>(database: Writer, memberId: string, change: (tx: Mutator, order: string[]) => Promise<T>): Promise<T> {
-  return database.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${memberId}), 0)`);
-    const order = await discIds(tx, memberId);
-    return change(tx, order);
+/** The member's queue, first disc first. */
+export async function readQueue(memberId: string, reader: DbOrTx = db()): Promise<DiscView[]> {
+  const ids = await queuedIds(memberId, reader);
+  const found = await readDiscs(ids, reader);
+  return ids.flatMap((id) => found.get(id) ?? []);
+}
+
+/** Add a disc at the end, or at a place (for undo). Adding it twice leaves the queue as it was. */
+export async function addToQueue(memberId: string, discId: string, place?: number): Promise<{ ids: string[]; added: boolean; name: string }> {
+  return db().transaction(async (tx) => {
+    await lockMember(tx, memberId);
+    const disc = (await readDiscs([discId], tx)).get(discId);
+    if (!disc || disc.state === "gone") throw new QueueError("unknown_disc", "That disc is not in our catalog.");
+    const ids = await queuedIds(memberId, tx);
+    if (ids.includes(discId)) return { ids, added: false, name: discName(disc) };
+    if (ids.length >= QUEUE_LIMIT) throw new QueueError("queue_full", `Your queue is full at ${QUEUE_LIMIT} discs. Remove one to add another.`);
+    return { ids: await putInQueue(tx, memberId, ids, discId, place ?? ids.length), added: true, name: discName(disc) };
   });
 }
 
-export async function addDisc(database: Writer, memberId: string, discId: string, options: { maxTitles: number }): Promise<QueueEntry[]> {
-  return locked(database, memberId, async (tx, order) => {
-    const [disc] = await tx.select({ id: discs.id }).from(discs).where(eq(discs.id, discId)).limit(1);
-    if (!disc) throw new QueueError("unknown_disc", "That disc is not in the catalog.");
-    if (order.includes(discId)) return listQueue(tx, memberId);
-    if (order.length >= options.maxTitles) throw new QueueError("limit", "Queue limit reached");
-    const next = addToEnd(order, discId);
-    await tx.insert(queueItems).values({ userId: memberId, discId, position: next.length });
-    return listQueue(tx, memberId);
+/** Under the member lock, for a disc that is not queued yet. */
+export async function putInQueue(tx: Tx, memberId: string, ids: string[], discId: string, place: number): Promise<string[]> {
+  const next = insertAt(ids, discId, place);
+  await tx.insert(queueItems).values({ userId: memberId, discId, position: next.length }).onConflictDoNothing();
+  await savePlaces(tx, memberId, next);
+  return next;
+}
+
+/** Take a disc out of the queue and out of the order being built. */
+export async function removeFromQueue(memberId: string, discId: string): Promise<string[]> {
+  return change(memberId, discId, async (tx, ids) => {
+    await tx.delete(queueItems).where(and(eq(queueItems.userId, memberId), eq(queueItems.discId, discId)));
+    await tx.execute(sql`delete from ${cartLines} c using ${titles} t, ${discs} d
+      where d.id = ${discId} and t.id = d.title_id and c.member_id = ${memberId} and c.slug = t.slug and c.format = d.format`);
+    return ids.filter((id) => id !== discId);
   });
 }
 
-export async function removeDisc(database: Writer, memberId: string, discId: string): Promise<QueueEntry[]> {
-  return locked(database, memberId, async (tx, order) => {
-    const next = remove(order, discId);
-    await saveOrder(tx, memberId, next);
-    return listQueue(tx, memberId);
+/** Move a disc to a zero-based place. 0 is the top. */
+export async function moveInQueue(memberId: string, discId: string, place: number): Promise<string[]> {
+  return change(memberId, discId, async (_tx, ids) => moveTo(ids, ids.indexOf(discId), place));
+}
+
+async function change(memberId: string, discId: string, next: (tx: Tx, ids: string[]) => Promise<string[]>): Promise<string[]> {
+  return db().transaction(async (tx) => {
+    await lockMember(tx, memberId);
+    const ids = await queuedIds(memberId, tx);
+    if (!ids.includes(discId)) throw new QueueError("not_in_queue", "That disc is not in your queue anymore.");
+    const saved = await next(tx, ids);
+    await savePlaces(tx, memberId, saved);
+    return saved;
   });
 }
 
-export async function moveDiscToTop(database: Writer, memberId: string, discId: string): Promise<QueueEntry[]> {
-  return locked(database, memberId, async (tx, order) => {
-    await saveOrder(tx, memberId, moveToTop(order, discId));
-    return listQueue(tx, memberId);
-  });
-}
-
-export async function moveDiscTo(database: Writer, memberId: string, discId: string, toIndex: number): Promise<QueueEntry[]> {
-  return locked(database, memberId, async (tx, order) => {
-    await saveOrder(tx, memberId, moveTo(order, discId, toIndex));
-    return listQueue(tx, memberId);
-  });
-}
-
-export async function setQueueOrder(database: Writer, memberId: string, next: readonly string[]): Promise<QueueEntry[]> {
-  return locked(database, memberId, async (tx, order) => {
-    await saveOrder(tx, memberId, applyOrder(order, next));
-    return listQueue(tx, memberId);
-  });
+async function savePlaces(tx: Tx, memberId: string, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await tx.execute(sql`update queue_items q set position = n.place
+    from unnest(${sql.param(ids)}::uuid[]) with ordinality as n(disc_id, place)
+    where q.user_id = ${memberId} and q.disc_id = n.disc_id and q.position <> n.place`);
 }
