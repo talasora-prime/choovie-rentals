@@ -14,3 +14,4 @@ test-results/
 # Sized posters, built by npm run posters
 /media/
 .env.test-dbs
+/docs/evidence/compare/shots/new/
