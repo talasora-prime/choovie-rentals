@@ -62,7 +62,7 @@
   .season-text h2 { font: 660 27px/1.05 var(--ff-title), sans-serif; overflow-wrap: anywhere; }
   .season-text > p { margin: 5px 0 6px; color: var(--color-muted); }
   .season-text li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; border-top: 1px solid var(--color-line); }
-  .season-text li a { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; min-height: 48px; }
+  .season-text li a { position: relative; flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; min-height: 48px; }
   .season-text li b { margin-right: 7px; font-weight: 560; }
   .season-text li small { flex-basis: 100%; font-size: 15px; line-height: 1.2; color: var(--color-warn); }
   .season-text .q-add:not([data-queued]) { background: var(--color-raised); }
@@ -70,6 +70,7 @@
 
   .cat-month + .cat-month { margin-top: 56px; }
   .cat-month > h2 { margin-bottom: 20px; font: 700 clamp(28px, 2.6vw, 38px)/1 var(--ff-title), sans-serif; }
+  .cat-soon { min-width: 0; }
   .cat-day { margin-bottom: 9px; padding-top: 9px; border-top: 2px solid #fff; font: 700 27px/1 var(--ff-title), sans-serif; }
 
   .cat-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 64px; }

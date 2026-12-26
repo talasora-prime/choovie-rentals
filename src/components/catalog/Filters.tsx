@@ -12,7 +12,7 @@ const FIRST = 7;
 export function Filters({ facets, query, onChange }: Props) {
   return (
     <div className="cat-filters">
-      <Choice label="In stock now" name="stock" value="1" form="catalog" checked={query.availableOnly} onChange={() => onChange({ ...query, availableOnly: !query.availableOnly, page: 1 })} />
+      {query.section === "coming-soon" ? null : <Choice label="In stock now" name="stock" value="1" form="catalog" checked={query.availableOnly} onChange={() => onChange({ ...query, availableOnly: !query.availableOnly, page: 1 })} />}
       {GROUPS.map((group) => <FilterGroup key={group.key} group={group} facets={facets} query={query} onChange={onChange} />)}
     </div>
   );

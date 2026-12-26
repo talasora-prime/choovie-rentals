@@ -97,7 +97,7 @@ export function Decades({ decades }: { decades: Home["decades"] }) {
           {decades.flatMap(({ year, count, titles }) => [
             <li key={year} className="home-divider"><Link href={`${MOVIES}?decade=${year}`} prefetch={false}><b>{year}s</b><small>{plural(count, "movie")}</small></Link></li>,
             ...titles.map((title) => (
-              <li key={title.slug} className="ui-disc"><Link href={`/product/${title.slug}`} prefetch={false} aria-label={title.name}><Spine name={title.name} format={title.discs[0]?.format ?? "Blu-Ray"} color={title.posterColor} /></Link></li>
+              <li key={title.slug} className="ui-disc"><Link href={`/product/${title.slug}`} prefetch={false}><Spine name={title.name} format={title.discs[0]?.format ?? "Blu-Ray"} color={title.posterColor} /></Link></li>
             )),
           ])}
         </ul>

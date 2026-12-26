@@ -1,8 +1,8 @@
 @layer components {
   .title { position: relative; isolation: isolate; }
   .title-backdrop { position: absolute; z-index: -1; inset: 0 0 auto; height: min(900px, 100vh); overflow: hidden; mask-image: linear-gradient(#000 35%, transparent 92%); }
-  .title-backdrop img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 20%; opacity: 0.42; }
-  .title-backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #020017 4%, #020017b8 48%, #02001766), linear-gradient(#020017, transparent 26%); }
+  .title-backdrop img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 20%; opacity: 0.72; }
+  .title-backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #020017 6%, #020017c4 52%, #02001759), linear-gradient(#020017d9, transparent 30%); }
   .title-back { padding-top: 10px; }
   .title-back a { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; color: var(--color-soft); }
   .title-back a::before { content: ""; width: 9px; height: 9px; border: solid currentColor; border-width: 0 0 2px 2px; rotate: 45deg; }
@@ -12,7 +12,7 @@
   .title-case { height: clamp(430px, 43vw, 660px); }
   .title-case .ui-poster { flex: none; aspect-ratio: 2 / 3; }
   .title-season { --spine: clamp(26px, 2.2vw, 34px); display: flex; gap: 4px; height: clamp(412px, 41.2vw, 632px); }
-  .title-season a { display: block; height: 100%; transition: transform var(--motion-base) var(--ease-out); }
+  .title-season a { position: relative; display: block; height: 100%; transition: transform var(--motion-base) var(--ease-out); }
   .title-season .ui-spine { border-radius: 3px; }
   .title-text { padding-bottom: 34px; }
   .title-text h1 { max-width: 16ch; font: 740 clamp(46px, 5.6vw, 92px)/0.93 var(--ff-title), sans-serif; letter-spacing: -0.008em; text-wrap: balance; overflow-wrap: anywhere; }

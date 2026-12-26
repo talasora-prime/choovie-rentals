@@ -81,7 +81,8 @@ export function SeasonSet({ season, discs, priority }: { season: string; discs: 
             const note = stockNote(disc);
             return (
               <li key={disc.slug}>
-                <Link href={`/product/${disc.slug}`} prefetch={false} aria-label={fullName(disc)}>
+                <Link href={`/product/${disc.slug}`} prefetch={false}>
+                  <span className="sr-only">{disc.name}, {season}, </span>
                   <b>{splitDiscLabel(disc.discLabel).disc || "Disc"}</b>
                   {disc.discs.map((option) => <FormatMark key={option.format} format={option.format} />)}
                   {note ? <small>{note}</small> : null}

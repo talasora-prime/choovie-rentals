@@ -31,7 +31,7 @@
   .ui-shelf-row { display: flex; align-items: flex-end; gap: 4px; height: clamp(300px, 32vw, 500px); margin: 0; padding: 10px var(--gutter) 0; list-style: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); }
   .ui-shelf-row::-webkit-scrollbar { display: none; }
   .ui-shelf-row:focus-visible { outline-offset: -3px; }
-  .ui-disc { flex: none; height: 96%; scroll-snap-align: start; }
+  .ui-disc { position: relative; flex: none; height: 96%; scroll-snap-align: start; }
   .ui-disc-front { height: 100%; }
   .ui-disc a { display: flex; height: 100%; transition: transform var(--motion-base) var(--ease-out); }
   .ui-disc:not(.ui-disc-front) .ui-spine { border-radius: 3px; }
@@ -40,7 +40,6 @@
   /* The case turns: its front opens from the spine, over the neighbours, so nothing moves. Not loaded until then, never on touch. */
   .ui-peek { display: none; }
   @media (hover: hover) and (pointer: fine) {
-    .ui-disc { position: relative; }
     .ui-disc:hover, .ui-disc:has(a:focus-visible) { z-index: 2; }
     .ui-disc a:hover .ui-peek, .ui-disc a:focus-visible .ui-peek { display: block; position: absolute; inset: 0 auto 0 100%; height: 100%; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 0 4px 4px 0; box-shadow: 18px 10px 40px #000c; transform-origin: left; animation: ui-turn var(--motion-slow) var(--ease-out); }
     .ui-peek img { width: 100%; height: 100%; object-fit: cover; }
