@@ -4,7 +4,7 @@ Is it true on the finished site: the best and fastest UI, the best looks, real p
 and everything the original has, only better? Looked at by someone who wrote none of it, as a first-time customer and as a designer.
 
 **Verdict: yes, it is clearly better than the original.** Films come first, the shop is fast, and nobody has to learn the box and
-two-order rule before they can start. No page is broken at the four sizes. There was one real fault on the way of a new member and
+two-order rule before they can start. No public page is broken at the four sizes. There was one real fault on the way of a new member and
 several on the staff's phone pages; they are fixed here. "Best of all shops" can't be proven, so this page compares with the original only.
 
 ## What was looked at
