@@ -20,15 +20,16 @@ async function total(query: PromiseLike<{ n: number }[]>): Promise<number> {
 
 // Members
 
-export const MEMBER_FILTERS = ["all", "active", "paused", "no-plan", "staff"] as const;
+export const MEMBER_FILTERS = ["all", "active", "paused", "no-plan", "late", "staff"] as const;
 export type MemberFilter = (typeof MEMBER_FILTERS)[number];
 export type MemberRow = { id: string; name: string; email: string; role: UserRole; createdAt: Date; plan: string | null; planStatus: string | null; periodEnd: Date | null; ending: boolean | null; liveBoxes: number };
 
-export async function listMembers(q: string, filter: MemberFilter, page: number): Promise<Page<MemberRow>> {
+/** `late` holds the members of the filter "late": pausedForReturns in members.ts works them out. */
+export async function listMembers(q: string, filter: MemberFilter, page: number, late: string[] = []): Promise<Page<MemberRow>> {
   const live = and(eq(subscriptions.userId, users.id), inArray(subscriptions.status, ["active", "paused"]));
   const only: Record<MemberFilter, SQL | undefined> = {
     all: undefined, active: eq(subscriptions.status, "active"), paused: eq(subscriptions.status, "paused"),
-    "no-plan": and(sql`${subscriptions.id} is null`, eq(users.role, "member")), staff: inArray(users.role, ["staff", "admin"]),
+    "no-plan": and(sql`${subscriptions.id} is null`, eq(users.role, "member")), late: inArray(users.id, late), staff: inArray(users.role, ["staff", "admin"]),
   };
   const where = and(q ? personMatches(q) : undefined, only[filter]);
   const [rows, n] = await Promise.all([

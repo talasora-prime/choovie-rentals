@@ -13,9 +13,11 @@ import { addToCart, CartError, fillFromQueue, moveBackToQueue, readCart, startOr
 import { placeOrder, readPlacedOrder, type CheckoutInput } from "../../src/lib/checkout/service";
 import { addToQueue, queuedIds } from "../../src/lib/queue/queue";
 import { readRentalState } from "../../src/lib/rentals/state";
+import { finishOpenPayments } from "../../src/lib/payments/open";
+import { discsOnShelf } from "../../src/lib/queue/suggest";
 import { finishDatabase, migrateLoginDatabase } from "../auth/db";
 import { useFakeCards, usePreviewGateway } from "../support/fake-cards";
-import { addDisc, addDiscs, addMember, ADDRESS, emptyShop, fromPage, paymentsOf } from "../support/shop";
+import { addDisc, addDiscs, addMember, ADDRESS, emptyShop, fromPage, paymentsOf, fullOrder } from "../support/shop";
 
 before(() => migrateLoginDatabase());
 beforeEach(async () => {
@@ -32,6 +34,13 @@ async function subscriber(name = "ada", plan = "cinematic-gold") {
   const id = await addMember(name);
   assert.ok((await startPlan(id, plan, null)).ok);
   return id;
+}
+
+/** A full order in the cart, starting with these discs. */
+async function fillCart(memberId: string, ids: string[] = []) {
+  const order = await fullOrder(ids);
+  for (const id of order) await addToCart(memberId, id);
+  return order;
 }
 
 test("the whole journey: queue, order 1, wait, order 2, one box ready", async () => {
@@ -75,9 +84,7 @@ test("every wrong field gets its own message and nothing is ordered", async () =
 
 test("a double click on Place order makes one order", async () => {
   const ada = await subscriber();
-  const [disc] = await addDiscs(1, { copies: 3 });
-  await addToCart(ada, disc!);
-  const same = input([disc!]);
+  const same = input(await fillCart(ada));
   const results = [...(await Promise.all([placeOrder(member(ada), same), placeOrder(member(ada), same)])), await placeOrder(member(ada), same)];
   assert.equal(new Set(results.map((result) => (result.ok ? result.orderId : "refused"))).size, 1);
   assert.equal((await db().select().from(rentalOrders)).length, 1);
@@ -85,35 +92,31 @@ test("a double click on Place order makes one order", async () => {
 
 test("a cart that changed in another tab is not ordered blindly", async () => {
   const ada = await subscriber();
-  const [one, two] = await addDiscs(2);
-  await addToCart(ada, one!);
-  const seen = input([one!]);
-  await addToCart(ada, two!);
+  const order = await fillCart(ada);
+  const seen = input(order);
+  await moveBackToQueue(ada, order[0]!);
   const result = await placeOrder(member(ada), seen);
   assert.ok(!result.ok && result.code === "cart_changed");
-  const invented = await placeOrder(member(ada), input([one!, two!, await addDisc()]));
+  const invented = await placeOrder(member(ada), input([...order.slice(1), await addDisc()]));
   assert.ok(!invented.ok && invented.code === "cart_changed");
 });
 
 test("Priority Mail is charged once per box, and a declined card places nothing", async () => {
   const cards = useFakeCards();
   const ada = await subscriber();
-  const discs = await addDiscs(2);
-  await addToCart(ada, discs[0]!);
-  const first = input([discs[0]!], { service: "priority" });
+  const first = input(await fillCart(ada), { service: "priority" });
   cards.mood = "declined";
   const declined = await placeOrder(member(ada), first);
   assert.ok(!declined.ok && declined.code === "declined");
   assert.equal((await db().select().from(rentalOrders)).length, 0);
   assert.equal((await db().select().from(boxes)).length, 0);
   assert.ok((await db().select().from(discCopies)).every((copy) => copy.status === "available"));
-  assert.equal((await readCart(ada)).length, 1);
+  assert.equal((await readCart(ada)).length, 6);
 
   cards.mood = "ok";
   const results = await Promise.all([placeOrder(member(ada), first), placeOrder(member(ada), first)]);
   assert.ok(results.every((result) => result.ok));
-  await addToCart(ada, discs[1]!);
-  assert.ok((await placeOrder(member(ada), input([discs[1]!], { service: "priority" }))).ok);
+  assert.ok((await placeOrder(member(ada), input(await fillCart(ada), { service: "priority" }))).ok);
   assert.deepEqual(cards.taken, [4999, 499]);
   assert.deepEqual((await listPayments(ada)).map((payment) => payment.amountCents).sort(), [499, 4999]);
 });
@@ -121,9 +124,7 @@ test("Priority Mail is charged once per box, and a declined card places nothing"
 test("Priority Mail with a bank that asks: the order comes after the yes", async () => {
   const cards = useFakeCards();
   const ada = await subscriber();
-  const [disc] = await addDiscs(1);
-  await addToCart(ada, disc!);
-  const order = input([disc!], { service: "priority" });
+  const order = input(await fillCart(ada), { service: "priority" });
   cards.mood = "confirm";
   const asked = await placeOrder(member(ada), order);
   assert.ok(!asked.ok && asked.code === "confirm" && asked.clientSecret);
@@ -168,9 +169,7 @@ test("the cart route takes only our own pages and the signed-in member", async (
 
 test("a member asks for their own box and discs only", async () => {
   const [ada, bey] = [await subscriber("ada"), await subscriber("bey")];
-  const [disc] = await addDiscs(1);
-  await addToCart(ada, disc!);
-  await placeOrder(member(ada), input([disc!]));
+  await placeOrder(member(ada), input(await fillCart(ada)));
   const box = (await readRentalState(ada)).live[0]!;
   const line = box.orders[0]!.discs[0]!.lineId;
   assert.equal((await askForSingleOrder(bey, box.id)).ok, false);
@@ -184,4 +183,34 @@ test("a member asks for their own box and discs only", async () => {
   assert.ok((await reportDamagedDisc(ada, line, "Again")).ok);
   assert.deepEqual((await listDiscIssues(ada)).map((issue) => issue.note), ["Scratched"]);
   assert.equal((await askForSingleOrder(ada, box.id)).ok, false, "too late");
+});
+
+test("a refund after the page was left open: the same page takes a new Priority Mail payment, never the refunded one", async () => {
+  const cards = useFakeCards();
+  const [ada, bey] = [await subscriber("ada"), await subscriber("bey")];
+  const last = await addDisc({ name: "Alien", copies: 1 });
+  const order = input(await fillCart(ada, [last]), { service: "priority" });
+  cards.mood = "confirm";
+  await placeOrder(member(ada), order);
+  cards.mood = "ok";
+  assert.ok((await placeOrder(member(bey), input(await fillCart(bey, [last])))).ok);
+  cards.confirm((await paymentsOf(ada)).find((payment) => payment.purpose === "shipping")!.reference!);
+  assert.equal((await placeOrder(member(ada), order)).ok, false, "the last copy is gone");
+  assert.equal((await finishOpenPayments(new Date(Date.now() + 2 * 3_600_000))).refunded, 1);
+  await db().update(discCopies).set({ status: "available" });
+  assert.ok((await placeOrder(member(ada), order)).ok);
+  assert.deepEqual(cards.taken, [4999, 4999, 499]);
+});
+
+test("a member can always complete an order: discs in stock that they haven't picked, one for each title", async () => {
+  const ada = await subscriber();
+  const [queued, picked] = await addDiscs(2);
+  await addToQueue(ada, queued!);
+  await addToCart(ada, picked!);
+  await addDisc({ name: "Out", copies: 0 });
+  await addDisc({ name: "Hidden", hidden: true });
+  await addDisc({ name: "Soon", comingSoon: true });
+  const [low, high] = [await addDisc({ name: "Low", popularity: 1 }), await addDisc({ name: "High", popularity: 9 })];
+  assert.deepEqual((await discsOnShelf(ada)).map((disc) => disc.discId), [high, low]);
+  assert.deepEqual((await discsOnShelf(ada, 1)).map((disc) => disc.discId), [high]);
 });
