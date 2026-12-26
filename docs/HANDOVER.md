@@ -4,19 +4,16 @@ For whoever continues after a pause. Read AGENTS.md first.
 
 ## Live
 
-https://choovie.talasoraprime.com runs `699e910` (main up to #42). `ssh choovie-vm`, deploy as in DEPLOY.md; the one before stays there for a rollback.
+https://choovie.talasoraprime.com runs main up to #45 (`63893f4`); `699e910` is still on the server for a rollback. `ssh choovie-vm`, deploy as in DEPLOY.md.
 
 ## Open work, in this order
 
 | What | Where | Left |
 | --- | --- | --- |
-| Money fixes from the second look | #43 | Full checks, merge |
-| Last faults from the final look | #45 | Same, together with #44 |
-| Pop-ups, cart in sight, way into the staff area | #44 (contains #45) | Same, then deploy these three and prove them live |
-| Calm transitions, caching | `lane-b/smooth` | Numbers before and after, proof that no member's data is shared; merge main, pull request |
-| Staff dashboard | `lane-d/dashboard` | Tests, axe, merge main (#44 changed the header, pop-ups and staff login), pull request |
+| Calm transitions, caching | `lane-b/smooth` | Numbers before and after, proof that no member's data is shared, pull request |
+| Staff dashboard | `lane-d/dashboard` | No cut logo in the folded menu, tests, axe, pull request |
 
-Next step: `LOGS=<dir> scripts/dev/check-all.sh 43 45 44`. All green: merge, deploy, then the live tests (end of `deploy/README.md`).
+Next step for each: `LOGS=<dir> scripts/dev/check-all.sh <PR numbers>`. All green: merge, deploy, then the live tests (end of `deploy/README.md`).
 
 ## After that
 

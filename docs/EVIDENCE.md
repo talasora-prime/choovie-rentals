@@ -55,6 +55,7 @@ Layout shift on the home page: 0 (goal 0.02).
 | Design against the original | Better on every page that could be compared; 77 posters sampled, all right. Lost small content is back | evidence/design-review.md |
 | Accessibility | 13 faults, all fixed (#37, #41). Font sizes are still in px. No real screen reader was used | evidence/accessibility.md |
 | The member's journey | Faults fixed in #35 and #42: format choice, one-step payment, one bank check | evidence/journey-review.md |
+| The finished site with fresh eyes | Better than the original in all but the number of films (590 titles against 3,000 movies). Faults fixed in #45 | evidence/final-look.md |
 | Money, rules and access, second look | 8 faults, one high (money taken without a plan after a late yes at the bank). Fixed in #43, each with a test that failed before | evidence/security.md |
 
 ## Checks before a merge
