@@ -45,7 +45,7 @@ describe("checkout", () => {
     accept();
     submit();
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/checkout/placed/o1"));
-    expect(place).toHaveBeenCalledWith(expect.objectContaining({ key: "key-1", discIds: cart.map((disc) => disc.discId), service: "ground", billing: null, termsAccepted: true, shipping: expect.objectContaining({ fullName: "Ada Lindqvist", region: "WI" }) }));
+    expect(place).toHaveBeenCalledWith(expect.objectContaining({ key: "key-1", discIds: cart.map((disc) => disc.discId), service: "ground", shownCents: 0, billing: null, termsAccepted: true, shipping: expect.objectContaining({ fullName: "Ada Lindqvist", region: "WI" }) }));
   });
 
   it("offers no Priority Mail while payments are off, unless this box has it already", () => {
@@ -110,6 +110,7 @@ describe("checkout", () => {
     expect(card.token).toHaveBeenCalledOnce();
     expect(place.mock.calls.map(([input]) => input.cardToken)).toEqual([null, "ctoken_1"]);
     expect(place.mock.calls.map(([input]) => input.key)).toEqual(["key-1", "key-1"]);
+    expect(place.mock.calls.map(([input]) => input.shownCents), "the server gets the price this page said").toEqual([499, 499]);
   });
 
   it("no card yet: a card that can't be read stops the order", async () => {

@@ -11,6 +11,7 @@ export async function placeOrderAction(input: CheckoutInput): Promise<CheckoutRe
     key: String(seen?.key ?? ""),
     discIds: Array.isArray(seen?.discIds) ? seen.discIds.map(String).slice(0, 20) : [],
     service: String(seen?.service ?? ""),
+    shownCents: Number(seen?.shownCents ?? 0),
     shipping: seen?.shipping ?? {},
     billing: seen?.billing ?? null,
     notes: String(seen?.notes ?? ""),

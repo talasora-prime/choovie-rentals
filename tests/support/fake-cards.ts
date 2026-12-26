@@ -3,7 +3,7 @@ import { db } from "../../src/db";
 import { users } from "../../src/db/schema";
 import { setCardGateway, type CardAnswer, type CardGateway, type Charge, type StripeCard } from "../../src/lib/payments";
 
-type Intent = { charge: Charge; paid: boolean; cancelled: boolean; refunded: boolean; /** The card typed in for it. */ token?: string };
+type Intent = { charge: Charge; paid: boolean; cancelled: boolean; refunded: boolean; /** The bank waits for the member. */ waiting?: boolean; /** The card typed in for it. */ token?: string };
 export type CardMood = "ok" | "declined" | "confirm" | "pays, then silence" | "silence" | "unreachable" | "no card";
 
 const KEYS = ["STRIPE_SECRET_KEY", "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "STRIPE_WEBHOOK_SECRET"] as const;
@@ -45,6 +45,7 @@ export class FakeCards implements CardGateway {
     const intent = this.intents.get(reference)!;
     if (intent.refunded) return { state: "refunded" };
     if (intent.paid) return { state: "paid", amountCents: intent.charge.amountCents, details: intent.charge.details ?? {} };
+    if (intent.waiting && !intent.cancelled) return { state: "confirm", clientSecret: `${reference}_secret` };
     return { state: intent.cancelled ? "cancelled" : "unpaid" };
   }
 
@@ -58,6 +59,7 @@ export class FakeCards implements CardGateway {
       this.used.add(token);
       intent.token = token;
     }
+    intent.waiting = this.mood === "confirm";
     if (this.mood === "declined") return { state: "declined", error: "Your card was declined. Check the details or use another card." };
     if (this.mood === "confirm") return { state: "confirm", clientSecret: `${reference}_secret` };
     intent.paid = true;

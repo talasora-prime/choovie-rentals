@@ -152,11 +152,11 @@ test("a pause is free within the paid month, and a new month costs when it is ov
   assert.ok((await pausePlan(ada)).ok);
   const paused = await readRentalState(ada);
   assert.ok(!paused.next.ok && paused.next.code === "plan_paused");
-  assert.ok((await resumePlan(ada)).ok);
+  assert.ok((await resumePlan(ada, 12099)).ok);
   assert.deepEqual(await amounts(ada), [4999]);
   await pausePlan(ada);
   setClockForTests("2027-03-03T12:00:00Z");
-  await Promise.all([resumePlan(ada), resumePlan(ada)]);
+  await Promise.all([resumePlan(ada, 12099), resumePlan(ada, 12099)]);
   const [plan] = await plansOf(ada);
   assert.deepEqual([plan!.status, plan!.currentPeriodEnd!.toISOString()], ["active", "2027-04-03T12:00:00.000Z"]);
   assert.deepEqual(await amounts(ada), [4999, 4999]);

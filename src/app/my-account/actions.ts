@@ -115,8 +115,9 @@ const planAnswer = (result: PlanResult): FormState => (result.ok ? done(result.m
 export async function pausePlanAction(): Promise<FormState> {
   return forMember(async (memberId) => planAnswer(await pausePlan(memberId)));
 }
-export async function resumePlanAction(): Promise<FormState> {
-  return forMember(async (memberId) => planAnswer(await resumePlan(memberId)));
+/** The field "cents" holds what the dialog said it costs. */
+export async function resumePlanAction(_before: FormState, form: FormData): Promise<FormState> {
+  return forMember(async (memberId) => planAnswer(await resumePlan(memberId, Number(text(form, "cents")))));
 }
 export async function cancelPlanAction(): Promise<FormState> {
   return forMember(async (memberId) => planAnswer(await cancelPlan(memberId)));
