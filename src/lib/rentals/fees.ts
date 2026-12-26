@@ -1,0 +1,243 @@
+// Label, replacement and damage fees. The member always gets an email first, and the money moves NOTICE_HOURS later at the earliest.
+import { randomUUID } from "node:crypto";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { discIssues, emailOutbox, fees, rentalOrderLines } from "@/db/schema";
+import { audit } from "@/lib/audit";
+import { FORMAT_LABEL } from "@/lib/catalog/types";
+import { now } from "@/lib/clock";
+import { deliveryIsLive } from "@/lib/mail/delivery";
+import { queueEmail } from "@/lib/outbox";
+import { chargeMember } from "@/lib/payments";
+import { dollars } from "@/lib/plans";
+import { boxItems, change, closeBoxIfDone, emailDiscs, emailOf, isId, lockBox, Refused, setCopyStatus, type Actor, type Box, type BoxItem, type Database, type Done, type No, type Tx } from "@/lib/staff/box-tx";
+import { LABEL_FEE_CENTS, NOTICE_HOURS } from "./rules";
+import type { EmailKind } from "./types";
+
+export type Fee = typeof fees.$inferSelect;
+
+const discName = (item: Pick<BoxItem, "name" | "format">) => `${item.name} (${FORMAT_LABEL[item.format]})`;
+const subjectOf = (item: BoxItem) => (item.kind === "order" ? `line:${item.id}` : `issue:${item.id}`);
+
+/** Email the member about new fees and mark them notified. One email, however many discs. */
+async function notify(tx: Tx, box: Box, kind: EmailKind, rows: Fee[], discsInMail: BoxItem[], at: Date, again = false): Promise<void> {
+  const ids = rows.map((fee) => fee.id);
+  await queueEmail(tx, {
+    kind, to: await emailOf(tx, box.memberId), memberId: box.memberId, at, dedupeKey: `${kind}:${ids[0]}${again ? `:${at.toISOString()}` : ""}`,
+    data: { boxNumber: box.number, amountCents: rows.reduce((sum, fee) => sum + fee.amountCents, 0), discs: emailDiscs(discsInMail), feeIds: ids },
+  });
+  await tx.update(fees).set({ status: "notified", notifiedAt: at }).where(inArray(fees.id, ids));
+}
+
+/** Day 28 without a scan: a new label for $7.00. Returns false when this box already had it. */
+export async function openLabelFee(tx: Tx, box: Box, at: Date): Promise<boolean> {
+  const [fee] = await tx
+    .insert(fees)
+    .values({ memberId: box.memberId, boxId: box.id, kind: "label", subject: `box:${box.id}`, reason: `New return label for box ${box.number}`, amountCents: LABEL_FEE_CENTS, createdAt: at })
+    .onConflictDoNothing({ target: [fees.kind, fees.subject] })
+    .returning();
+  if (!fee) return false;
+  await notify(tx, box, "label_fee_notice", [fee], (await boxItems(tx, box.id)).filter((item) => !item.settled), at);
+  await audit(tx, { actorId: null, action: "fee.notified", entity: "fee", entityId: fee.id, data: { kind: "label", box: box.number, amountCents: fee.amountCents } });
+  return true;
+}
+
+/**
+ * Day 60 and not received: the current replacement cost of every disc that is still out.
+ * `again` is for staff only: it also reopens fees that were waived when USPS scanned a return that then never arrived.
+ */
+export async function openReplacementFees(tx: Tx, actor: Actor, box: Box, at: Date, again = false): Promise<{ opened: number; withoutCost: number }> {
+  const out = (await boxItems(tx, box.id)).filter((item) => !item.settled);
+  const priced = out.filter((item) => item.replacementCents);
+  const made: Fee[] = [];
+  for (const item of priced) {
+    const values = { memberId: box.memberId, boxId: box.id, kind: "replacement" as const, subject: subjectOf(item), reason: `Not returned: ${discName(item)}`, amountCents: item.replacementCents!, createdAt: at };
+    const target = [fees.kind, fees.subject];
+    const insert = tx.insert(fees).values(values);
+    const [fee] = await (again
+      ? insert.onConflictDoUpdate({ target, set: { amountCents: values.amountCents, createdAt: at, status: "pending", notifiedAt: null, paymentId: null }, setWhere: eq(fees.status, "waived") })
+      : insert.onConflictDoNothing({ target })
+    ).returning();
+    if (fee) made.push(fee);
+  }
+  if (made.length > 0) {
+    const subjects = new Set(made.map((fee) => fee.subject));
+    await notify(tx, box, "purchase_notice", made, priced.filter((item) => subjects.has(subjectOf(item))), at, again);
+    for (const fee of made) {
+      await audit(tx, { actorId: actor.id, action: "fee.notified", entity: "fee", entityId: fee.id, data: { kind: "replacement", box: box.number, amountCents: fee.amountCents, reason: fee.reason } });
+    }
+  }
+  return { opened: made.length, withoutCost: out.length - priced.length };
+}
+
+/** New damage found at check-in. It only waits for a decision: no email and no charge until staff approve it. */
+export async function proposeDamageFee(tx: Tx, box: Box, item: BoxItem, at: Date): Promise<boolean> {
+  if (!item.replacementCents) return false;
+  const rows = await tx
+    .insert(fees)
+    .values({ memberId: box.memberId, boxId: box.id, kind: "damage", subject: subjectOf(item), reason: `Came back damaged: ${discName(item)}`, amountCents: item.replacementCents, createdAt: at })
+    .onConflictDoNothing({ target: [fees.kind, fees.subject] })
+    .returning({ id: fees.id });
+  return rows.length > 0;
+}
+
+/**
+ * The return was scanned or a disc arrived before the money moved. `item` limits replacement fees to one disc, `label` includes the label fee.
+ * A failed label fee stays for staff, because that label was sent. A fee whose payment has started (payment_id set) is left to finish.
+ */
+export async function waiveForReturn(tx: Tx, box: Box, why: string, { item, label = true }: { item?: BoxItem; label?: boolean } = {}): Promise<number> {
+  const uncharged = and(inArray(fees.status, ["pending", "notified"]), isNull(fees.paymentId));
+  const waived = await tx
+    .update(fees)
+    .set({ status: "waived" })
+    .where(
+      and(
+        eq(fees.boxId, box.id),
+        or(
+          label ? and(eq(fees.kind, "label"), uncharged) : undefined,
+          and(eq(fees.kind, "replacement"), or(uncharged, eq(fees.status, "failed")), item ? eq(fees.subject, subjectOf(item)) : undefined),
+        ),
+      ),
+    )
+    .returning({ id: fees.id });
+  for (const { id } of waived) await audit(tx, { actorId: null, action: "fee.waived", entity: "fee", entityId: id, data: { why } });
+  return waived.length;
+}
+
+async function lockFee(tx: Tx, feeId: string): Promise<{ fee: Fee; box: Box | null }> {
+  const [found] = isId(feeId) ? await tx.select({ boxId: fees.boxId }).from(fees).where(eq(fees.id, feeId)) : [];
+  if (!found) throw new Refused("This fee does not exist.");
+  const box = found.boxId ? await lockBox(tx, found.boxId) : null;
+  const [fee] = await tx.select().from(fees).where(eq(fees.id, feeId)).for("update");
+  return { fee: fee!, box };
+}
+
+/** Staff agree to charge for new damage. This sends the email; the job charges it later. */
+export function approveFee(actor: Actor, input: { feeId: string; amountCents: number }, database: Database = db()): Promise<Done | No> {
+  return change(database, async (tx) => {
+    const at = now();
+    const { fee, box } = await lockFee(tx, input.feeId);
+    if (fee.status === "notified" || fee.status === "charged") return { ok: true, repeat: true, message: "This fee was approved before." };
+    if (fee.status !== "pending" || fee.kind !== "damage" || !box) throw new Refused("Only a new damage fee can be approved.");
+    const item = (await boxItems(tx, box.id)).find((one) => subjectOf(one) === fee.subject);
+    const most = item?.replacementCents ?? fee.amountCents;
+    if (!Number.isInteger(input.amountCents) || input.amountCents < 1) throw new Refused("Enter an amount above $0.00.");
+    if (input.amountCents > most) throw new Refused(`The most you can charge is the replacement cost, ${dollars(most)}.`);
+    await tx.update(fees).set({ amountCents: input.amountCents }).where(eq(fees.id, fee.id));
+    await notify(tx, box, "damage_notice", [{ ...fee, amountCents: input.amountCents }], item ? [item] : [], at);
+    await audit(tx, { actorId: actor.id, action: "fee.approved", entity: "fee", entityId: fee.id, data: { amountCents: input.amountCents, box: box.number } });
+    return { ok: true, message: `${dollars(input.amountCents)} approved. The member is emailed first, the charge follows after ${NOTICE_HOURS} hours.` };
+  });
+}
+
+export function waiveFee(actor: Actor, input: { feeId: string; reason: string }, database: Database = db()): Promise<Done | No> {
+  return change(database, async (tx) => {
+    const { fee } = await lockFee(tx, input.feeId);
+    if (fee.status === "waived") return { ok: true, repeat: true, message: "This fee was waived before." };
+    if (fee.status === "charged") throw new Refused("This fee is already charged. A refund is made in the payment system.");
+    if (fee.status === "notified" && fee.paymentId) throw new Refused("This fee is being charged right now.");
+    const reason = input.reason.trim();
+    if (!reason) throw new Refused("Write a short reason.");
+    await tx.update(fees).set({ status: "waived" }).where(eq(fees.id, fee.id));
+    await audit(tx, { actorId: actor.id, action: "fee.waived", entity: "fee", entityId: fee.id, data: { why: reason.slice(0, 300), was: fee.status } });
+    return { ok: true, message: `${dollars(fee.amountCents)} waived.` };
+  });
+}
+
+/** Did the notice reach the member (or stay held, on the preview site), at least NOTICE_HOURS ago? */
+async function noticeIsOldEnough(tx: Tx, fee: Fee, at: Date): Promise<boolean> {
+  const [mail] = await tx
+    .select({ status: emailOutbox.status, sentAt: emailOutbox.sentAt })
+    .from(emailOutbox)
+    .where(and(eq(emailOutbox.memberId, fee.memberId), sql`${emailOutbox.data} @> ${JSON.stringify({ feeIds: [fee.id] })}::jsonb`))
+    .orderBy(desc(emailOutbox.createdAt))
+    .limit(1);
+  const arrived = mail?.status === "sent" || (mail?.status === "held" && !deliveryIsLive());
+  if (!arrived || !fee.notifiedAt) return false;
+  const from = Math.max(fee.notifiedAt.getTime(), mail?.sentAt?.getTime() ?? 0);
+  return at.getTime() - from >= NOTICE_HOURS * 3_600_000;
+}
+
+export type ChargeOutcome = "charged" | "failed" | "waived" | "waiting" | "skipped";
+
+/**
+ * Charge one fee. The claim (payment_id while still "notified") is saved before the money moves, so a waiver cannot slip in between
+ * and a crash is picked up by the next run with the same idempotency key. No transaction is open while the payment runs.
+ */
+export async function chargeFee(actor: Actor, feeId: string, retry = false, database: Database = db()): Promise<ChargeOutcome> {
+  const claim = await database.transaction(async (tx): Promise<ChargeOutcome | { fee: Fee; key: string }> => {
+    const at = now();
+    const { fee, box } = await lockFee(tx, feeId);
+    if (fee.status !== "notified" && !(retry && fee.status === "failed")) return "skipped";
+    const keyOf = (claimId: string) => `fee:${fee.id}:${claimId}`;
+    if (fee.status === "notified" && fee.paymentId) return { fee, key: keyOf(fee.paymentId) };
+    if (!(await noticeIsOldEnough(tx, fee, at))) return "waiting";
+    if (box && fee.kind === "replacement") {
+      const item = (await boxItems(tx, box.id)).find((one) => subjectOf(one) === fee.subject);
+      const scannedSince = box.returnScannedAt && box.returnScannedAt > fee.createdAt;
+      if (!item || item.settled || scannedSince) {
+        await tx.update(fees).set({ status: "waived" }).where(eq(fees.id, fee.id));
+        await audit(tx, { actorId: actor.id, action: "fee.waived", entity: "fee", entityId: fee.id, data: { why: "The disc is back or on its way" } });
+        return "waived";
+      }
+    }
+    const claimId = randomUUID();
+    await tx.update(fees).set({ status: "notified", paymentId: claimId }).where(eq(fees.id, fee.id));
+    return { fee, key: keyOf(claimId) };
+  });
+  if (typeof claim === "string") return claim;
+
+  const { fee, key } = claim;
+  const result = await chargeMember({ memberId: fee.memberId, purpose: "fee", amountCents: fee.amountCents, description: fee.reason, idempotencyKey: key });
+
+  return database.transaction(async (tx): Promise<ChargeOutcome> => {
+    const at = now();
+    const { fee: fresh, box } = await lockFee(tx, feeId);
+    if (fresh.status !== "notified") return "skipped";
+    if (!result.ok) {
+      await tx.update(fees).set({ status: "failed", paymentId: result.paymentId }).where(eq(fees.id, feeId));
+      await audit(tx, { actorId: actor.id, action: "fee.failed", entity: "fee", entityId: feeId, data: { amountCents: fee.amountCents, error: result.error.slice(0, 200) } });
+      return "failed";
+    }
+    const chargedAt = new Date(Math.max(at.getTime(), fresh.notifiedAt!.getTime()));
+    await tx.update(fees).set({ status: "charged", chargedAt, paymentId: result.paymentId }).where(eq(fees.id, feeId));
+    await audit(tx, { actorId: actor.id, action: "fee.charged", entity: "fee", entityId: feeId, data: { kind: fee.kind, amountCents: fee.amountCents } });
+    if (fee.kind === "replacement" && box) await markPurchased(tx, box, fee.subject, at);
+    return "charged";
+  });
+}
+
+/** Charged for a disc that never came back: it belongs to the member now. */
+async function markPurchased(tx: Tx, box: Box, subject: string, at: Date): Promise<void> {
+  const item = (await boxItems(tx, box.id)).find((one) => subjectOf(one) === subject);
+  if (!item || item.settled) return;
+  if (item.kind === "order") await tx.update(rentalOrderLines).set({ condition: "purchased" }).where(eq(rentalOrderLines.lineId, item.id));
+  else await tx.update(discIssues).set({ status: "closed" }).where(eq(discIssues.id, item.id));
+  if (item.copyId) await setCopyStatus(tx, [item.copyId], "sold", at);
+  if (await closeBoxIfDone(tx, box, at)) await audit(tx, { actorId: null, action: "box.closed", entity: "box", entityId: box.id, data: { why: "Every disc is back, lost or purchased" } });
+}
+
+/** Staff try a failed payment again. */
+export async function retryFee(actor: Actor, feeId: string, database: Database = db()): Promise<Done | No> {
+  try {
+    const outcome = await chargeFee(actor, feeId, true, database);
+    if (outcome === "charged") return { ok: true, message: "Charged." };
+    if (outcome === "waived") return { ok: true, message: "Not charged: the disc is back or on its way. The fee is waived." };
+    if (outcome === "failed") return { ok: false, message: "The payment failed again. The fee stays on the list." };
+    if (outcome === "waiting") return { ok: false, message: `The member's email must be at least ${NOTICE_HOURS} hours old first.` };
+    return { ok: false, message: "This fee is not waiting for a payment." };
+  } catch (error) {
+    if (error instanceof Refused) return { ok: false, message: error.message };
+    throw error;
+  }
+}
+
+/** Fees whose notice is old enough, and payments that were started but never finished. */
+export async function dueFees(at: Date, database: Database = db()): Promise<string[]> {
+  const rows = await database
+    .select({ id: fees.id })
+    .from(fees)
+    .where(and(eq(fees.status, "notified"), or(isNotNull(fees.paymentId), lte(fees.notifiedAt, new Date(at.getTime() - NOTICE_HOURS * 3_600_000)))))
+    .orderBy(asc(fees.notifiedAt));
+  return rows.map((row) => row.id);
+}

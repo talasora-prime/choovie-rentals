@@ -1,0 +1,189 @@
+// The daily job: end plans, renew preview plans, apply the return rules, charge fees that are due, hand emails to the sender.
+// Every step can run again at any time and finds nothing left to do. One failing row never stops the others.
+import { and, asc, eq, like, lte, ne, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { jobRuns, payments, plans, subscriptions } from "@/db/schema";
+import { audit } from "@/lib/audit";
+import { now, shopDay } from "@/lib/clock";
+import { sendQueuedEmails, type MailCounts } from "@/lib/mail/send";
+import { chargeMember } from "@/lib/payments";
+import type { Actor, Database } from "@/lib/staff/box-tx";
+import { oneAtATime } from "@/lib/staff/one-at-a-time";
+import { chargeFee, dueFees } from "./fees";
+import { applyReturnRules, boxesToWatch } from "./returns";
+
+/** A preview renewal that keeps failing is tried on this many days, then left to staff. */
+export const RENEWAL_TRIES = 4;
+
+const HOUR = 3_600_000;
+
+/**
+ * One month later on the member's sign-up day, or on the last day of a shorter month: Jan 31, Feb 28, Mar 31.
+ * A plan change can start the month on another day. Then that day counts.
+ */
+export function nextPeriodEnd(end: Date, signedUp: Date): Date {
+  const clamp = (year: number, month: number, day: number) => Math.min(day, new Date(Date.UTC(year, month + 1, 0)).getUTCDate());
+  const [year, month] = [end.getUTCFullYear(), end.getUTCMonth()];
+  const onSignUpDay = clamp(year, month, signedUp.getUTCDate()) === end.getUTCDate();
+  const next = new Date(end);
+  next.setUTCDate(1);
+  next.setUTCMonth(month + 1);
+  next.setUTCDate(clamp(next.getUTCFullYear(), next.getUTCMonth(), onSignUpDay ? signedUp.getUTCDate() : end.getUTCDate()));
+  return next;
+}
+
+/** A cancelled plan stays usable until its paid month is over. Stripe plans end through the webhook. */
+export async function endPlans(at: Date, database: Database = db()): Promise<number> {
+  return database.transaction(async (tx) => {
+    const ended = await tx
+      .update(subscriptions)
+      .set({ status: "cancelled" })
+      .where(and(eq(subscriptions.gateway, "preview"), ne(subscriptions.status, "cancelled"), eq(subscriptions.cancelAtPeriodEnd, true), lte(subscriptions.currentPeriodEnd, at)))
+      .returning({ id: subscriptions.id });
+    for (const { id } of ended) await audit(tx, { actorId: null, action: "plan.ended", entity: "subscription", entityId: id });
+    return ended.length;
+  });
+}
+
+type Renewal = "renewed" | "failed" | "none";
+
+/** Charge the next month and move the period, once. The key belongs to the period, so a repeat or a crash never pays twice. */
+async function renewOnce(id: string, at: Date, database: Database): Promise<Renewal> {
+  const [row] = await database
+    .select({ sub: subscriptions, planName: plans.name, priceCents: plans.priceCents })
+    .from(subscriptions)
+    .innerJoin(plans, eq(plans.id, subscriptions.planId))
+    .where(and(eq(subscriptions.id, id), eq(subscriptions.gateway, "preview"), eq(subscriptions.status, "active"), eq(subscriptions.cancelAtPeriodEnd, false), lte(subscriptions.currentPeriodEnd, at)));
+  const end = row?.sub.currentPeriodEnd;
+  if (!row || !end) return "none";
+  const prefix = `renewal:${id}:${end.toISOString()}:`;
+  const tries = await database.select({ key: payments.idempotencyKey, status: payments.status }).from(payments).where(like(payments.idempotencyKey, `${prefix}%`));
+  const paid = tries.find((one) => one.status === "succeeded");
+  const today = `${prefix}${shopDay(at)}`;
+  if (!paid && (tries.length >= RENEWAL_TRIES || tries.some((one) => one.key === today))) return "none";
+  const charge = await chargeMember({ memberId: row.sub.userId, purpose: "subscription", amountCents: row.priceCents, description: `${row.planName}, monthly plan`, idempotencyKey: paid?.key ?? today });
+  if (!charge.ok) {
+    await audit(database, { actorId: null, action: "plan.renewal_failed", entity: "subscription", entityId: id, data: { error: charge.error.slice(0, 200) } });
+    return "failed";
+  }
+  return database.transaction(async (tx) => {
+    const moved = await tx
+      .update(subscriptions)
+      .set({ currentPeriodStart: end, currentPeriodEnd: nextPeriodEnd(end, row.sub.createdAt), ordersCountedFrom: end })
+      .where(and(eq(subscriptions.id, id), eq(subscriptions.currentPeriodEnd, end), eq(subscriptions.status, "active")))
+      .returning({ id: subscriptions.id });
+    if (moved.length === 0) return "none";
+    await audit(tx, { actorId: null, action: "plan.renewed", entity: "subscription", entityId: id, data: { amountCents: row.priceCents, from: end.toISOString() } });
+    return "renewed";
+  });
+}
+
+export async function plansToRenew(at: Date, database: Database = db()): Promise<string[]> {
+  const rows = await database
+    .select({ id: subscriptions.id })
+    .from(subscriptions)
+    .where(and(eq(subscriptions.gateway, "preview"), eq(subscriptions.status, "active"), eq(subscriptions.cancelAtPeriodEnd, false), lte(subscriptions.currentPeriodEnd, at)))
+    .orderBy(asc(subscriptions.currentPeriodEnd));
+  return rows.map((row) => row.id);
+}
+
+/** Every month that is due, also when the job did not run for a while. */
+export async function renewPlan(id: string, at: Date, database: Database = db()): Promise<{ renewed: number; failed: boolean }> {
+  let renewed = 0;
+  for (;;) {
+    const result = await renewOnce(id, at, database);
+    if (result !== "renewed") return { renewed, failed: result === "failed" };
+    renewed += 1;
+  }
+}
+
+export type DailyCounts = {
+  plansEnded: number; plansRenewed: number; renewalsFailed: number;
+  reminders: number; overdue: number; labelFees: number; purchases: number;
+  charged: number; chargesFailed: number; waived: number;
+  emails: MailCounts | null;
+  /** Rows that threw. Details are in the server log. */
+  errors: number;
+};
+export type JobResult<T> = { ran: true; result: T } | { ran: false; reason: "busy" };
+
+export async function runDaily(actor: Actor = { id: null }, database: Database = db()): Promise<JobResult<DailyCounts>> {
+  const result = await oneAtATime("choovie:daily", async () => {
+    const at = now();
+    const runId = await startRun("daily", at, database);
+    const n: DailyCounts = { plansEnded: 0, plansRenewed: 0, renewalsFailed: 0, reminders: 0, overdue: 0, labelFees: 0, purchases: 0, charged: 0, chargesFailed: 0, waived: 0, emails: null, errors: 0 };
+    const each = async (what: string, ids: string[], work: (id: string) => Promise<void>) => {
+      for (const id of ids) {
+        try {
+          await work(id);
+        } catch (error) {
+          n.errors += 1;
+          console.error(`Daily job: ${what} ${id} failed: ${describe(error)}`);
+        }
+      }
+    };
+    if (actor.id) await audit(database, { actorId: actor.id, action: "job.started", entity: "job", entityId: "daily" });
+    // Plans that end must not renew, so they go first.
+    n.plansEnded = await endPlans(at, database);
+    await each("plan", await plansToRenew(at, database), async (id) => {
+      const { renewed, failed } = await renewPlan(id, at, database);
+      n.plansRenewed += renewed;
+      if (failed) n.renewalsFailed += 1;
+    });
+    await each("box", await boxesToWatch(database), async (id) => {
+      const step = await applyReturnRules(id, database);
+      if (step === "reminded") n.reminders += 1;
+      if (step === "overdue") n.overdue += 1;
+      if (step === "label_fee") n.labelFees += 1;
+      if (step === "purchase") n.purchases += 1;
+    });
+    await each("fee", await dueFees(at, database), async (id) => {
+      const outcome = await chargeFee({ id: null }, id, false, database);
+      if (outcome === "charged") n.charged += 1;
+      if (outcome === "failed") n.chargesFailed += 1;
+      if (outcome === "waived") n.waived += 1;
+    });
+    try {
+      n.emails = await sendQueuedEmails(database);
+    } catch (error) {
+      n.errors += 1;
+      console.error(`Daily job: emails failed: ${describe(error)}`);
+    }
+    await finishRun(runId, n, database);
+    return n;
+  });
+  return result ? { ran: true, result } : { ran: false, reason: "busy" };
+}
+
+/** Only the emails, every few minutes. A run is saved only when there was something to do. */
+export async function runEmails(database: Database = db()): Promise<JobResult<MailCounts>> {
+  const result = await sendQueuedEmails(database);
+  if (!result) return { ran: false, reason: "busy" };
+  if (Object.values(result).some((count) => count > 0)) await finishRun(await startRun("emails", now(), database), result, database);
+  return { ran: true, result };
+}
+
+/** Error name and message, without the values of the failed query. */
+function describe(error: unknown): string {
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+  return cause instanceof Error ? `${cause.name}: ${cause.message}`.slice(0, 300) : "unknown error";
+}
+
+async function startRun(job: string, at: Date, database: Database): Promise<string> {
+  const [row] = await database.insert(jobRuns).values({ job, forDay: shopDay(at), startedAt: at }).returning({ id: jobRuns.id });
+  return row!.id;
+}
+
+async function finishRun(id: string, result: object, database: Database): Promise<void> {
+  await database.update(jobRuns).set({ finishedAt: now(), result }).where(eq(jobRuns.id, id));
+}
+
+/** When the daily job last finished, for the warning on the Today page. */
+export async function dailyIsLate(at: Date, database: Database = db()): Promise<{ last: Date | null; late: boolean }> {
+  const [row] = await database
+    .select({ last: sql<Date | null>`max(${jobRuns.finishedAt})`.mapWith(jobRuns.finishedAt) })
+    .from(jobRuns)
+    .where(eq(jobRuns.job, "daily"));
+  const last = row?.last ?? null;
+  return { last, late: !last || at.getTime() - last.getTime() > 26 * HOUR };
+}
