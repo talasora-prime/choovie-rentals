@@ -34,6 +34,7 @@
   .cat-counts [data-zero="true"] dd { color: var(--color-muted); font-weight: 500; }
   .cat-found td { background: #35240a; }
   .cat-add { flex-wrap: nowrap; }
+  .cat-add button { flex: none; white-space: nowrap; }
   .st-row.cat-add > .ui-field { flex: 0 1 120px; }
   .cat-added { display: grid; gap: 4px; }
   .cat-codes { white-space: pre-wrap; line-height: 1.7; }
