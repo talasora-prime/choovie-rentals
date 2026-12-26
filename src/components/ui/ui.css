@@ -28,7 +28,8 @@
   .ui-case .ui-poster { height: 100%; border-radius: 0 4px 4px 0; }
 
   .ui-shelf { position: relative; --spine: clamp(29px, 2.7vw, 42px); }
-  .ui-shelf-row { display: flex; align-items: flex-end; gap: 4px; height: clamp(300px, 32vw, 500px); margin: 0; padding: 10px var(--gutter) 0; list-style: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); }
+  /* The first spine stands under the start of the heading, also when the screen is wider than .ui-wrap */
+  .ui-shelf-row { --edge: max(var(--gutter), calc(50% - 880px + var(--gutter))); display: flex; align-items: flex-end; gap: 4px; height: clamp(300px, 32vw, 500px); margin: 0; padding: 10px var(--edge) 0; list-style: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: var(--edge); }
   .ui-shelf-row::-webkit-scrollbar { display: none; }
   .ui-shelf-row:focus-visible { outline-offset: -3px; }
   .ui-disc { position: relative; flex: none; height: 96%; scroll-snap-align: start; }
@@ -65,7 +66,6 @@
   .ui-card { position: relative; display: flex; flex-direction: column; min-width: 0; }
   .ui-card-name { margin-top: 12px; font: 650 21px/1.12 var(--ff-title), sans-serif; letter-spacing: 0.005em; overflow-wrap: anywhere; }
   .ui-card-name a::after { content: ""; position: absolute; inset: 0; border-radius: 4px; }
-  .ui-card-name a:focus-visible { outline: none; }
   .ui-card-name a:focus-visible::after { outline: 2px solid var(--color-gold); outline-offset: 4px; }
   .ui-card-disc { display: block; font: 500 15px/1.35 var(--ff-text), sans-serif; color: var(--color-muted); }
   .ui-card-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 7px; font-size: 15px; color: var(--color-muted); }
@@ -199,3 +199,5 @@
 /* The box around a field shows the focus. Outside the layer, because globals.css gives every element a ring there. */
 .ui-control :is(input, select):focus-visible { outline: 0; }
 .ui-control:has(button:focus-visible) { outline: 0; }
+/* A card shows its ring around the whole poster, not around the words too. */
+.ui-card-name a:focus-visible { outline: 0; }

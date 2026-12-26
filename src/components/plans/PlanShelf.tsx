@@ -37,7 +37,7 @@ export function PlanShelf({ discs, current = null, discount = null, onlyShow = f
             <PlanBoxes plan={plan} discs={mine} />
             <Heading>
               <span className="pl-count"><b>{plan.discsPerMonth}</b> discs a month</span>
-              <span className="pl-name">{plan.name}</span>
+              <span className="pl-name">{plan.name}{plan.popular ? <small>Popular</small> : null}</span>
             </Heading>
             <Price plan={plan} discount={discount} />
             <p className="pl-facts">
