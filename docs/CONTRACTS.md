@@ -77,6 +77,7 @@ Dedupe keys: `<kind>:<box or order id>`; for fees `<kind>:<fee id>`.
 | `return_reminder`, `return_overdue` | `boxNumber`, `dueDay` |
 | `label_fee_notice`, `purchase_notice`, `damage_notice` | `boxNumber`, `amountCents`, `discs` |
 | `items_returned` | `boxNumber`, `discs` |
+| `contact_copy` | `name`, `email`, `question`. To `staff@choovie.invalid`: for reading at `/staff/emails`, never sent |
 
 ## Access
 

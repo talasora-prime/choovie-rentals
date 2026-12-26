@@ -8,13 +8,13 @@ export const HONEYPOT = "website";
 export type ContactFields = { name: string; email: string; question: string };
 export type ContactErrors = Partial<Record<keyof ContactFields | "form", string>>;
 
-/** preview: checked and dropped, nobody receives it. */
-export type ContactResult = "preview" | "invalid" | "limited" | "failed";
+export type ContactResult = "saved" | "invalid" | "limited" | "failed";
 
-export const contactMessages: Record<Exclude<ContactResult, "invalid">, string> = {
-  preview: "This is a preview of the new site, so your message was not sent to Choovie. Nothing was saved.",
-  limited: "Too many messages in a short time. Wait 10 minutes, then try again.",
-  failed: "We couldn't check your message. Check your connection and try again.",
+export const contactMessages: Record<ContactResult, string> = {
+  saved: "Your question is saved for the Choovie team of this preview. No email is sent.",
+  invalid: "Fill in your name, your email address and your question, then try again.",
+  limited: "Too many questions in a short time. Try again in an hour.",
+  failed: "We couldn't save your question. Check your connection and try again.",
 };
 
 const emailShape = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
