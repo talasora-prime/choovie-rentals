@@ -6,6 +6,9 @@ const PASSWORD = "correct horse battery";
 const START = "/subscribe/start?plan=masterpiece&code=20OFF";
 let made = 0;
 
+// Firefox reports a skipped page animation as an error when the window is not in front.
+test.use({ actionTimeout: 10_000, allowErrors: [/Skipped ViewTransition/] });
+
 const payButton = (page: Page) => page.getByRole("button", { name: /^Pay \$/ });
 
 async function register(page: Page): Promise<string> {
@@ -66,7 +69,7 @@ test.describe("without JavaScript", () => {
   test("the plans, the offer and the first step can be read", async ({ page }) => {
     await page.goto("/20off");
     await expect(page.getByText("$39.99 for the first month")).toBeVisible();
-    await page.getByRole("link", { name: "Choose this plan: Cinematic Gold" }).click();
+    await page.getByRole("link", { name: /^Choose this plan ?: Cinematic Gold$/ }).click();
     await expect(page.getByRole("complementary")).toContainText("$39.99");
     await expect(page.getByLabel("Email address")).toBeVisible();
   });
@@ -79,7 +82,7 @@ test.describe("becoming a member", () => {
 
   test("from the offer to the first order: one payment, exact amounts", async ({ page, context }) => {
     await page.goto("/20off");
-    await page.getByRole("link", { name: "Choose this plan: The Masterpiece Collection" }).click();
+    await page.getByRole("link", { name: /^Choose this plan ?: The Masterpiece Collection$/ }).click();
     await page.getByRole("button", { name: "Create account and go to payment" }).click();
     await expect(page.getByLabel("Email address")).toBeFocused();
     await register(page);

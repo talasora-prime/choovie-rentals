@@ -8,7 +8,7 @@ let loading: Promise<Stripe | null> | null = null;
 /** Stripe's script, loaded once and only where it is needed. Null when payments are not connected. */
 export function browserStripe(): Promise<Stripe | null> {
   loading ??= readStripeKeyAction()
-    .then((key) => (key ? loadStripe(key) : null))
+    .then((key) => (key ? loadStripe(key, { developerTools: { assistant: { enabled: false } } }) : null))
     .catch((error: unknown) => {
       loading = null;
       throw error;
