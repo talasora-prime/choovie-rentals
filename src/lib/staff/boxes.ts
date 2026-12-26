@@ -2,8 +2,10 @@
 import { and, asc, count, countDistinct, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, boxes, discCopies, discIssues, emailOutbox, fees, jobRuns, rentalOrderLines, rentalOrders, subscriptions, users } from "@/db/schema";
+import type { DiscFormat } from "@/lib/catalog/types";
 import { now, shopDay } from "@/lib/clock";
 import { planBySlug } from "@/lib/plans";
+import { lastArrival, partlyBack } from "@/lib/rentals/arrivals";
 import { normalizeDiscCode } from "@/lib/rentals/codes";
 import { normalizeTracking } from "@/lib/rentals/fulfilment";
 import { dailyIsLate, RENEWAL_TRIES } from "@/lib/rentals/jobs";
@@ -12,7 +14,7 @@ import { readRentalState } from "@/lib/rentals/state";
 import { boxItems, isId, replacementsDue, type BoxItem, type ReplacementDue } from "./box-tx";
 import { contains, PAGE_SIZE, toPage, type Page } from "./paging";
 
-export const BOX_VIEWS = ["ready", "packed", "waiting", "out", "overdue", "returning", "closed"] as const;
+export const BOX_VIEWS = ["ready", "packed", "waiting", "out", "overdue", "missing", "returning", "closed"] as const;
 export type BoxListView = (typeof BOX_VIEWS)[number];
 
 const day = (column: SQL | typeof boxes.deliveredAt | typeof boxes.shippedAt) => sql`(${column} at time zone 'America/Chicago')::date`;
@@ -20,9 +22,12 @@ const day = (column: SQL | typeof boxes.deliveredAt | typeof boxes.shippedAt) =>
 /** Delivered at least `days` Milwaukee days ago, under the return rules. The same answer as returnView, but in SQL. */
 const outFor = (days: number, at: Date) => sql`${day(boxes.shippedAt)} >= ${RETURN_WINDOW_STARTS}::date and ${day(boxes.deliveredAt)} <= ${shopDay(at)}::date - ${days}::int`;
 
-const overdue = (at: Date) => and(eq(boxes.status, "delivered"), isNull(boxes.returnScannedAt), outFor(RETURN_DAY + 1, at))!;
+/** The whole box, or discs that were missing from its return. */
+const overdue = (at: Date) => and(or(and(eq(boxes.status, "delivered"), isNull(boxes.returnScannedAt)), partlyBack()), outFor(RETURN_DAY + 1, at))!;
+/** The package is on its way: nothing of it is here yet. */
+const comingBack = and(eq(boxes.status, "returning"), sql`not ${partlyBack()}`)!;
 /** Scanned by USPS, but not here by day 60: staff decide. */
-const lostReturn = (at: Date) => and(eq(boxes.status, "returning"), outFor(PURCHASE_DAY, at))!;
+const lostReturn = (at: Date) => and(comingBack, outFor(PURCHASE_DAY, at))!;
 
 const WHERE: Record<BoxListView, (at: Date) => SQL> = {
   ready: () => eq(boxes.status, "ready"),
@@ -30,7 +35,8 @@ const WHERE: Record<BoxListView, (at: Date) => SQL> = {
   waiting: () => eq(boxes.status, "open"),
   out: () => inArray(boxes.status, ["shipped", "delivered"]),
   overdue,
-  returning: () => eq(boxes.status, "returning"),
+  missing: () => partlyBack(),
+  returning: () => comingBack,
   closed: () => inArray(boxes.status, ["closed", "cancelled"]),
 };
 const ORDER: Record<BoxListView, SQL[]> = {
@@ -40,6 +46,7 @@ const ORDER: Record<BoxListView, SQL[]> = {
   waiting: [sql`${boxes.singleRequestedAt} asc nulls last`, asc(boxes.openedAt)],
   out: [sql`${boxes.deliveredAt} asc nulls first`, asc(boxes.shippedAt)],
   overdue: [asc(boxes.deliveredAt), asc(boxes.number)],
+  missing: [sql`${boxes.deliveredAt} asc nulls first`, asc(boxes.number)],
   returning: [asc(boxes.returnScannedAt), asc(boxes.number)],
   closed: [desc(boxes.closedAt), desc(boxes.number)],
 };
@@ -60,10 +67,10 @@ export async function listBoxes(view: BoxListView, q: string, page: number, at: 
     sql<number>`(select count(*) from ${rentalOrderLines} l join ${rentalOrders} o on o.id = l.order_id where o.box_id = ${boxes.id} and o.status = 'placed' and ${condition})`.mapWith(Number);
   const rows = await db()
     .select({
-      box: boxes, name: users.name, username: users.username, email: users.email,
+      box: boxes, lastArrivalAt: lastArrival, name: users.name, username: users.username, email: users.email,
       orders: sql<number>`(select count(*) from ${rentalOrders} o where o.box_id = ${boxes.id} and o.status = 'placed')`.mapWith(Number),
       discs: lines(sql`true`), packed: lines(sql`l.packed_at is not null`), settled: lines(sql`l.condition is not null`),
-      paused: sql<boolean>`exists (select 1 from boxes late where late.member_id = ${boxes.memberId} and late.status = 'delivered' and late.return_scanned_at is null
+      paused: sql<boolean>`exists (select 1 from boxes late where late.member_id = ${boxes.memberId} and ((late.status = 'delivered' and late.return_scanned_at is null) or ${partlyBack("late")})
         and (late.shipped_at at time zone 'America/Chicago')::date >= ${RETURN_WINDOW_STARTS}::date and (late.delivered_at at time zone 'America/Chicago')::date < ${shopDay(at)}::date - ${RETURN_DAY}::int)`,
     })
     .from(boxes)
@@ -74,7 +81,7 @@ export async function listBoxes(view: BoxListView, q: string, page: number, at: 
     .offset((page - 1) * PAGE_SIZE);
   const [total] = await db().select({ n: count() }).from(boxes).innerJoin(users, eq(users.id, boxes.memberId)).where(where);
   return toPage(
-    rows.map(({ box, name, username, ...rest }) => ({ ...box, ...rest, member: name?.trim() || username, plan: planBySlug(box.planSlug)?.name ?? box.planSlug, returns: returnView(box, at) })),
+    rows.map(({ box, lastArrivalAt, name, username, ...rest }) => ({ ...box, ...rest, member: name?.trim() || username, plan: planBySlug(box.planSlug)?.name ?? box.planSlug, returns: returnView({ ...box, lastArrivalAt }, at) })),
     total?.n ?? 0,
     page,
   );
@@ -93,8 +100,8 @@ export async function countBoxes(at: Date = now()): Promise<Record<BoxListView, 
 }
 
 export type Today = Record<
-  | "singleRequests" | "ready" | "packed" | "arriving" | "newLabels" | "lostReturns" | "overdue" | "returning" | "waiting" | "out"
-  | "damageFees" | "failedFees" | "failedRenewals" | "failedEmails" | "openIssues",
+  | "singleRequests" | "ready" | "packed" | "arriving" | "newLabels" | "lostReturns" | "overdue" | "missing" | "returning" | "waiting" | "out"
+  | "pendingFees" | "failedFees" | "failedRenewals" | "failedEmails" | "openIssues",
   number
 > & { job: { last: Date | null; late: boolean } };
 
@@ -104,11 +111,11 @@ export async function readToday(at: Date = now()): Promise<Today> {
   const [box] = await db()
     .select({
       singleRequests: n(sql`${boxes.status} = 'open' and ${boxes.singleRequestedAt} is not null`),
-      ready: n(WHERE.ready(at)), packed: n(WHERE.packed(at)), waiting: n(WHERE.waiting(at)), out: n(WHERE.out(at)), overdue: n(overdue(at)), returning: n(WHERE.returning(at)),
+      ready: n(WHERE.ready(at)), packed: n(WHERE.packed(at)), waiting: n(WHERE.waiting(at)), out: n(WHERE.out(at)), overdue: n(overdue(at)), missing: n(WHERE.missing(at)), returning: n(WHERE.returning(at)),
       arriving: n(arriving(at)), newLabels: n(newLabel(at)), lostReturns: n(lostReturn(at)),
     })
     .from(boxes);
-  const [fee] = await db().select({ damageFees: n(eq(fees.status, "pending")), failedFees: n(eq(fees.status, "failed")) }).from(fees);
+  const [fee] = await db().select({ pendingFees: n(eq(fees.status, "pending")), failedFees: n(eq(fees.status, "failed")) }).from(fees);
   const [mail] = await db().select({ failedEmails: n(eq(emailOutbox.status, "failed")) }).from(emailOutbox);
   const [issue] = await db().select({ openIssues: n(eq(discIssues.status, "open")) }).from(discIssues);
   const stuck = await failedRenewals(at);
@@ -131,6 +138,39 @@ export async function boxesFor(task: "newLabels" | "lostReturns", at: Date = now
     .orderBy(asc(boxes.deliveredAt))
     .limit(20);
   return rows.map(({ name, username, ...row }) => ({ ...row, member: name?.trim() || username }));
+}
+
+export type MissingRow = { id: string; number: number; memberId: string; member: string; returns: ReturnView; discs: { id: string; name: string; format: DiscFormat; code: string | null }[] };
+
+/** Boxes that came back without all of their discs, with the discs that are missing. */
+export async function boxesWithMissingDiscs(at: Date = now()): Promise<MissingRow[]> {
+  const rows = await db()
+    .select({ box: boxes, lastArrivalAt: lastArrival, name: users.name, username: users.username })
+    .from(boxes)
+    .innerJoin(users, eq(users.id, boxes.memberId))
+    .where(partlyBack())
+    .orderBy(...ORDER.missing)
+    .limit(20);
+  return Promise.all(rows.map(async ({ box, lastArrivalAt, name, username }) => ({
+    id: box.id, number: box.number, memberId: box.memberId, member: name?.trim() || username, returns: returnView({ ...box, lastArrivalAt }, at),
+    discs: (await boxItems(db(), box.id)).filter((item) => !item.settled).map(({ id, name: disc, format, code }) => ({ id, name: disc, format, code })),
+  })));
+}
+
+export type StuckBox = { id: string; number: number; memberId: string; member: string; openedAt: Date; plan: "paused" | "ended" };
+
+/** Order 1 waits for an order 2 that cannot come, because the plan is paused or has ended. */
+export async function ordersWithoutPlan(): Promise<StuckBox[]> {
+  const live = and(eq(subscriptions.userId, boxes.memberId), inArray(subscriptions.status, ["active", "paused"]));
+  const rows = await db()
+    .select({ id: boxes.id, number: boxes.number, memberId: boxes.memberId, name: users.name, username: users.username, openedAt: boxes.openedAt, status: subscriptions.status })
+    .from(boxes)
+    .innerJoin(users, eq(users.id, boxes.memberId))
+    .leftJoin(subscriptions, live)
+    .where(and(eq(boxes.status, "open"), or(isNull(subscriptions.id), eq(subscriptions.status, "paused")), sql`exists (select 1 from rental_orders o where o.box_id = boxes.id and o.status = 'placed')`))
+    .orderBy(asc(boxes.openedAt))
+    .limit(50);
+  return rows.map(({ name, username, status, ...row }) => ({ ...row, member: name?.trim() || username, plan: status === "paused" ? "paused" : "ended" }));
 }
 
 /** Plans whose month is over and that could not be charged. */
@@ -197,6 +237,8 @@ export type BoxDetail = typeof boxes.$inferSelect & {
   /** The two orders of this box have different delivery addresses. */
   addressesDiffer: boolean;
   returns: ReturnView;
+  /** Why no second order can join: null while the plan runs. */
+  noOrder2: "paused" | "ended" | null;
   shippingPaused: boolean;
   fees: (typeof fees.$inferSelect)[];
   history: { id: string; action: string; at: Date; who: string | null; data: Record<string, unknown> }[];
@@ -204,7 +246,7 @@ export type BoxDetail = typeof boxes.$inferSelect & {
 
 export async function readBox(number: number, at: Date = now()): Promise<BoxDetail | null> {
   if (!Number.isInteger(number) || number < 1 || number > 2_000_000_000) return null;
-  const [row] = await db().select({ box: boxes, name: users.name, username: users.username, email: users.email }).from(boxes).innerJoin(users, eq(users.id, boxes.memberId)).where(eq(boxes.number, number));
+  const [row] = await db().select({ box: boxes, lastArrivalAt: lastArrival, name: users.name, username: users.username, email: users.email }).from(boxes).innerJoin(users, eq(users.id, boxes.memberId)).where(eq(boxes.number, number));
   if (!row) return null;
   const { box } = row;
   const [items, orders, state, feeRows, history, issues] = await Promise.all([
@@ -237,7 +279,8 @@ export async function readBox(number: number, at: Date = now()): Promise<BoxDeta
     orders: orders.map((order) => ({ id: order.id, slot: order.slot ?? 1, placedAt: order.createdAt, note: noteOf(order.billing) })),
     address: addresses.at(-1) ?? null,
     addressesDiffer: addresses.length > 1 && JSON.stringify(addresses[0]) !== JSON.stringify(addresses[1]),
-    returns: returnView(box, at),
+    returns: returnView({ ...box, lastArrivalAt: row.lastArrivalAt }, at),
+    noOrder2: box.status !== "open" || state.subscription?.status === "active" ? null : state.subscription ? "paused" : "ended",
     shippingPaused: state.shippingPaused,
     fees: feeRows,
     history: history.map(({ name, username, data, ...entry }) => ({ ...entry, who: name?.trim() || username, data: data as Record<string, unknown> })),

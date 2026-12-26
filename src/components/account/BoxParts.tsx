@@ -42,7 +42,7 @@ export function DiscList({ box, reported }: { box: BoxView; reported: ReadonlySe
           <div className="acc-order-head"><h3 className="ui-h3">Order {order.slot}</h3><p className="acc-muted">{plural(order.discs.length, "disc")}, placed {shortDay(order.placedAt)}</p></div>
           <ul className="acc-discs">
             {order.discs.map((disc) => {
-              const note = discNote(disc, reported.has(disc.lineId), back);
+              const note = discNote(disc, reported.has(disc.lineId), back) ?? (box.returns.partlyBack && !disc.checkedInAt ? "Still out" : null);
               return (
                 <li key={disc.lineId}>
                   <Poster posterKey={disc.posterKey} color={disc.posterColor} alt="" sizes="48px" />

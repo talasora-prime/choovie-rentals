@@ -43,6 +43,8 @@ const DATA: Record<EmailKind, Record<string, unknown>> = {
   subscription_ending: { planName: "Cinematic Gold", amountCents: 4999, periodEnd: "2027-03-01T12:00:00.000Z" },
   order_waiting: { boxNumber: 12, orderId: "x", discs },
   order_preparing: { boxNumber: 12, orderId: "x", discs },
+  single_declined: { boxNumber: 12, reason: "The box leaves tomorrow <b>anyway</b>" },
+  disc_left_out: { boxNumber: 12, discs, reason: "Our last copy is missing" },
   box_shipped: { boxNumber: 12, trackingNumber: "9400100000000000000001", service: "priority", discs, hasWindow: true },
   return_reminder: { boxNumber: 12, dueDay: "2027-03-03" },
   return_overdue: { boxNumber: 12, dueDay: "2027-03-03" },

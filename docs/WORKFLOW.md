@@ -44,8 +44,20 @@ Count from the day USPS confirms delivery. Orders shipped earlier follow the old
 
 - Email before any charge, and never as the first email about a return: without an earlier reminder or overdue email, the overdue email goes out
   first and the fee opens on the next day at the earliest. A new label because the first expired costs $7.00.
+- **Discs missing from a return, our choice until Choovie decides.** The table speaks of whole boxes. When a box comes back without some of its
+  discs, the days count on for each disc that is still out: reminder from day 16, shipping pause and overdue email after day 21, both with the names
+  of those discs, never on the day of the check-in. No second $7.00 label fee. On day 60 the replacement cost of each missing disc goes to Fees "to
+  decide". Nobody is emailed about it or charged until staff approve it. A USPS scan of a second package stops the clock again, and a disc that staff mark as lost costs nothing.
 - A disc that arrives damaged: free replacement in the next box. New damage not reported first may be charged.
 - Therefore "No late fees", "no due date" and "keep them as long as you like" are **wrong** and must go from the old copy.
+
+## While a box is packed, our choice until Choovie decides
+
+- A copy that can't be found is marked as lost, and another copy of the same disc takes its place.
+- No copy left: staff may ship without that disc. It goes to the top of the member's queue, the member gets an email with the reason, and nothing is
+  charged. The order still counts as one order of the month.
+- Staff may say no to "ship order 1 alone". The member gets the reason by email, the box waits for order 2, and the member may ask again.
+- Refunds are made in the Stripe Dashboard. Staff write a note on the payment. The site moves no money back by itself, except when a charge was not owed any more.
 
 ## Shipping facts
 

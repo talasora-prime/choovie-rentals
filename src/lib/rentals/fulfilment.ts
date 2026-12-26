@@ -152,7 +152,7 @@ export function packScan(actor: Actor, input: { boxId: string; code: string }, d
     await audit(tx, { actorId: actor.id, action: "box.disc_packed", entity: "box", entityId: box.id, data: { box: box.number, code: copy.code, ...(swappedFrom ? { insteadOf: swappedFrom } : {}), ...(replacement ? { replacement } : {}) } });
     const { packed, total, complete } = await packProgress(tx, box);
     if (complete) await finish(tx, actor, box, at);
-    const extra = replacement ? " Free replacement for a reported disc." : swappedFrom ? ` Swapped in for ${swappedFrom}.${freed ? ` That copy counts as on the shelf again. Is it damaged or missing? Mark it under Titles and stock.` : ""}` : "";
+    const extra = replacement ? " Free replacement for a reported disc." : swappedFrom ? ` Swapped in for ${swappedFrom}.${freed ? ` That copy counts as on the shelf again. Is it missing or damaged? Mark it under Titles and stock.` : ""}` : "";
     return { ok: true, message: `${label(copy)} packed, ${packed} of ${total}.${extra}${complete ? " The box is complete." : ""}`, packed, total, complete };
   });
 }

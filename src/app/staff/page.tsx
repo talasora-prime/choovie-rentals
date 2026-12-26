@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { MissingDiscs } from "@/components/staff/MissingDiscs";
 import { StaffHead, Table } from "@/components/staff/parts";
 import { EmptyState, Notice } from "@/components/ui/Notice";
 import { requireStaff } from "@/lib/staff/access";
-import { boxesFor, failedRenewals, readToday, type ShortBox } from "@/lib/staff/boxes";
+import { boxesFor, boxesWithMissingDiscs, failedRenewals, ordersWithoutPlan, readToday, type ShortBox } from "@/lib/staff/boxes";
 import { dayText, timeText } from "@/lib/staff/format";
 import { now } from "@/lib/clock";
+import { PURCHASE_DAY } from "@/lib/rentals/rules";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -13,14 +15,14 @@ type Task = { n: number; what: string; why: string; href: string };
 
 export default async function TodayPage() {
   await requireStaff();
-  const [today, newLabels, lost, renewals] = await Promise.all([readToday(), boxesFor("newLabels"), boxesFor("lostReturns"), failedRenewals()]);
+  const [today, newLabels, lost, missing, stuck, renewals] = await Promise.all([readToday(), boxesFor("newLabels"), boxesFor("lostReturns"), boxesWithMissingDiscs(), ordersWithoutPlan(), failedRenewals()]);
   const tasks: Task[] = [
     { n: today.ready, what: "Boxes to pack", why: "Priority Mail first, then the longest wait", href: "/staff/orders" },
     { n: today.packed, what: "Boxes to ship", why: "Packed, waiting for a USPS label", href: "/staff/orders?view=packed" },
     { n: today.singleRequests, what: "Members who want one order shipped alone", why: "They don't want to wait for order 2", href: "/staff/orders?view=waiting" },
-    { n: today.arriving, what: "Boxes that may have arrived", why: "Check them at USPS and mark them as delivered. The return date counts from that day", href: "/staff/orders?view=out" },
+    { n: today.arriving, what: "Boxes that may have arrived", why: "Check them at USPS and tick them in the list. The return date counts from that day", href: "/staff/orders?view=out" },
     { n: today.returning, what: "Boxes on their way back", why: "Check the discs in when they arrive", href: "/staff/check-in" },
-    { n: today.damageFees, what: "Damage fees to decide", why: "Nothing is charged until you approve it", href: "/staff/fees" },
+    { n: today.pendingFees, what: "Fees to decide", why: "Nothing is charged until you approve it", href: "/staff/fees" },
     { n: today.failedFees, what: "Fees that could not be charged", why: "Try again, or waive them", href: "/staff/fees?view=failed" },
     { n: today.failedEmails, what: "Emails that could not be sent", why: "The member has not heard from us", href: "/staff/emails?view=failed" },
   ].filter((task) => task.n > 0);
@@ -46,6 +48,30 @@ export default async function TodayPage() {
       )}
       <Boxes title="Send a new return label" boxes={newLabels}>No USPS scan by day 28. Make a label, email it to the member and note its number on the box page.</Boxes>
       <Boxes title="Scanned, but never arrived" boxes={lost}>USPS scanned these returns, but the discs are not here 60 days after delivery. Look for them, then decide on the box page.</Boxes>
+      {missing.length ? (
+        <>
+          <h2 className="st-h2">Discs missing from a return</h2>
+          <p className="st-dim">The box is here, these discs are not. Look on the shelf and in the packaging first. The member is reminded by email, and from day {PURCHASE_DAY} each disc is a fee for you to decide.</p>
+          <MissingDiscs rows={missing} />
+          {today.missing > missing.length ? <p><Link className="st-link" href="/staff/orders?view=missing" prefetch={false}>All {today.missing} boxes</Link></p> : null}
+        </>
+      ) : null}
+      {stuck.length ? (
+        <>
+          <h2 className="st-h2">Order 1 waits, but order 2 cannot come</h2>
+          <p className="st-dim">The plan is paused or has ended. Ask the member, then ship order 1 alone or cancel it on the box page.</p>
+          <Table label="Orders without a running plan" head={["Box", "Member", "Plan", "Since"]}>
+            {stuck.map((box) => (
+              <tr key={box.id}>
+                <td><Link className="st-link st-num" href={`/staff/boxes/${box.number}`}>{box.number}</Link></td>
+                <td><Link className="st-link" href={`/staff/members/${box.memberId}`} prefetch={false}>{box.member}</Link></td>
+                <td>{box.plan === "paused" ? "Paused" : "Ended"}</td>
+                <td>{dayText(box.openedAt)}</td>
+              </tr>
+            ))}
+          </Table>
+        </>
+      ) : null}
       {renewals.length ? (
         <>
           <h2 className="st-h2">Plans that could not be renewed</h2>

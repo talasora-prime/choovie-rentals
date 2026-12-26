@@ -11,8 +11,8 @@ type Action = (state: FormAnswer, form: FormData) => Promise<FormAnswer>;
  * A form for one staff action: button, waiting state and the answer below it. `values` are hidden fields.
  * `confirm` asks a second time inside the page before something that cannot be undone.
  */
-export function ActionForm({ action, values = {}, button, look = "secondary", size = "sm", row = false, confirm, clear = true, children }: {
-  action: Action; values?: Record<string, string>; button: string; look?: ButtonLook; size?: "md" | "sm"; row?: boolean; confirm?: string;
+export function ActionForm({ action, values = {}, button, look = "secondary", size = "sm", row = false, confirm, clear = true, id, children }: {
+  action: Action; /** For fields outside of the form that belong to it. */ id?: string; values?: Record<string, string>; button: string; look?: ButtonLook; size?: "md" | "sm"; row?: boolean; confirm?: string;
   /** Empty the fields after a success. */ clear?: boolean; children?: ReactNode;
 }) {
   const [answer, run, busy] = useActionState(action, null);
@@ -27,6 +27,7 @@ export function ActionForm({ action, values = {}, button, look = "secondary", si
   }, [answer, clear]);
   return (
     <form
+      id={id}
       ref={form}
       className="st-stack"
       action={run}
