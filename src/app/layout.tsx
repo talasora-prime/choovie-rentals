@@ -39,8 +39,9 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const state = await readHeaderState();
+  // data-scroll-behavior: a new page starts at its top. Without it, Next lets it glide there from the old scroll place.
   return (
-    <html lang="en" className={`${text.variable} ${title.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${text.variable} ${title.variable}`}>
       <body className="flex min-h-dvh flex-col">
         <a href="#main" className="site-skip">Skip to content</a>
         <ToastProvider>

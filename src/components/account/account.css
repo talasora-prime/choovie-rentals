@@ -42,6 +42,7 @@
   .acc-before { margin-bottom: 20px; }
   .acc-before .acc-form { gap: 12px; margin-top: 10px; }
   .acc-form-wide { max-width: 560px; }
+  .acc-damage { max-width: none; }
   .acc-pair { display: grid; gap: 20px; }
   @media (min-width: 520px) { .acc-pair { grid-template-columns: 3fr 2fr; align-items: start; } }
   .acc-split { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 20px; }

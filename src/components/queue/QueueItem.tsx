@@ -41,10 +41,10 @@ export function QueueItem({ row, total, style, dragged, onGrip, onMove, onTop, o
       <div className="qb-disc">
         <Link href={`/product/${disc.slug}`} prefetch={false}>{disc.name}</Link>
         <p>
+          {disc.discLabel ? <span>{disc.discLabel}</span> : null}
           {onFormat ? (
             <button type="button" className="qb-format" onClick={onFormat}><FormatMark format={disc.format} /> Change{" "}<span className="sr-only">format of {name}</span><ChevronDown aria-hidden="true" size={16} /></button>
           ) : <FormatMark format={disc.format} />}
-          {disc.discLabel ? <span>{disc.discLabel}</span> : null}
         </p>
         {disc.state === "ready" ? null : <p className="qb-note">{stateWords(disc)}</p>}
       </div>
