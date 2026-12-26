@@ -497,7 +497,8 @@ export const payments = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     purpose: text("purpose").$type<"subscription" | "shipping" | "fee">().notNull(),
     amountCents: integer("amount_cents").notNull(),
-    status: text("status").$type<"succeeded" | "failed">().notNull(),
+    /** started: written before the gateway is asked, so a crash can neither charge twice nor lose a charge. */
+    status: text("status").$type<"started" | "succeeded" | "failed" | "refunded">().notNull(),
     gateway: text("gateway").$type<"stripe" | "preview">().notNull(),
     /** The same key never pays twice. */
     idempotencyKey: text("idempotency_key").notNull(),

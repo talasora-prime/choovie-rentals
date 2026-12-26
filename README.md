@@ -32,7 +32,7 @@ You need Node 24 (see `.nvmrc`) and Docker with Compose v2.
 
 ```bash
 cp .env.example .env                     # then fill in AUTH_SECRET and your Stripe TEST keys
-docker compose up -d postgres typesense  # the database and search, nothing else
+docker compose up -d                     # the database and search
 npm ci
 npm run db:migrate                       # create the tables
 npm run db:seed                          # three plans and a sample catalog
@@ -78,54 +78,20 @@ Dropping a field is not a rollback: a drop removes that field's values from ever
 
 A non-loopback Typesense host is refused unless `TYPESENSE_UPGRADE_REVIEWED=yes`.
 
-To run the whole site the way staging does, in containers:
-
-```bash
-docker compose up -d --build --wait      # migrate runs first, then the site starts
-docker compose run --rm tools npm run db:seed
-docker compose run --rm tools npm run search:index
-docker compose logs -f app
-```
+The live site runs from the images in `Dockerfile` with the scripts in `deploy/`: see [deploy/README.md](deploy/README.md).
 
 ## Changing the database
 
 1. Edit `src/db/schema.ts`.
 2. `npm run db:generate` writes a new SQL file in `drizzle/`. Read it, then commit it with your change.
-3. `npm run db:migrate` applies it. On staging, the `migrate` service applies it before the site starts.
+3. `npm run db:migrate` applies it. On the server, `deploy/deploy.sh` applies it before the new release starts.
 
 Never edit a migration that is already on `main`. Add a new one.
 
-## Docker Compose
+## Checks
 
-Deployment is Docker Compose. `compose.yaml` runs:
-
-| Service | What it does |
-| --- | --- |
-| `app` | The site: the `runner` target of the `Dockerfile`, a Next.js standalone server running as a non-root user, with a healthcheck on `/api/health` |
-| `migrate` | Applies `drizzle/` migrations, then exits. `app` waits for it to succeed |
-| `postgres` | PostgreSQL 18, data in the `postgres` volume |
-| `typesense` | Typesense 30.2, data in the `typesense` volume |
-| `tools` | On demand only: seeding and search indexing |
-
-- Postgres and Typesense listen on 127.0.0.1 only. The site listens on `APP_BIND`, which is 127.0.0.1 unless
-  you change it.
-- Every service has a healthcheck and log rotation, and restarts unless stopped.
-- The app, database and search engine are the developers' choice. If the team swaps one, change its service
-  here, keep it reading settings from `.env`, and give it a healthcheck so `app` waits for it.
-
-## Staging
-
-Xam prepares the staging VM with Docker and Compose. Mark does the final deploy. On the VM:
-
-```bash
-git clone ssh://git@forgejo.obsidian-shards.com/interns/choovie-rentals.git && cd choovie-rentals
-cp .env.example .env    # new POSTGRES_PASSWORD, TYPESENSE_API_KEY and AUTH_SECRET; Stripe TEST keys; APP_BIND
-docker compose up -d --build --wait
-docker compose run --rm tools npm run db:seed
-```
-
-To update: `git pull && docker compose up -d --build --wait`. Back up the `postgres` volume before a
-migration that changes or drops data.
+`npm run typecheck`, `npm test`, `npm run build`, `npm run e2e` (browser tests, see `playwright.config.ts`) and
+`npm run speed -- <address>` (budgets in `docs/DESIGN.md`). GitHub runs the first four on every pull request.
 
 ## The MVP cards and where they live
 
