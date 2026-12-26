@@ -2,6 +2,7 @@ import { and, arrayOverlaps, asc, count, desc, eq, exists, gte, ilike, inArray, 
 import { db } from "@/db";
 import { discCopies, discs, titles } from "@/db/schema";
 import { remember } from "./cache";
+import { comingSoonNow, isComingSoon, isOut, releaseDay } from "./release";
 import { FORMATS, FORMAT_LABEL, type CatalogFacets, type CatalogPage, type CatalogQuery, type DiscOption, type TitleCard, type TitleDetail } from "./types";
 import { matchingSlugs } from "./typesense";
 
@@ -29,8 +30,8 @@ function toCard(row: TitleRow, options: DiscOption[]): TitleCard {
     runtimeMinutes: row.runtimeMinutes,
     posterKey: row.posterKey ?? "",
     posterColor: row.posterColor ?? "#17171b",
-    comingSoon: row.comingSoon,
-    releaseDate: row.releaseDate ? row.releaseDate.toISOString().slice(0, 10) : null,
+    comingSoon: isComingSoon(row),
+    releaseDate: releaseDay(row.releaseDate),
     discLabel: discLabel(row),
     discs: options,
     synopsis: row.synopsis,
@@ -81,8 +82,8 @@ function wordsInPostgres(q: string): SQL {
 
 function filters(query: CatalogQuery, found: Found): SQL {
   const parts: (SQL | undefined)[] = [visible()];
-  if (query.section === "coming-soon") parts.push(eq(titles.comingSoon, true));
-  else if (query.section !== "all") parts.push(eq(titles.comingSoon, false), eq(titles.kind, query.section === "shows" ? "show" : "movie"));
+  if (query.section === "coming-soon") parts.push(comingSoonNow());
+  else if (query.section !== "all") parts.push(isOut(), eq(titles.kind, query.section === "shows" ? "show" : "movie"));
   if (query.q.trim()) parts.push(found ? sql`${titles.slug} = any(${slugList(found)})` : wordsInPostgres(query.q));
   const disc = (condition: SQL) => exists(db().select({ one: sql`1` }).from(discs).where(and(eq(discs.titleId, titles.id), condition)));
   if (query.formats.length) parts.push(disc(inArray(discs.format, query.formats)));
@@ -135,7 +136,7 @@ const facetRows = () =>
     type TitlePart = [id: string, slug: string, kind: TitleRow["kind"], comingSoon: boolean, genres: string[], rating: string | null, label: string | null, year: number | null];
     type DiscPart = [titleId: string, format: string, features: string[], inStock: boolean];
     const inStock = sql`${discs.id} in (select ${discCopies.discId} from ${discCopies} where ${discCopies.status} = 'available')`;
-    const titleParts = sql<TitlePart[] | null>`json_agg(json_build_array(${titles.id}, ${titles.slug}, ${titles.kind}, ${titles.comingSoon}, ${titles.genres}, ${titles.rating}, ${titles.label}, ${titles.year}))`;
+    const titleParts = sql<TitlePart[] | null>`json_agg(json_build_array(${titles.id}, ${titles.slug}, ${titles.kind}, ${comingSoonNow()}, ${titles.genres}, ${titles.rating}, ${titles.label}, ${titles.year}))`;
     const discParts = sql<DiscPart[] | null>`json_agg(json_build_array(${discs.titleId}, ${discs.format}, ${discs.features}, ${inStock}))`;
     const [[rows], [options]] = await Promise.all([db().select({ all: titleParts }).from(titles).where(visible()), db().select({ all: discParts }).from(discs)]);
     const byTitle = new Map<string, { formats: string[]; features: string[]; inStock: boolean }>();
@@ -251,7 +252,7 @@ export async function relatedTitles(slug: string, limit = 12): Promise<TitleCard
         visible(),
         ne(titles.id, row.id),
         eq(titles.kind, row.kind),
-        eq(titles.comingSoon, false),
+        isOut(),
         row.seriesSlug ? or(sql`${titles.seriesSlug} is null`, and(ne(titles.seriesSlug, row.seriesSlug), eq(titles.discNumber, 1))) : undefined,
       ),
     )

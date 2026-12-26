@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, exists, ilike, inArray, isNull, or, sql, typ
 import { db, type Tx } from "@/db";
 import { boxes, discCopies, discs, rentalOrderLines, rentalOrders, titles } from "@/db/schema";
 import { audit } from "@/lib/audit";
+import { comingSoonNow, isOut } from "@/lib/catalog/release";
 import { titleChanged } from "@/lib/catalog/search-index";
 import { FORMAT_LABEL, FORMATS, isDiscFormat, type DiscFormat } from "@/lib/catalog/types";
 import { now } from "@/lib/clock";
@@ -36,10 +37,10 @@ export async function searchTitles(q: string, filter: TitleFilter, page: number,
     all: undefined,
     movies: eq(titles.kind, "movie"),
     shows: eq(titles.kind, "show"),
-    "coming-soon": eq(titles.comingSoon, true),
+    "coming-soon": comingSoonNow(),
     hidden: eq(titles.hidden, true),
-    "none-left": and(eq(titles.comingSoon, false), eq(titles.hidden, false), sql`not ${hasCopy(eq(discCopies.status, "available"))}`),
-    low: and(eq(titles.comingSoon, false), eq(titles.hidden, false), sql`${fewest} <= ${LOW_STOCK}`),
+    "none-left": and(isOut(), eq(titles.hidden, false), sql`not ${hasCopy(eq(discCopies.status, "available"))}`),
+    low: and(isOut(), eq(titles.hidden, false), sql`${fewest} <= ${LOW_STOCK}`),
     problems: hasCopy(inArray(discCopies.status, ["damaged", "lost"])),
     preview: exists(db().select({ one: sql`1` }).from(discs).where(and(eq(discs.titleId, titles.id), eq(discs.previewData, true)))),
   };
@@ -47,10 +48,10 @@ export async function searchTitles(q: string, filter: TitleFilter, page: number,
   const where = and(matches, filters[filter], inFormat);
   const [rows, [total]] = await Promise.all([
     db()
-      .select({ id: titles.id, slug: titles.slug, name: titles.name, year: titles.year, kind: titles.kind, seasonNumber: titles.seasonNumber, discNumber: titles.discNumber, hidden: titles.hidden, comingSoon: titles.comingSoon, posterKey: titles.posterKey, posterColor: titles.posterColor })
+      .select({ id: titles.id, slug: titles.slug, name: titles.name, year: titles.year, kind: titles.kind, seasonNumber: titles.seasonNumber, discNumber: titles.discNumber, hidden: titles.hidden, comingSoon: comingSoonNow(), posterKey: titles.posterKey, posterColor: titles.posterColor })
       .from(titles)
       .where(where)
-      .orderBy(...(lowFirst ? [asc(sql`(${titles.hidden} or ${titles.comingSoon})`), asc(fewest)] : []), asc(titles.sortName), asc(titles.seasonNumber), asc(titles.discNumber), asc(titles.id))
+      .orderBy(...(lowFirst ? [asc(sql`(${titles.hidden} or ${comingSoonNow()})`), asc(fewest)] : []), asc(titles.sortName), asc(titles.seasonNumber), asc(titles.discNumber), asc(titles.id))
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
     db().select({ n: count() }).from(titles).where(where),
@@ -74,6 +75,7 @@ export async function searchTitles(q: string, filter: TitleFilter, page: number,
 
 export type CopyRow = { id: string; code: string; status: CopyStatus; note: string | null; previewData: boolean; updatedAt: Date; box: number | null };
 export type DiscDetail = typeof discs.$inferSelect & { copies: CopyRow[] };
+/** comingSoon is what staff ticked, for the form. isComingSoon says whether it still holds. */
 export type TitleStock = typeof titles.$inferSelect & { discs: DiscDetail[] };
 
 export async function readTitle(slug: string): Promise<TitleStock | null> {
