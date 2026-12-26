@@ -1,0 +1,87 @@
+/* Reading pages: FAQ, terms, privacy. */
+.doc { padding-block: clamp(28px, 4vw, 64px) clamp(56px, 7vw, 112px); }
+.doc-head { display: grid; gap: 18px; max-width: 74ch; margin-bottom: clamp(28px, 3.5vw, 56px); }
+.doc-head p { color: var(--color-soft); }
+.doc-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px clamp(40px, 6vw, 112px); }
+.doc-main { min-width: 0; max-width: 74ch; }
+.doc-main a, .doc-head a { text-decoration: underline; text-decoration-color: var(--color-gold); text-underline-offset: 4px; overflow-wrap: anywhere; }
+.doc-main a:hover, .doc-head a:hover { text-decoration-color: #fff; }
+
+.doc-toc ul, .doc-toc ol { display: grid; margin: 0; padding: 0; list-style: none; }
+.doc-toc a { display: flex; gap: 10px; align-items: center; min-height: 44px; padding-block: 6px; line-height: 1.3; color: var(--color-soft); }
+.doc-toc a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+.doc-toc-n { flex: none; width: 1.4em; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.doc-toc-wide { display: none; }
+.doc-toc-small { border-block: 1px solid var(--color-line); }
+.doc-toc-small summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; font-weight: 620; cursor: pointer; }
+.doc-toc-small summary::-webkit-details-marker { display: none; }
+.doc-toc-small summary::after { content: ""; width: 9px; height: 9px; margin: -4px 6px 0 0; border: solid var(--color-gold); border-width: 0 2px 2px 0; rotate: 45deg; }
+.doc-toc-small[open] summary::after { margin-top: 6px; rotate: 225deg; }
+.doc-toc-small[open] { padding-bottom: 10px; }
+
+@media (min-width: 1024px) {
+  .doc-body { grid-template-columns: 17rem minmax(0, 1fr); }
+  .doc-toc-wide { display: block; position: sticky; top: 24px; align-self: start; max-height: calc(100dvh - 48px); overflow-y: auto; }
+  .doc-toc-wide h2 { margin-bottom: 8px; }
+  .doc-toc-small { display: none; }
+}
+
+.doc-section { scroll-margin-top: 24px; }
+.doc-section + .doc-section { margin-top: clamp(36px, 3.6vw, 52px); }
+.doc-section h2 { margin-bottom: 12px; }
+.doc-section :is(p, ul, ol) + :is(p, ul, ol) { margin-top: 14px; }
+.doc-section :is(p, li) { color: var(--color-soft); }
+.doc-section strong { font-weight: 660; color: #fff; }
+.doc-letters { display: grid; gap: 12px; margin: 0; padding: 0 0 0 clamp(0px, 2vw, 22px); list-style: none; }
+.doc-end { margin-top: clamp(36px, 3.6vw, 52px); padding-top: 24px; border-top: 1px solid var(--color-line); display: grid; gap: 14px; color: var(--color-soft); }
+
+/* Questions: native details, so they open without JavaScript. */
+.faq-group { scroll-margin-top: 24px; }
+.faq-group + .faq-group { margin-top: clamp(40px, 4vw, 60px); }
+.faq-group > h2 { margin-bottom: 8px; }
+.faq-item { border-bottom: 1px solid var(--color-line); scroll-margin-top: 20px; }
+.faq-item summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 60px; padding-block: 14px; font-size: 19px; line-height: 1.35; font-weight: 600; cursor: pointer; list-style: none; }
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::after { content: ""; flex: none; width: 14px; height: 14px; margin-right: 4px; background: linear-gradient(currentColor 0 0) center / 100% 2px no-repeat, linear-gradient(currentColor 0 0) center / 2px 100% no-repeat; color: var(--color-gold); }
+.faq-item[open] summary::after { background-size: 100% 2px, 0 100%; }
+@media (hover: hover) { .faq-item summary:hover { color: var(--color-gold-soft); } }
+.faq-answer { display: grid; gap: 12px; max-width: 68ch; padding: 0 34px 24px 0; color: var(--color-soft); }
+.faq-steps { display: grid; gap: 2px; margin: 0; }
+.faq-steps > div { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); gap: 12px; padding: 12px 16px; background: var(--color-raised); }
+.faq-steps > div:first-child { border-radius: 8px 8px 0 0; }
+.faq-steps > div:last-child { border-radius: 0 0 8px 8px; }
+.faq-steps dt { font-weight: 680; color: #fff; }
+.faq-steps dd { margin: 0; }
+.faq-links { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.faq-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.faq-links .faq-anchor { color: var(--color-muted); text-decoration-color: var(--color-edge); }
+
+.faq-search { display: flex; align-items: end; gap: 10px; }
+.faq-search .ui-field { flex: 1; min-width: 0; }
+.faq-count { min-height: 1.55em; margin-block: 8px 24px; color: var(--color-muted); }
+
+.faq-fill { display: grid; gap: 14px; margin: 0 0 clamp(36px, 4vw, 56px); padding: 0; list-style: none; }
+.faq-fill li { display: flex; align-items: center; gap: 20px; }
+.faq-fill .ui-meter { flex: none; }
+.faq-fill strong { display: block; font-weight: 660; }
+.faq-fill span + span, .faq-fill p { color: var(--color-soft); }
+@media (max-width: 520px) { .faq-fill li { align-items: start; flex-direction: column; gap: 8px; } }
+
+.faq-ask { scroll-margin-top: 24px; margin-top: clamp(48px, 5vw, 80px); display: grid; gap: 20px; }
+.faq-trap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* On paper: every answer open, black on white, no navigation or forms. */
+@media print {
+  html, body { background: #fff !important; color: #000 !important; }
+  body > header, body > footer, .doc-toc, .faq-search, .faq-count, .faq-ask, .faq-anchor, .faq-fill, .faq-item summary::after { display: none !important; }
+  .doc, .doc * { color: #000 !important; }
+  .doc { padding: 0; font-size: 11pt; }
+  .doc h1 { font-size: 28pt; }
+  .doc-body { display: block; }
+  .doc-main { max-width: none; }
+  .faq-item, .doc-section h2 { break-inside: avoid; }
+  .doc-section h2, .faq-group > h2 { break-after: avoid; }
+  .faq-item::details-content { content-visibility: visible; display: block; height: auto; }
+  .faq-steps > div { background: none; padding-inline: 0; }
+  .doc-main a[href^="http"]::after { content: " (" attr(href) ")"; }
+}

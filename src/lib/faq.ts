@@ -1,222 +1,279 @@
-// FAQ copy. Full-page answers are the Figma accordion properties (frame 985:792).
-// Homepage questions and the open subscription answer are the homepage frames.
-// The homepage crops leave the $0.01 and packaging answers closed, so those two
-// answers stay the public homepage sentences and are not rewritten to match /faq.
+// Every question on /faq, in our own words. The rules are in docs/WORKFLOW.md, the numbers come from the code that applies them.
+import { PRIORITY_SHIPPING_CENTS } from "@/lib/checkout/types";
+import { dollars, planBySlug, plans } from "@/lib/plans";
+import { LABEL_FEE_CENTS, LABEL_FEE_DAY, PURCHASE_DAY, REMINDER_DAY, RETURN_DAY, RETURN_WINDOW_STARTS, boxesPerMonth } from "@/lib/rentals/rules";
+import { SUPPORT_EMAIL } from "@/lib/support";
 
 export type FaqItem = {
+  /** The anchor in the address bar. Never change one: people link to them. */
   id: string;
   question: string;
-  answer: string;
+  answer: string[];
+  /** A short dated list between the first paragraph and the rest. */
+  steps?: { label: string; text: string }[];
+  links?: { href: string; label: string }[];
+  /** Other words people search for. Not shown. */
+  also?: string;
 };
 
-export type FaqGroup = {
-  id: string;
-  label: string;
-  items: FaqItem[];
-};
+export type FaqGroup = { id: string; label: string; items: FaqItem[] };
+
+const infinite = planBySlug("infinite")!;
+const discsPerOrder = [...new Set(plans.map((plan) => plan.atATime))].join(" or ");
+const labelFee = dollars(LABEL_FEE_CENTS);
+const windowStarts = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(RETURN_WINDOW_STARTS));
+const whichOrders = `These rules apply to orders shipped on or after ${windowStarts}. Orders shipped earlier follow the policy in effect when they shipped.`;
+const ground = "USPS Ground Advantage usually takes 2-5 business days";
+const priority = `USPS Priority Mail usually takes 1-3 business days and costs ${dollars(PRIORITY_SHIPPING_CENTS)}`;
 
 export const faqGroups: FaqGroup[] = [
   {
-    id: "subscriptions",
-    label: "Subscriptions & payments",
+    id: "ordering",
+    label: "Ordering and your box",
     items: [
       {
-        id: "change-subscription",
-        question: "How do I change, cancel or pause my subscription?",
-        answer:
-          "Once you have an account, you can manage your subscription in “My Account” at the top right of the website.\n\nIf you upgrade or downgrade, you will be charged the full amount of the new plan. Choovie recommends using your current plan fully before making a change.",
+        id: "how-does-choovie-ship-my-orders",
+        question: "How does Choovie ship my orders?",
+        answer: [
+          `Two orders fill one box. An order is ${discsPerOrder} discs, depending on your plan. When both orders are in, we ship them together.`,
+          "Placed only one order? Your discs are waiting for the second order.",
+          `On ${infinite.name} you get ${boxesPerMonth(infinite)} boxes a month. Place all ${infinite.ordersPerMonth} orders at once and we ship both boxes, or place 2 now and 2 later. Each box ships when its 2 orders are in.`,
+        ],
+        links: [{ href: "/subscribe", label: "Compare the plans" }],
+        also: "how it works fill two second order batch",
       },
       {
-        id: "placeholder-charge",
-        question: "Why does checkout show a $0.01 charge?",
-        answer: "The $0.01 amount is a processing placeholder. No payment will be taken for this placeholder.",
+        id: "why-hasnt-my-order-shipped-yet",
+        question: "Why hasn't my order shipped yet?",
+        answer: [
+          "Most likely we are waiting for your second order. Place it and we ship both together, usually within 1-2 business days. If you want us to send what you have now, email us.",
+          `Shipping also pauses when discs you have are past their return date and USPS has not scanned the return. That applies to orders shipped on or after ${windowStarts}.`,
+        ],
+        also: "waiting paused delay not sent",
+      },
+      {
+        id: "can-i-get-one-order-shipped-without-waiting-for-the-second",
+        question: "Can I get one order shipped without waiting for the second?",
+        answer: [`Yes. Email us at ${SUPPORT_EMAIL} and we will talk through the options. Most members like both orders together, but it is not a hard rule.`],
+        also: "single order half box",
+      },
+      {
+        id: "how-fast-is-turnaround",
+        question: "How fast is turnaround?",
+        answer: [`When both orders are in, we usually ship within 1-2 business days. ${ground}, with tracking. ${priority}.`],
+        also: "speed quick time",
+      },
+      {
+        id: "when-will-my-order-ship",
+        question: "When will my order be shipped once it is placed and preparing?",
+        answer: ["We ship Monday to Friday, except on postal holidays. Orders placed after 8:00 a.m. Central may ship the next business day."],
+        also: "weekend holiday cutoff",
+      },
+      {
+        id: "do-i-have-to-wait-before-placing-a-new-order",
+        question: "Do I have to wait for you to receive my return before placing a new order?",
+        answer: [
+          "For your next box, yes. It opens when your returned discs are checked in and your new month's orders are available. We usually check discs in within 1-2 business days after they arrive.",
+          "You can place the second order of a box you already started at any time.",
+          "Mail your discs back as soon as you are done and you can order again sooner.",
+          whichOrders,
+        ],
+        also: "next box order again",
       },
     ],
   },
   {
     id: "shipping",
-    label: "Shipping & delivery",
+    label: "Shipping and delivery",
     items: [
       {
-        id: "shipping-included",
-        question: "Is shipping included in my subscription?",
-        answer:
-          "USPS Ground Advantage shipping is included with every subscription plan. Delivery typically takes 2–5 business days.\n\nYou can choose USPS Priority Mail at checkout for faster delivery, typically 1–3 business days.",
+        id: "is-shipping-free",
+        question: "Are there any shipping costs, or is shipping free?",
+        answer: [`Shipping is included both ways with every plan, by USPS Ground Advantage. ${ground}. Want it faster? Choose Priority Mail at checkout. ${priority}.`],
+        also: "postage price cost priority",
       },
       {
-        id: "delivery-time",
-        question: "How long does delivery take?",
-        answer:
-          "Rentals are sent by USPS Ground Advantage, which typically takes 2–5 business days. The prepaid return envelope also uses Ground Advantage.\n\nFor an additional fee, you can upgrade to USPS Priority Mail at checkout, with an estimated delivery time of 1–3 business days.",
+        id: "how-long-will-delivery-take",
+        question: "How long will it take the rentals to get to me?",
+        answer: [`${ground}. ${priority}. You choose at checkout.`, "The label for your return is prepaid and comes in the box. It uses Ground Advantage."],
+        also: "arrive days tracking",
       },
       {
-        id: "when-ship",
-        question: "When will my order ship?",
-        answer:
-          "Orders ship Monday–Friday, except during postal holidays or closures. Orders placed after 8:00 a.m. CST may ship the following business day.",
+        id: "how-will-my-discs-be-packaged",
+        question: "How will my discs be packaged?",
+        answer: ["In a reusable 6x6x2 cardboard box that keeps the discs safe on the way. The same box is your return box, with a return label and tape strips inside."],
+        also: "packaging case cardboard",
       },
       {
-        id: "ship-from",
-        question: "Where do rentals ship from?",
-        answer: "Rentals are shipped from and returned to Milwaukee, Wisconsin.",
+        id: "where-are-the-rentals-shipped-from",
+        question: "Where are the rentals shipped from?",
+        answer: ["From Milwaukee, WI. They come back to Milwaukee too."],
+        also: "location wisconsin",
       },
       {
-        id: "packaging",
-        question: "How are my discs packaged?",
-        answer:
-          "Your order is shipped in an 11 × 8.5-inch bubble mailer via USPS Ground Advantage, with tracking and an estimated delivery time of 2–5 business days.\n\nInside, discs are secured in a 9 × 6-inch bubble mailer with a return label. USPS Priority Mail is also available, with tracking and an estimated delivery time of 1–3 business days.",
+        id: "will-i-get-an-email-when-my-order-ships",
+        question: "Will I get an email when my order ships and when my return arrives?",
+        answer: [
+          "Yes. After you place an order we email you that we are preparing it. When your box ships, you get the USPS tracking number. When your discs are back with us, you get an email that they have arrived.",
+          "Can't find one? Look in your spam folder.",
+        ],
+        also: "notification tracking number confirmation",
       },
       {
-        id: "usps-delay",
-        question: "What if USPS is delayed? Will I be charged a late fee?",
-        answer:
-          "If your rentals have not arrived within 7 business days of the shipping date, contact Choovie by email. Choovie will address the delivery issue.",
+        id: "what-if-usps-is-delayed",
+        question: "What if there is a delay with USPS? Will I be charged a late fee?",
+        answer: [
+          `Your ${RETURN_DAY} days start only when USPS confirms delivery, so a slow delivery costs you no time.`,
+          "If your rentals have not arrived 7 business days after the ship date, email us and we will sort it out.",
+        ],
+        also: "lost missing not arrived",
       },
     ],
   },
   {
-    id: "rentals",
-    label: "Rentals & returns",
+    id: "returns",
+    label: "Returns",
     items: [
       {
-        id: "keep-rentals",
+        id: "how-long-can-i-keep-my-rentals",
         question: "How long can I keep my rentals?",
-        answer:
-          "You can keep your rentals for as long as you wish. You must return your current order before placing a new one.\n\nIf you cancel your subscription, return any outstanding order within 30 days of cancellation. Additional charges may apply, and legal action may be taken to recover the value of unreturned items, as outlined in the Terms and Conditions.",
+        answer: [
+          `Mail your discs back within ${RETURN_DAY} days of delivery. The ${RETURN_DAY} days start when USPS delivers your box. We email you a reminder ${RETURN_DAY - REMINDER_DAY} days before your return date.`,
+          whichOrders,
+        ],
+        also: "due date late three weeks return window",
       },
       {
-        id: "next-order",
-        question: "Can I place my next order before you receive my return?",
-        answer:
-          "You can place your next order once your current discs are on their way back—whether you drop them in your mailbox or take them to the post office.",
+        id: "what-happens-if-i-miss-my-return-date",
+        question: "What happens if I miss my return date?",
+        answer: [
+          "We always email you before any charge. Need more time? Email us before your return date.",
+          `USPS return labels are valid for a limited time. If you mail your discs after yours expires, a new label costs ${labelFee}. You are responsible for having a valid label, and we are happy to help.`,
+          whichOrders,
+        ],
+        steps: [
+          { label: `Day ${RETURN_DAY}`, text: "Your return date. After it, new shipments pause until USPS scans your return." },
+          { label: `Day ${LABEL_FEE_DAY}`, text: `No USPS scan yet? We email you a new return label and charge a ${labelFee} label fee.` },
+          { label: `Day ${PURCHASE_DAY}`, text: "Discs we have not received count as purchased. We charge the current replacement cost of each disc." },
+        ],
+        links: [{ href: "/terms-and-conditions#return-window", label: "Read the full rule in the terms" }],
+        also: "late fee overdue charge penalty extension replacement cost expired label",
       },
       {
-        id: "lost-envelope",
-        question: "What if I lose my return envelope?",
-        answer:
-          "Contact Choovie by email to request a return option. You can also mail your order to:\n\nCHOOVIE RENTALS, LLC\nPO BOX 510740\nMILWAUKEE, WI 53203-0133",
+        id: "how-do-i-return-my-discs",
+        question: "How do I return my discs?",
+        answer: [
+          "Use the box they came in. Put the return label over the shipping label, close the box with the clear tape strips, and drop it at the post office or in any blue USPS mailbox. We email you when it arrives.",
+        ],
+        also: "send back mailbox label tape",
+      },
+      {
+        id: "why-is-there-a-return-window",
+        question: "Why is there a return window?",
+        answer: [
+          `We are a small shop with a focused library. When discs come back within ${RETURN_DAY} days, new releases and hard-to-find titles are there for every member, including you. The window applies to orders shipped on or after ${windowStarts}.`,
+        ],
+        also: "reason policy change",
+      },
+      {
+        id: "what-if-a-disc-is-damaged",
+        question: "What if my disc arrives damaged or won't play?",
+        answer: [
+          "First try cleaning it: wipe from the center outward with a soft, lint-free cloth.",
+          "Still not working? Email us. A replacement comes in your next box, free. Tell us right away, so the disc doesn't go to the next member.",
+          "If a disc comes back with new damage that nobody told us about, we may charge its replacement cost.",
+        ],
+        links: [{ href: "/terms-and-conditions#damaged-discs", label: "Read how we check discs" }],
+        also: "scratched broken skip playback clean",
+      },
+      {
+        id: "what-if-i-lost-my-return-label-or-box",
+        question: "What if I lost my return label or box?",
+        answer: [
+          `Email ${SUPPORT_EMAIL} and we will help you get a new label or box.`,
+          "You can also mail your discs to: Choovie Rentals, LLC, PO Box 510740, Milwaukee, WI 53203-0133.",
+        ],
+        also: "address missing",
+      },
+      {
+        id: "what-obligations-do-i-have",
+        question: "What obligations do I have as a renter?",
+        answer: ["Handle the discs with care, mail them back by your return date, and tell us when something is wrong with one. The terms have the full agreement."],
+        links: [{ href: "/terms-and-conditions", label: "Read the terms and conditions" }],
+        also: "rules agreement responsibilities",
       },
     ],
   },
   {
-    id: "disc-care",
-    label: "Disc care & responsibilities",
+    id: "account",
+    label: "Account and billing",
     items: [
       {
-        id: "damaged-disc",
-        question: "What if a disc arrives damaged or will not play?",
-        answer:
-          "First, try cleaning the disc using Choovie’s disc-cleaning guide. If it still does not play properly, contact Choovie to request a replacement. Choovie says a replacement will be sent as soon as possible.\n\nUnder the Terms and Conditions, you may be responsible for the replacement cost if a returned disc has playback issues that you did not report first. All returned discs are inspected and cleaned for future rentals.",
+        id: "how-do-i-cancel-or-change-my-plan",
+        question: "How do I cancel, upgrade, downgrade or pause my subscription?",
+        answer: [
+          "Log in and open My Account, at the top right of every page. You can do all of it there.",
+          "When you upgrade or downgrade, you pay the full price of the new plan. Use up your current month first to get the most out of it.",
+          "When you cancel, your plan runs until the end of the billing cycle. We don't refund the rest of it. Discs you still have follow the same return dates.",
+        ],
+        links: [{ href: "/my-account", label: "Open My Account" }],
+        also: "refund suspend switch stop membership",
       },
       {
-        id: "renter-responsibilities",
-        question: "What are my responsibilities as a renter?",
-        answer: "Please read Choovie’s Terms, Conditions & Renter’s Agreement for information about your responsibilities.",
-      },
-    ],
-  },
-  {
-    id: "help",
-    label: "Help & email support",
-    items: [
-      {
-        id: "order-emails",
-        question: "Which order and return emails will I receive?",
-        answer:
-          "After you place an order, you will receive a “preparing order” email. When your items are returned, you will receive an “items returned” notification.\n\nIf you do not see these messages, check your spam folder.",
+        id: "what-do-i-pay-at-checkout",
+        question: "What do I pay at checkout for my discs?",
+        answer: [`$0.00 today, included in your plan. You pay only if you choose Priority Mail, which costs ${dollars(PRIORITY_SHIPPING_CENTS)}.`],
+        also: "charge penny price cost card",
       },
       {
-        id: "missing-reply",
-        question: "Why have I not received a confirmation or reply?",
-        answer: "Check your spam folder. If possible, mark emails from Choovie as “not spam”.",
+        id: "can-i-call-for-help",
+        question: "Can I call with questions or if I need help?",
+        answer: [`We are a small shop, so email is the fastest way to reach us. We read every message ourselves and usually reply within 1-2 business days. Write to ${SUPPORT_EMAIL}.`],
+        also: "phone number telephone contact support",
       },
       {
-        id: "phone-support",
-        question: "Can I call Choovie for help?",
-        answer: "Choovie is not able to take calls at this time. Please contact Choovie by email.",
+        id: "why-did-i-not-get-an-email",
+        question: "Why did I not get a confirmation email or a reply?",
+        answer: [`Look in your spam folder. If it is there, mark emails from ${SUPPORT_EMAIL} as "not spam".`],
+        also: "missing junk",
       },
     ],
   },
 ];
 
-export const faqTopics = [{ id: "all", label: "All topics" }, ...faqGroups.map((group) => ({ id: group.id, label: group.label }))];
+export const faqItems: FaqItem[] = faqGroups.flatMap((group) => group.items);
 
-export const firstOpenFaqId = faqGroups[0].items[0].id;
-
-export type HomeFaqItem = {
-  id: string;
-  /** Canonical question in `faqGroups`. Homepage wording can differ for its own frame. */
-  sourceId: string;
-  question: string;
-  answer: string;
-  showAccount: boolean;
-};
-
-export function faqById(id: string): FaqItem | undefined {
-  for (const group of faqGroups) {
-    const item = group.items.find((entry) => entry.id === id);
-    if (item) return item;
-  }
-  return undefined;
+export function faqById(id: string): FaqItem {
+  const item = faqItems.find((entry) => entry.id === id);
+  if (!item) throw new Error(`No question with id ${id}`);
+  return item;
 }
 
-/**
- * Supplied copy that does not agree. The strings stay as written in their frames.
- * Nothing here chooses packaging, reorder, billing, or email policy.
- */
-export const unresolvedFaqFacts = [
-  {
-    id: "packaging",
-    ids: ["packaging", "home-packaging"],
-    detail: "The full FAQ says an 11 × 8.5-inch bubble mailer. The homepage frame says a reusable 6x6x2 cardboard box.",
-  },
-  {
-    id: "reorder",
-    ids: ["keep-rentals", "next-order"],
-    detail: "One answer says the current order must be returned before a new one. The other says the next order can be placed once the discs are on the way back.",
-  },
-] as const;
+/** The questions a new visitor asks first. Shown on the home page. */
+export const homeFaq: FaqItem[] = [
+  "how-does-choovie-ship-my-orders",
+  "how-long-can-i-keep-my-rentals",
+  "is-shipping-free",
+  "how-do-i-cancel-or-change-my-plan",
+].map(faqById);
 
-export const homeFaq: HomeFaqItem[] = [
-  {
-    id: "home-subscription",
-    sourceId: "change-subscription",
-    question: "How can I cancel, upgrade, downgrade or pause/suspend my subscription?",
-    answer:
-      "You have complete authority over your account. To manage it, you can visit the “My Account” section located in the top right corner of our website. There you will be in charge of every area of your subscription.\n\nIf you decide to upgrade or downgrade your subscription, you will be charged the full amount of the new subscription plan. We recommend fully utilizing your current plan before making changes to maximize your value.",
-    showAccount: true,
-  },
-  {
-    id: "home-placeholder",
-    sourceId: "placeholder-charge",
-    question: "Why am I being charged $0.01 at checkout?",
-    answer: "The $0.01 fee is a place holder for processing.\n\nNO PAYMENT WILL BE TAKEN.",
-    showAccount: false,
-  },
-  {
-    id: "home-packaging",
-    sourceId: "packaging",
-    question: "How will my discs be packaged?",
-    answer:
-      "Each Choovie order ships in a reusable 6x6x2 cardboard box via USPS Ground Advantage, which includes tracking and an estimated delivery time of 2-5 business days.\n\nThis same box doubles as your return box.\n\nPlace the included return label over the delivery label, seal it with the provided strips of tape, and drop it at the post office or a blue USPS mailbox.\n\nIf you opt for USPS Priority Mail, you’ll get a faster 1-3 business day delivery.",
-    showAccount: false,
-  },
-];
-
-export function faqItemCount(): number {
-  return faqGroups.reduce((count, group) => count + group.items.length, 0);
+/** The whole answer as plain text, for search and for search engines. */
+export function answerText(item: FaqItem): string {
+  const [first, ...rest] = item.answer;
+  return [first, ...(item.steps ?? []).map((step) => `${step.label}: ${step.text}`), ...rest].join(" ");
 }
 
-export function filterFaq(query: string, topicId: string): FaqGroup[] {
-  const needle = query.trim().toLowerCase();
-  return faqGroups
-    .filter((group) => topicId === "all" || group.id === topicId)
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) => {
-        if (!needle) return true;
-        return `${item.question}\n${item.answer}`.toLowerCase().includes(needle);
-      }),
-    }))
-    .filter((group) => group.items.length > 0);
+const plain = (text: string) => text.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9$.]+/g, " ");
+
+/** Every word must appear somewhere in the question, the answer or its extra words. */
+export function filterFaq(query: string): FaqGroup[] {
+  const words = plain(query).split(" ").filter(Boolean);
+  if (words.length === 0) return faqGroups;
+  return faqGroups.flatMap((group) => {
+    const items = group.items.filter((item) => {
+      const text = plain(`${item.question} ${answerText(item)} ${item.also ?? ""}`);
+      return words.every((word) => text.includes(word));
+    });
+    return items.length > 0 ? [{ ...group, items }] : [];
+  });
 }
