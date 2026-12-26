@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 import { expect, expectAccessible, expectNoSidewaysScroll, test as base } from "./helpers";
 
 type Login = Awaited<ReturnType<Awaited<ReturnType<Browser["newContext"]>>["storageState"]>>;
@@ -53,6 +53,10 @@ async function openTitle(page: Page, project: string, place = 0): Promise<void> 
   await page.waitForURL(/\/staff\/titles\/[a-z0-9-]+$/);
 }
 
+/** No word of a dialog is cut off at its side. */
+const expectWholeText = async (dialog: Locator) =>
+  expect(await dialog.evaluate((box) => [...box.querySelectorAll("*")].filter((node) => { const r = node.getBoundingClientRect(); const b = box.getBoundingClientRect(); return r.right > b.right + 1 || r.left < b.left - 1; }).map((node) => node.outerHTML.slice(0, 80)))).toEqual([]);
+
 for (const path of ["/staff/titles", "/staff/titles?sort=low&show=low", "/staff/titles?q=zzzz", "/staff/members", "/staff/members?show=staff", "/staff/codes", "/staff/emails", "/staff/jobs", "/staff/log"]) {
   test(`${path} is accessible and fits on a phone, a tablet and a desk`, async ({ page, isMobile }) => {
     for (const width of isMobile || page.viewportSize()!.width < 800 ? [390] : [1024, 1440]) {
@@ -86,6 +90,8 @@ test("a copy is changed with the keyboard alone, and undone", async ({ page }, i
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: `${code} is available` });
   await expect(dialog).toBeVisible();
+  await expectWholeText(dialog);
+  for (const choice of ["damaged", "lost", "retired"]) await expect(dialog.getByText(choice, { exact: true })).toBeInViewport({ ratio: 1 });
   await expectAccessible(page, '[role="dialog"], dialog[open]');
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -155,6 +161,7 @@ test("the daily job asks first; a question from the contact form can be read", a
   await page.getByRole("button", { name: "Run the daily job now" }).click();
   const dialog = page.getByRole("dialog", { name: "Run the daily job now?" });
   await expect(dialog).toContainText("can't be taken back");
+  await expectWholeText(dialog);
   await expectAccessible(page, '[role="dialog"], dialog[open]');
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();

@@ -33,6 +33,8 @@
   .cat-counts dd { margin: 0; font: 700 26px/1 var(--ff-title), sans-serif; font-variant-numeric: tabular-nums; }
   .cat-counts [data-zero="true"] dd { color: var(--color-muted); font-weight: 500; }
   .cat-found td { background: #35240a; }
+  /* A dialog opened from a table row must not take over the alignment of its cell. */
+  .st-table dialog { text-align: start; white-space: normal; }
   .cat-add { flex-wrap: nowrap; }
   .cat-add button { flex: none; white-space: nowrap; }
   .st-row.cat-add > .ui-field { flex: 0 1 120px; }
