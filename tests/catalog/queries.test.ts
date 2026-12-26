@@ -64,6 +64,12 @@ describe("lists from Postgres", () => {
     assert.equal(await getTitle("hidden"), null);
     assert.equal(await getTitle("no-poster"), null);
   });
+  test("a page break never cuts a season", async () => {
+    const page = async (number: number, pageSize: number) => (await listTitles({ ...parseCatalogQuery("all", {}), sort: "newest", pageSize, page: number })).items.map((item) => item.slug);
+    assert.deepEqual(await page(1, 7), ["interstellar", "inception", "the-thing", "halloween", "wall-e", "se7en", "fallout-s2-d1", "fallout-s2-d2"]);
+    assert.deepEqual(await page(2, 7), ["soon"]);
+    assert.deepEqual(await page(2, 3), ["halloween", "wall-e", "se7en"]);
+  });
   test("every filter, alone and together", async () => {
     const cases: [RawSearchParams, string[]][] = [
       [{ format: "dvd" }, ["interstellar", "halloween"]],

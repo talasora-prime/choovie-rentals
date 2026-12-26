@@ -190,6 +190,19 @@ async function facetsFor(query: CatalogQuery, found: Found, all: FacetRow[]): Pr
   return countFacets(rows, query);
 }
 
+const LONGEST_SEASON = 20;
+const seasonOf = (row?: TitleRow) => (row?.seriesSlug ? `${row.seriesSlug}|${row.seasonNumber}` : null);
+
+/** Rows of one page. A season that a page break would cut stands complete on the page where it starts. */
+async function wholeSeasons(where: SQL, by: SQL[], start: number, size: number): Promise<TitleRow[]> {
+  const before = start ? 1 : 0;
+  const read = await db().select().from(titles).where(where).orderBy(...by).limit(before + size + LONGEST_SEASON).offset(start - before);
+  const startsNew = (row: TitleRow, index: number) => seasonOf(row) === null || seasonOf(row) !== seasonOf(read[index - 1]);
+  const from = before ? read.findIndex((row, index) => index >= before && startsNew(row, index)) : 0;
+  const to = read.findIndex((row, index) => index >= before + size && startsNew(row, index));
+  return from < 0 ? [] : read.slice(from, to < 0 ? undefined : to);
+}
+
 /** One page of rows and how many there are. Typesense's ranking is applied here: Postgres would compare every hit with every row. */
 async function readPage(query: CatalogQuery, found: Found, where: SQL, size: number): Promise<{ rows: TitleRow[]; total: number; page: number; pageCount: number }> {
   const ranked = query.sort === "match" && found !== null;
@@ -198,7 +211,7 @@ async function readPage(query: CatalogQuery, found: Found, where: SQL, size: num
   const pageCount = Math.max(1, Math.ceil(total / size));
   const page = Math.min(pageCount, Math.max(1, query.page));
   const start = (page - 1) * size;
-  if (!fitting) return { rows: await db().select().from(titles).where(where).orderBy(...order(query)).limit(size).offset(start), total, page, pageCount };
+  if (!fitting) return { rows: await wholeSeasons(where, order(query), start, size), total, page, pageCount };
   const slugs = found!.filter((slug) => fitting.has(slug)).slice(start, start + size);
   const rows = slugs.length ? await db().select().from(titles).where(inArray(titles.slug, slugs)) : [];
   return { rows: rows.sort((a, b) => slugs.indexOf(a.slug) - slugs.indexOf(b.slug)), total, page, pageCount };
