@@ -27,25 +27,29 @@ What was checked, how, and what came out. Failures and gaps are listed as they a
 | The same at 699e910 | As above | Chromium 99, Firefox 91 passed; WebKit 85, and 4 only on the second try while this computer was overloaded | Dec 26 |
 | Pages in three browsers, 63893f4 | As above | Chromium 101, Firefox 93, WebKit 91 passed, none failed | Dec 26 |
 | Whole journey, 63893f4 | As above | Passed on desktop (21.7 s) and phone size (20.8 s); all 24 discs back on the shelf | Dec 26 |
+| Whole journey, 642a03a (staff dashboard) | As above | Passed on desktop (17.4 s) and phone size (16.3 s); all discs back | Dec 26 |
+| Staff pages, 642a03a | All ten pages opened with the staff login, 1440 px | Every page answers 200, nothing too wide, no errors in the browser | Dec 26 |
+| Pages in three browsers, 642a03a | As above, with the new tests for Back and shared data | Chromium all passed. Firefox 100 passed, 1 failed: Back in a narrow window stood at the end of the list (fixed after this run, see below). WebKit 98 passed, 1 ran out of time; alone it passed in 17.5 s | Dec 26 |
 | Pop-ups, cart, staff login | Chromium with real scrollbars, window 1000 x 640 | Whole trailer, no scrollbar; cart in the header; staff login opens the staff area; no errors | Dec 26 |
 | Whole journey, one-step payment | As above, 699e910 | Passed on desktop (20.6 s) and phone size (20.7 s) | Dec 26 |
 | Stripe test messages | `stripe_events` table after the test payments | `payment_intent.succeeded` received and accepted | Dec 26 |
+| VM 216, all other sites, at the end | Same list of addresses | All answer as before; `gawa` is new and belongs to another project | Dec 26 |
 | VM 216, all other sites | `deploy/caddy/check-sites.sh` before and after each reload | Same answers; only the choovie line changed | Dec 26 |
 
 ## Speed on the live address
 
-Phone Lighthouse, median of 3, `npm run speed`, version 967dc03. The original was measured the same way (docs/evidence/compare/baseline.md).
+Phone Lighthouse, median of 3, `npm run speed`, version 2b3c936 (home) and 642a03a (the other two). The original was measured the same way (docs/evidence/compare/baseline.md).
 
 | | Goal | Home | Movies | A film | Original home |
 | --- | --- | --- | --- | --- | --- |
-| Performance | 95 | 100 | 99 | 100 | 68 |
+| Performance | 95 | 100 | 100 | 100 | 68 |
 | Accessibility | 100 | 100 | 100 | 100 | 83 |
 | Best practices | 100 | 100 | 100 | 100 | 58 |
-| Main content visible (LCP) | 1.8 s | 1.28 s | 1.28 s | 1.13 s | 3.64 s |
-| Blocked time | 150 ms | 90 ms | 146 ms | 83 ms | |
-| Script, gzip | see below | 146.7 KB | 149.2 KB | 147.9 KB | 1,039 KB |
+| Main content visible (LCP) | 1.8 s | 1.28 s | 1.21 s | 1.13 s | 3.64 s |
+| Blocked time | 150 ms | 49 ms | 48 ms | 32 ms | |
+| Script, gzip | see below | 147.0 KB | 149.2 KB | 149.2 KB | 1,039 KB |
 
-Layout shift on the home page: 0 (goal 0.02).
+Layout shift: 0 on all three (goal 0.02). Side by side with the original and the first team's version: evidence/compare/side-by-side.
 
 **The first script goal, 130 KB, was not reachable**: React and Next 16.5.3 alone are 130.6 KB (measured from the build). The goal is now at most 20 KB of our own on top.
 
@@ -86,6 +90,8 @@ Search on the phone, the queue and Back did not get faster. A page also no longe
 
 ## Found on the way
 
+- **Back in a narrow Firefox window** went to the end of a long list. Firefox moved the page by itself on top of the restored place. One line of
+  CSS stops it; `e2e/cache.spec.ts` checks it in all browsers.
 - **The owner found two scrollbars and a cut video in the trailer pop-up.** Our pictures missed it: browsers without a window draw no
   scrollbars. A new check measures it on every page and state. It found 13 places before the fix, none after (#44).
 - **#44 went live with a crowded header**: between 1300 and 1480 px "Movie Queue" touched the cart and "Log in" was cut. Seen in a picture of

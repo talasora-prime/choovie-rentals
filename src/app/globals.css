@@ -52,6 +52,12 @@ html {
   color: #fff;
 }
 
+/* Firefox moves the page by itself when content comes in above. After Back that added to the old scroll place, and a narrow window stood at the end of the list. */
+html,
+body {
+  overflow-anchor: none;
+}
+
 body {
   font-family: var(--ff-text), ui-sans-serif, system-ui, sans-serif;
   font-size: 17px;
