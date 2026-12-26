@@ -1,4 +1,5 @@
 import { and, arrayOverlaps, asc, count, desc, eq, exists, gte, ilike, inArray, isNotNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { discCopies, discs, titles } from "@/db/schema";
 import { remember } from "./cache";
@@ -108,21 +109,30 @@ function filters(query: CatalogQuery, found: Found): SQL {
   return and(...parts)!;
 }
 
-const inSeries = [asc(titles.seasonNumber), asc(titles.discNumber)];
+/** What a disc belongs to: its show, or itself when it is a film. */
+const series = sql`case when ${titles.kind} = 'show' then coalesce(${titles.seriesSlug}, ${titles.slug}) else ${titles.slug} end`;
+/**
+ * The discs of one season share this value, so nothing can come between them. Without it "oldest" would even turn them round,
+ * because each disc has its own time.
+ */
+const season = (choose: "min" | "max", column: PgColumn) =>
+  sql`${sql.raw(choose)}(${column}) over (partition by ${series}, ${titles.seasonNumber})`;
+/** Ends every sort. The slug is unique, so two pages never show the same title or leave one out. */
+const byName = [asc(season("min", titles.sortName)), asc(titles.seriesSlug), asc(titles.seasonNumber), asc(titles.discNumber), asc(titles.year), asc(titles.slug)];
 const ORDER: Record<Exclude<CatalogQuery["sort"], "match">, SQL[]> = {
-  newest: [desc(titles.addedAt), asc(titles.sortName), ...inSeries],
-  oldest: [asc(titles.addedAt), asc(titles.sortName), ...inSeries],
-  name: [asc(titles.sortName), ...inSeries, asc(titles.year)],
-  "year-new": [sql`${titles.year} desc nulls last`, asc(titles.sortName), ...inSeries],
-  "year-old": [sql`${titles.year} asc nulls last`, asc(titles.sortName), ...inSeries],
-  release: [sql`${titles.releaseDate} asc nulls last`, asc(titles.sortName), ...inSeries],
+  newest: [desc(season("max", titles.addedAt)), ...byName],
+  oldest: [asc(season("max", titles.addedAt)), ...byName],
+  name: byName,
+  "year-new": [sql`${season("max", titles.year)} desc nulls last`, ...byName],
+  "year-old": [sql`${season("max", titles.year)} asc nulls last`, ...byName],
+  release: [sql`${season("max", titles.releaseDate)} asc nulls last`, ...byName],
 };
 
 function order(query: CatalogQuery): SQL[] {
   if (query.sort !== "match") return ORDER[query.sort];
   if (!query.q.trim()) return ORDER.newest;
   const q = query.q.trim();
-  return [desc(ilike(titles.name, like(q).slice(1))), desc(ilike(titles.name, like(q))), desc(titles.popularity), ...ORDER.name];
+  return [desc(ilike(titles.name, like(q).slice(1))), desc(ilike(titles.name, like(q))), desc(season("max", titles.popularity)), ...byName];
 }
 
 type FacetName = keyof CatalogFacets;
@@ -190,16 +200,27 @@ async function facetsFor(query: CatalogQuery, found: Found, all: FacetRow[]): Pr
   return countFacets(rows, query);
 }
 
+/** A title in the order of a search: what it is, and which disc of which season. */
+type Place = [slug: string, season: string, disc: number | null];
+
+/** Typesense's order, with the discs of a season side by side, 1, 2, 3, at the place of the best of them. */
+export function keepSeasons(found: string[], places: Place[]): string[] {
+  const place = new Map(places.map(([slug, season, disc]) => [slug, { season, disc: disc ?? 0 }]));
+  const disc = (slug: string) => place.get(slug)!.disc;
+  return [...Map.groupBy(found.filter((slug) => place.has(slug)), (slug) => place.get(slug)!.season).values()].flatMap((group) => group.sort((a, b) => disc(a) - disc(b) || (a < b ? -1 : 1)));
+}
+
 /** One page of rows and how many there are. Typesense's ranking is applied here: Postgres would compare every hit with every row. */
 async function readPage(query: CatalogQuery, found: Found, where: SQL, size: number): Promise<{ rows: TitleRow[]; total: number; page: number; pageCount: number }> {
   const ranked = query.sort === "match" && found !== null;
-  const fitting = ranked ? new Set((await db().select({ all: sql<string[] | null>`json_agg(${titles.slug})` }).from(titles).where(where))[0]?.all) : null;
-  const total = fitting ? fitting.size : (await db().select({ total: count() }).from(titles).where(where))[0]!.total;
+  const places = sql<Place[] | null>`json_agg(json_build_array(${titles.slug}, concat(${series}, '/', ${titles.seasonNumber}), ${titles.discNumber}))`;
+  const fitting = ranked ? keepSeasons(found, (await db().select({ all: places }).from(titles).where(where))[0]?.all ?? []) : null;
+  const total = fitting ? fitting.length : (await db().select({ total: count() }).from(titles).where(where))[0]!.total;
   const pageCount = Math.max(1, Math.ceil(total / size));
   const page = Math.min(pageCount, Math.max(1, query.page));
   const start = (page - 1) * size;
   if (!fitting) return { rows: await db().select().from(titles).where(where).orderBy(...order(query)).limit(size).offset(start), total, page, pageCount };
-  const slugs = found!.filter((slug) => fitting.has(slug)).slice(start, start + size);
+  const slugs = fitting.slice(start, start + size);
   const rows = slugs.length ? await db().select().from(titles).where(inArray(titles.slug, slugs)) : [];
   return { rows: rows.sort((a, b) => slugs.indexOf(a.slug) - slugs.indexOf(b.slug)), total, page, pageCount };
 }
@@ -221,7 +242,7 @@ export async function getTitle(slug: string): Promise<TitleDetail | null> {
         .select()
         .from(titles)
         .where(and(eq(titles.seriesSlug, row.seriesSlug), ne(titles.id, row.id), visible()))
-        .orderBy(asc(titles.seasonNumber), asc(titles.discNumber))
+        .orderBy(asc(titles.seasonNumber), asc(titles.discNumber), asc(titles.slug))
     : [];
   const [card, ...others] = await toCards([row, ...siblings]);
   return {
@@ -256,7 +277,7 @@ export async function relatedTitles(slug: string, limit = 12): Promise<TitleCard
         row.seriesSlug ? or(sql`${titles.seriesSlug} is null`, and(ne(titles.seriesSlug, row.seriesSlug), eq(titles.discNumber, 1))) : undefined,
       ),
     )
-    .orderBy(desc(shared), sql`abs(coalesce(${titles.year}, 0) - ${row.year ?? 0})`, desc(titles.popularity), asc(titles.sortName))
+    .orderBy(desc(shared), sql`abs(coalesce(${titles.year}, 0) - ${row.year ?? 0})`, desc(titles.popularity), ...byName)
     .limit(limit);
   return toCards(rows);
 }
@@ -270,7 +291,7 @@ type ShelfOptions = { section: CatalogQuery["section"]; sort?: CatalogQuery["sor
 export function shelf({ section, sort = "newest", genre, limit = 12 }: ShelfOptions): Promise<TitleCard[]> {
   return remember(`shelf:${JSON.stringify([section, sort, genre, limit])}`, SHARED_SECONDS, async () => {
     const query: CatalogQuery = { ...NOTHING_CHOSEN, section, genres: genre ? [genre] : [], sort: sort === "popular" ? "newest" : sort };
-    const by = sort === "popular" ? [desc(titles.popularity), ...ORDER.name] : order(query);
+    const by = sort === "popular" ? [desc(season("max", titles.popularity)), ...byName] : order(query);
     return toCards(await db().select().from(titles).where(and(filters(query, null), firstDisc())).orderBy(...by).limit(limit));
   });
 }
