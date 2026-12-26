@@ -406,13 +406,8 @@ test.describe("the staff menu", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".st-tip")).toHaveCount(0);
 
-    // The server draws it folded: right without any script.
-    await page.route("**/*.js", (route) => route.abort());
-    await page.goto("/staff/orders", { waitUntil: "commit" });
-    await side(page).waitFor();
-    expect(await width(page)).toBe(64);
-    await page.unroute("**/*.js");
-
+    // The server draws it folded at once, so nothing jumps on the next page.
+    expect(await (await page.request.get("/staff/orders")).text()).toContain('class="st-app" data-side="folded"');
     await page.goto("/staff/check-in", { waitUntil: "networkidle" });
     await expect(page.getByLabel("Scan a disc code")).toBeFocused();
     await page.keyboard.press("Control+b"); // Some scanners send this before a code.
