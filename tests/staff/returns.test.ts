@@ -342,6 +342,14 @@ test("a damage fee: staff approve an amount up to the replacement cost, then ema
   assert.equal((await mailsOf(member.id, "damage_notice")).length, 1);
 });
 
+test("plans on Stripe cards and on the preview gateway both renew here", async () => {
+  const [card, preview] = [await person(), await person()];
+  for (const [member, gateway] of [[card, "stripe"], [preview, "preview"]] as const) await subscribe(member.id, { currentPeriodEnd: new Date("2027-02-01T12:00:00Z"), gateway });
+  const run = await runDaily();
+  assert.ok(run.ran);
+  assert.equal(run.result.plansRenewed, 2);
+});
+
 test("preview plans renew on the sign-up day and count orders from there, once", async () => {
   const second = secondDatabase();
   try {
@@ -372,13 +380,13 @@ test("sign-up on the 31st: the last day of a short month, then the 31st again", 
   assert.equal(nextPeriodEnd(new Date("2027-03-14T12:00:00Z"), signedUp).toISOString(), "2027-04-14T12:00:00.000Z");
 });
 
-test("a cancelled plan ends with its month, paused and Stripe plans are left alone", async () => {
+test("a cancelled plan ends with its month, paused plans and old Stripe Subscriptions are left alone", async () => {
   const past = new Date("2027-01-20T12:00:00Z");
   const [ending, paused, pausedEnding, stripe] = [await person(), await person(), await person(), await person()];
   await subscribe(ending.id, { currentPeriodEnd: new Date("2027-02-10T12:00:00Z"), cancelAtPeriodEnd: true });
   await subscribe(paused.id, { currentPeriodEnd: past, status: "paused" });
   await subscribe(pausedEnding.id, { currentPeriodEnd: past, status: "paused", cancelAtPeriodEnd: true });
-  await subscribe(stripe.id, { currentPeriodEnd: past, gateway: "stripe" });
+  await subscribe(stripe.id, { currentPeriodEnd: past, gateway: "stripe", stripeSubscriptionId: "sub_old" });
   const states = async () => Object.fromEntries((await db().select().from(subscriptions)).map((row) => [row.userId, [row.status, row.currentPeriodEnd!.toISOString()]]));
   await runDaily();
   assert.deepEqual(await states(), {

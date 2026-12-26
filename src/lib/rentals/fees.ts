@@ -158,7 +158,7 @@ async function noticeIsOldEnough(tx: Tx, fee: Fee, at: Date): Promise<boolean> {
   return at.getTime() - from >= NOTICE_HOURS * 3_600_000;
 }
 
-export type ChargeOutcome = "charged" | "failed" | "waived" | "waiting" | "skipped";
+export type ChargeOutcome = "charged" | "failed" | "unanswered" | "waived" | "waiting" | "skipped";
 
 /**
  * Charge one fee. The claim (payment_id while still "notified") is saved before the money moves, so a waiver cannot slip in between
@@ -189,6 +189,9 @@ export async function chargeFee(actor: Actor, feeId: string, retry = false, data
 
   const { fee, key } = claim;
   const result = await chargeMember({ memberId: fee.memberId, purpose: "fee", amountCents: fee.amountCents, description: fee.reason, idempotencyKey: key });
+
+  // No answer: the claim stays, so the next run asks about the same payment.
+  if (!result.ok && result.paymentId === null) return "unanswered";
 
   return database.transaction(async (tx): Promise<ChargeOutcome> => {
     const at = now();
@@ -224,6 +227,7 @@ export async function retryFee(actor: Actor, feeId: string, database: Database =
     if (outcome === "charged") return { ok: true, message: "Charged." };
     if (outcome === "waived") return { ok: true, message: "Not charged: the disc is back or on its way. The fee is waived." };
     if (outcome === "failed") return { ok: false, message: "The payment failed again. The fee stays on the list." };
+    if (outcome === "unanswered") return { ok: false, message: "The payment service did not answer. The next daily job asks again, and never charges twice." };
     if (outcome === "waiting") return { ok: false, message: `The member's email must be at least ${NOTICE_HOURS} hours old first.` };
     return { ok: false, message: "This fee is not waiting for a payment." };
   } catch (error) {
