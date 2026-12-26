@@ -20,7 +20,7 @@ remote() { ssh "${ssh_opts[@]}" "$target" "$@"; }
 
 echo "== Build $commit ($([ -n "$stripe" ] && echo "with" || echo "without") a Stripe test key)"
 for part in runner:app tools:tools; do
-  git archive "$commit" | docker build --quiet --target "${part%:*}" --tag "choovie-${part#*:}:$commit" \
+  git archive "$commit" -- . ':!data/posters' ':!data/backdrops' | docker build --quiet --target "${part%:*}" --tag "choovie-${part#*:}:$commit" \
     --build-arg "APP_COMMIT=$commit" --build-arg "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=$stripe" - >/dev/null
 done
 
@@ -37,7 +37,7 @@ fi
 
 echo "== Send scripts and posters"
 receive=$(git show "$commit:deploy/receive.sh" | base64 -w0)
-git archive "$commit" compose.prod.yaml deploy | remote "sudo bash -c \"\$(echo $receive | base64 -d)\" receive.sh $commit"
+git archive "$commit" compose.prod.yaml deploy data/catalog | remote "sudo bash -c \"\$(echo $receive | base64 -d)\" receive.sh $commit"
 folders=(); for folder in p b; do [ ! -d "$MEDIA_DIR/$folder" ] || folders+=("$MEDIA_DIR/$folder"); done
 if [ ${#folders[@]} -gt 0 ]; then
   # File names carry a hash, so a file that is there is right, and old ones stay for a rollback.

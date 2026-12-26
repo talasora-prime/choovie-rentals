@@ -47,6 +47,7 @@ FROM runner AS tools
 HEALTHCHECK NONE
 COPY --from=builder /out/scripts ./scripts
 COPY --from=builder /app/drizzle ./drizzle
-COPY --from=builder /app/data ./data
+# The catalog only. Its pictures travel as sized files in /media, and would make this image 50 MB bigger.
+COPY --from=builder /app/data/catalog ./data/catalog
 ENTRYPOINT ["node"]
 CMD ["scripts/migrate.mjs"]

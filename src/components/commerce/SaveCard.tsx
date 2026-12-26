@@ -31,7 +31,7 @@ export function SaveCard({ onSaved, label = "Save card" }: { onSaved: () => void
     >
       <CardFields ref={card} onReady={setReady} />
       {error ? <Notice tone="bad">{error}</Notice> : null}
-      <Button type="submit" busy={busy} disabled={!ready}>
+      <Button type="submit" look="primary" busy={busy} disabled={!ready}>
         {label}
       </Button>
     </form>

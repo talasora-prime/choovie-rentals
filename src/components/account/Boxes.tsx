@@ -12,14 +12,14 @@ export function BoxSection({ box, reported, actions }: { box: BoxView; reported:
   const late = words.tone === "warn" || words.tone === "bad";
   return (
     <section id={`box-${box.number}`} className="acc-box" aria-labelledby={`box-${box.number}-title`}>
-      <header className="acc-box-head">
+      <div className="acc-box-head">
         <div>
-          <h2 id={`box-${box.number}-title`} className="ui-h2" data-tone={words.tone}>{words.label}</h2>
+          <h2 id={`box-${box.number}-title`} className="acc-h2" data-tone={words.tone}>{words.label}</h2>
           <p className="acc-lede">{words.text}</p>
           <p className="acc-muted">Box {box.number}, {plural(boxDiscs(box).length, "disc")}</p>
         </div>
         <div className="acc-buttons"><BoxActions box={box} reported={reported} actions={actions} /></div>
-      </header>
+      </div>
       <BoxRoute box={box} />
       {late && box.status === "delivered" ? <ReturnSteps box={box} /> : null}
       <BoxFacts box={box} />
