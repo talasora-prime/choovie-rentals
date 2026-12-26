@@ -29,6 +29,7 @@ const fields = (values: Record<string, string>) => {
 
 let second: ReturnType<typeof secondDatabase>;
 before(async () => {
+  delete process.env.TYPESENSE_API_KEY; // A search index on this machine does not know the titles made here.
   await migrateTestDatabase();
   second = secondDatabase();
 });
