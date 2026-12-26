@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { cartLines, discCopies, discs, queueItems, titles } from "@/db/schema";
+import { isOut } from "@/lib/catalog/release";
 import { readDiscs, type DiscView } from "./discs";
 
 /** Discs on the shelf now that the member hasn't picked, so an order can always be completed. One disc for each title. */
@@ -12,7 +13,7 @@ export async function discsOnShelf(memberId: string, limit = 12): Promise<DiscVi
     .where(
       and(
         eq(titles.hidden, false),
-        eq(titles.comingSoon, false),
+        isOut(),
         sql`exists (select 1 from ${discCopies} where ${discCopies.discId} = ${discs.id} and ${discCopies.status} = 'available')`,
         sql`not exists (select 1 from ${queueItems} q join ${discs} d on d.id = q.disc_id where q.user_id = ${memberId} and d.title_id = ${titles.id})`,
         sql`not exists (select 1 from ${cartLines} c where c.member_id = ${memberId} and c.slug = ${titles.slug})`,
