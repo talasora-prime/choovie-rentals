@@ -45,11 +45,12 @@ export function useForm(action: FormAction, onDone?: (state: FormState) => void)
       const data = new FormData(event.currentTarget);
       start(async () => {
         const answer = await send(action, state, data).catch((error: unknown) => {
-          if (isRedirect(error)) throw error;
-          return failed;
+          if (!isRedirect(error)) return failed;
+          onDone?.({ status: "done" });
+          throw error;
         });
         // A redirect answers nothing: the next page is on its way.
-        if (!answer) return;
+        if (!answer) return onDone?.({ status: "done" });
         start(() => setSent(answer));
         // Not in an effect: the fresh page can arrive in the same moment and take this form away.
         if (answer.status === "done") onDone?.(answer);

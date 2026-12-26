@@ -133,3 +133,8 @@ describe("addresses and details", () => {
     expect(changePassword).not.toHaveBeenCalled();
   });
 });
+
+it("a new password loads the page again, because this session has a new cookie", async () => {
+  vi.mocked(changePassword).mockResolvedValue(ok);
+  await expect(actions.changePasswordAction(idle, form({ currentPassword: "x", newPassword: "a longer one" }))).rejects.toThrow("/my-account/account-details");
+});

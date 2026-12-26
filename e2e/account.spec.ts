@@ -5,6 +5,9 @@ import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./helper
 
 test.skip(Boolean(process.env.E2E_BASE_URL), "makes accounts, so not on a server that is in use");
 
+// Firefox runs its windows in the background here and logs that it left out the animation between two pages.
+test.use({ allowErrors: [/Skipped ViewTransition due to document being hidden/] });
+
 const PASSWORD = "shelf-and-box-7";
 const field = (page: Page, name: string) => page.getByRole("main").getByLabel(name, { exact: true });
 const button = (page: Page, name: string) => page.getByRole("main").getByRole("button", { name, exact: true });
@@ -40,6 +43,7 @@ test("every page of a new member works, also with a very long name", async ({ pa
   const tabs = page.getByRole("navigation", { name: /account/i }).getByRole("link");
   const paths = await tabs.evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
   expect(paths).toHaveLength(6);
+  await page.waitForLoadState("networkidle");
   for (const path of [...paths, "/my-account/addresses/shipping", "/my-account/addresses/billing", "/my-account/log-out"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }), path).toHaveCount(1);
@@ -108,8 +112,9 @@ test("a new password logs out the other devices", async ({ page, browser }) => {
   await field(page, "Current password").fill(PASSWORD);
   await field(page, "New password").fill("another-long-one");
   await button(page, "Change password").click();
-  await expect(page.getByText(/Password changed/)).toBeVisible();
-  await page.goto("/my-account/orders");
+  await expect(page.getByRole("status").getByText(/Password changed/)).toBeVisible();
+  await expect(field(page, "New password")).toHaveValue("");
+  await page.getByRole("navigation", { name: "My Account" }).getByRole("link", { name: "Orders" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Orders and returns");
   await other.goto(new URL("/my-account/orders", page.url()).href);
   await expect(other).toHaveURL(/\/my-account\?next=/);
