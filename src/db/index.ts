@@ -1,6 +1,9 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { hideQueryValues } from "./errors";
 import * as schema from "./schema";
+
+hideQueryValues();
 
 type Database = ReturnType<typeof drizzle<typeof schema>>;
 

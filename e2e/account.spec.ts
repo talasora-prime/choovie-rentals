@@ -73,6 +73,58 @@ test("log out, and back in to the page that was asked for", async ({ page }) => 
   await page.waitForURL("**/my-account/account-details");
 });
 
+test("a cookie copied before logging out is worth nothing afterwards, and the other device stays in", async ({ page, browser }) => {
+  const email = await register(page, "/my-account/account-details");
+  await page.waitForURL("**/account-details");
+  const at = (path: string) => new URL(path, page.url()).href;
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(at("/my-account"));
+  await logIn(other, email);
+  await expect(other.getByRole("heading", { level: 1 })).toHaveText("No plan yet");
+  const thief = await (await browser.newContext({ storageState: await page.context().storageState() })).newPage();
+  await thief.goto(at("/my-account/account-details"));
+  await expect(thief.getByRole("heading", { level: 1 })).toHaveText("Account details");
+
+  await page.goto("/my-account/log-out");
+  await button(page, "Log out").last().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Log in");
+
+  // The thief's page is still open: saving there must change nothing.
+  await field(thief, "Your name").fill("Mallory");
+  await button(thief, "Save name").click();
+  await expect(thief.getByRole("main").getByRole("alert")).toContainText("You are logged out");
+  expect((await thief.request.get(at("/api/queue"))).status()).toBe(401);
+  await thief.goto(at("/my-account/orders"));
+  await expect(thief).toHaveURL(/\/my-account\?next=/);
+  await other.goto(at("/my-account/account-details"));
+  await expect(field(other, "Your name")).toHaveValue("Ada Lindqvist");
+  await thief.context().close();
+  await other.context().close();
+});
+
+test("log out on all devices asks first, then logs out here and there", async ({ page, browser }) => {
+  const email = await register(page, "/my-account/account-details");
+  await page.waitForURL("**/account-details");
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(new URL("/my-account", page.url()).href);
+  await logIn(other, email);
+  await expect(other.getByRole("heading", { level: 1 })).toHaveText("No plan yet");
+  await button(page, "Log out on all devices").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("also here");
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Not now" }).click();
+  await expect(dialog).toBeHidden();
+  await button(page, "Log out on all devices").click();
+  await dialog.getByRole("button", { name: "Log out on all devices" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Log in");
+  await other.goto(new URL("/my-account/orders", page.url()).href);
+  await expect(other).toHaveURL(/\/my-account\?next=/);
+  await logIn(page, email);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("No plan yet");
+  await other.context().close();
+});
+
 test("a link to our login never leads to another site", async ({ page }) => {
   const email = await register(page, "https://example.org/");
   await page.waitForURL("**/my-account");

@@ -195,7 +195,7 @@ for (const { name } of actions.filter((one) => one.name !== "logoutAction" && on
 console.log("\n== Sessions");
 const copy = (from: Browser) => Object.assign(new Browser("copy"), { jar: new Map(from.jar) });
 const isIn = async (who: Browser) => (await who.ask("/my-account/account-details")).status === 200;
-// One of the actions above logs out.
+// One of the actions above logs out everywhere.
 await db().execute(sql`delete from rate_limits`);
 await people.a.form("loginAction", { identifier: `a-${run}@example.com`, password });
 const stolen = copy(people.a);
@@ -207,9 +207,20 @@ const early = copy(people.staff);
 await db().update(users).set({ role: "member" }).where(eq(users.id, ids.staff!));
 check((await early.ask("/staff")).status === 404, "a staff cookie from before loses /staff the moment the role is gone");
 const kept = copy(people.a);
+const phone = new Browser("phone");
+await phone.form("loginAction", { identifier: `a-${run}@example.com`, password: `${password}-2`, remember: "1" });
+const keptPhone = copy(phone);
 await people.a.act("logoutAction", []);
 check(!(await isIn(people.a)), "log out ends the session in that browser");
-console.log(`note  a cookie copied before log out ${(await isIn(kept)) ? "STILL WORKS" : "is dead"}`);
+check(!(await isIn(kept)), "a cookie copied before log out is dead");
+check((await kept.ask("/api/queue")).status === 401, "also for the API");
+const queued = await everything();
+await kept.form("saveNameAction", { displayName: "Mallory" });
+check(queued.join() === (await everything()).join(), "and for actions");
+check((await kept.ask("/api/auth/session")).status === 404, "and nothing renews it");
+check(await isIn(phone), "the member's other device stays logged in");
+await phone.form("logoutEverywhereAction", {});
+check(!(await isIn(phone)) && !(await isIn(keptPhone)), "log out on all devices ends every login");
 
 console.log(`\n${bad === 0 ? "Nothing bad." : `${bad} BAD`}`);
 await closeDb();
