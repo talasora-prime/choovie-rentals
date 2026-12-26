@@ -3,12 +3,12 @@
 // Log in as <state>@example.com with the password below. Late returns need a server with the same moved clock, because the
 // return rules start on January 1, 2027: NODE_OPTIONS="--require ./scripts/dev/moved-clock.cjs" MOVED_CLOCK=2027-03-10 npm run dev
 import { randomUUID } from "node:crypto";
-import { eq, inArray, like } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, like } from "drizzle-orm";
 import { closeDb, db } from "../../src/db";
-import { addresses, boxes, discIssues, discs, fees, paymentMethods, payments, plans, queueItems, rentalOrderLines, rentalOrders, subscriptions, titles, users } from "../../src/db/schema";
+import { addresses, boxes, discCopies, discIssues, discs, fees, paymentMethods, payments, plans, queueItems, rentalOrderLines, rentalOrders, subscriptions, titles, users } from "../../src/db/schema";
 import { hashPassword } from "../../src/lib/auth/password";
 import { planBySlug } from "../../src/lib/plans";
-import type { BoxStatus, DiscCondition } from "../../src/lib/rentals/types";
+import type { BoxStatus, DiscCondition, FeeStatus } from "../../src/lib/rentals/types";
 
 export const PASSWORD = "shelf-and-box-7";
 const DAY = 86_400_000;
@@ -19,10 +19,11 @@ const home = { line1: "2240 N Farwell Ave", city: "Milwaukee", region: "WI", pos
 type BoxSetup = {
   status: BoxStatus; orders?: 1 | 2; size?: number; opened: number; shipped?: number; delivered?: number; scanned?: number; closed?: number;
   asked?: boolean; condition?: DiscCondition; service?: "ground" | "priority"; longNames?: boolean; damaged?: boolean;
+  /** Real copies with a code, so staff can scan this box. */ copies?: boolean;
 };
 type MemberSetup = {
   name?: string; plan?: string; status?: "active" | "paused"; ending?: boolean; monthOver?: boolean; queue?: number; boxes?: BoxSetup[]; past?: number;
-  cards?: "good" | "expired"; bothAddresses?: boolean; feeOn?: "notified" | "charged" | "failed"; declined?: boolean;
+  cards?: "good" | "expired"; bothAddresses?: boolean; feeOn?: FeeStatus; declined?: boolean; role?: "staff";
 };
 
 const out = (delivered: number, more: Partial<BoxSetup> = {}): BoxSetup => ({ status: "delivered", opened: delivered + 6, shipped: delivered + 4, delivered, ...more });
@@ -36,14 +37,16 @@ const STATES: Record<string, MemberSetup> = {
   waiting: { plan: gold, queue: 4, boxes: [{ status: "open", orders: 1, opened: 1 }], cards: "good" },
   "waiting-ready": { plan: "masterpiece", queue: 12, boxes: [{ status: "open", orders: 1, size: 8, opened: 1 }] },
   asked: { plan: gold, queue: 2, boxes: [{ status: "open", orders: 1, opened: 2, asked: true }] },
-  "box-ready": { plan: gold, queue: 5, boxes: [{ status: "ready", opened: 1 }] },
+  "box-ready": { plan: gold, queue: 5, boxes: [{ status: "ready", opened: 1, copies: true }], bothAddresses: true },
+  packed: { plan: gold, queue: 5, boxes: [{ status: "packed", opened: 1, copies: true }], bothAddresses: true },
   shipped: { plan: gold, queue: 5, boxes: [{ status: "shipped", opened: 4, shipped: 1, service: "priority" }] },
   delivered: { plan: gold, queue: 5, boxes: [out(3, { damaged: true })], past: 3 },
   remind: { plan: gold, queue: 5, boxes: [out(17)] },
   overdue: { plan: gold, queue: 5, boxes: [out(24)] },
   "label-fee": { plan: gold, queue: 5, boxes: [out(30)], feeOn: "notified" },
   purchased: { plan: gold, queue: 5, boxes: [out(62)], feeOn: "charged" },
-  returning: { plan: gold, queue: 5, boxes: [out(15, { status: "returning", scanned: 1 })] },
+  returning: { plan: gold, queue: 5, boxes: [out(15, { status: "returning", scanned: 1, copies: true })] },
+  "fee-pending": { plan: gold, boxes: [out(12)], feeOn: "pending" },
   "old-policy": { plan: gold, boxes: [out(75)] },
   paused: { plan: gold, status: "paused", queue: 8, past: 2 },
   "paused-over": { plan: gold, status: "paused", monthOver: true, queue: 8, cards: "good", declined: true },
@@ -55,6 +58,8 @@ const STATES: Record<string, MemberSetup> = {
     name: "Maximiliana Konstantinopolsky-Featherstonehaugh von Hohenzollern", plan: "masterpiece", queue: 3,
     boxes: [out(5, { size: 8, longNames: true })], past: 2, bothAddresses: true, cards: "good", feeOn: "failed", declined: true,
   },
+  // Works in /staff.
+  staff: { name: "Robin Staff", role: "staff" },
 };
 
 type Disc = { id: string; slug: string; name: string; format: typeof discs.$inferSelect.format };
@@ -71,11 +76,13 @@ async function main() {
   const old = await db().select({ id: users.id }).from(users).where(inArray(users.email, emails));
   if (old.length > 0) {
     const ids = old.map((row) => row.id);
+    const used = await db().select({ id: rentalOrderLines.copyId }).from(rentalOrderLines).innerJoin(rentalOrders, eq(rentalOrders.id, rentalOrderLines.orderId)).where(and(inArray(rentalOrders.memberId, ids), isNotNull(rentalOrderLines.copyId)));
     for (const table of [queueItems, subscriptions]) await db().delete(table).where(inArray(table.userId, ids));
     await db().delete(discIssues).where(inArray(discIssues.memberId, ids));
     await db().delete(fees).where(inArray(fees.memberId, ids));
     await db().delete(rentalOrders).where(inArray(rentalOrders.memberId, ids));
     await db().delete(users).where(inArray(users.id, ids));
+    if (used.length > 0) await db().update(discCopies).set({ status: "available" }).where(inArray(discCopies.id, used.map((row) => row.id!)));
   }
   await db().delete(users).where(like(users.email, "new-%@example.com"));
   const passwordHash = await hashPassword(PASSWORD);
@@ -85,7 +92,7 @@ async function main() {
 
 async function addMember(state: string, setup: MemberSetup, passwordHash: string) {
   const name = setup.name ?? "Ada Lindqvist";
-  const [member] = await db().insert(users).values({ email: `${state}@example.com`, username: state, name, passwordHash }).returning({ id: users.id });
+  const [member] = await db().insert(users).values({ email: `${state}@example.com`, username: state, name, passwordHash, role: setup.role ?? "member" }).returning({ id: users.id });
   const memberId = member!.id;
   const plan = planBySlug(setup.plan);
   if (plan) {
@@ -141,6 +148,7 @@ async function addBox(memberId: string, member: MemberSetup, setup: BoxSetup, tu
       ...(setup.status === "closed" ? { checkedInAt: at(setup.closed), condition: setup.condition ?? ("ok" as const) } : {}),
     }));
     await db().insert(rentalOrderLines).values(rows);
+    if (setup.copies) for (const row of rows) await giveCopy(row.lineId, row.discId, ["ready", "packed"].includes(setup.status), setup.status === "packed");
     lines.push(...rows.map((row) => row.lineId));
   }
   if (setup.damaged) await db().insert(discIssues).values({ memberId, lineId: lines[1]!, note: "Freezes in chapter 7", reportedAt: daysAgo(1) });
@@ -151,6 +159,13 @@ async function addBox(memberId: string, member: MemberSetup, setup: BoxSetup, tu
       createdAt: daysAgo(3), notifiedAt: daysAgo(3), chargedAt: charged ? daysAgo(1) : null,
     });
   }
+}
+
+async function giveCopy(lineId: string, discId: string, inHouse: boolean, packed: boolean) {
+  const [copy] = await db().select({ id: discCopies.id }).from(discCopies).where(and(eq(discCopies.discId, discId), eq(discCopies.status, "available"))).limit(1);
+  if (!copy) return;
+  await db().update(discCopies).set({ status: inHouse ? "reserved" : "out" }).where(eq(discCopies.id, copy.id));
+  await db().update(rentalOrderLines).set({ copyId: copy.id, ...(packed ? { packedAt: today } : {}) }).where(eq(rentalOrderLines.lineId, lineId));
 }
 
 main().catch((error: unknown) => { console.error(error); process.exitCode = 1; }).finally(closeDb);
