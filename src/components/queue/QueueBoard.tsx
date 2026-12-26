@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { BoxTray, Button, ButtonLink, Dialog, EmptyState, Notice, useToast, type BoxOrderView } from "@/components/ui";
+import { BoxTray, Button, ButtonLink, catchFocus, Dialog, EmptyState, Notice, useToast, type BoxOrderView } from "@/components/ui";
 import { plural } from "@/components/account/format";
 import type { OrderSize } from "@/lib/cart/service";
 import { startOrderAction } from "@/lib/cart/actions";
@@ -69,14 +69,22 @@ export function QueueBoard({ queue, next, status, placed, boxes, shelf }: Props)
   }
 
   function remove(disc: DiscView) {
+    setNews("");
     const place = board.ids.indexOf(disc.discId);
     focus.current = board.ids[place + 1] ?? board.ids[place - 1] ?? null;
     board.remove(disc.discId);
-    toast({ text: `${discName(disc)} is out of your queue`, action: { label: "Undo", run: () => board.putBack(disc.discId, place) } });
+    if (!focus.current) catchFocus(".qb > .ui-empty h2");
+    const undo = () => {
+      focus.current = disc.discId;
+      board.putBack(disc.discId, place);
+      setNews(`${discName(disc)} is back in your queue, number ${place + 1}.`);
+    };
+    toast({ text: `${discName(disc)} is out of your queue`, action: { label: "Undo", run: undo } });
   }
 
-  function add(disc: DiscView) {
+  function add(disc: DiscView, next: string[]) {
     board.add(disc);
+    catchFocus(...next, ".qb-bar .ui-btn");
     setNews(`${discName(disc)} is in your queue.`);
   }
 
@@ -142,7 +150,7 @@ export function QueueBoard({ queue, next, status, placed, boxes, shelf }: Props)
                 dragged={drag.dragging === disc.discId}
                 onGrip={(event) => drag.start(event, disc.discId)}
                 onMove={(place) => move(disc.discId, place, true)}
-                onTop={() => move(disc.discId, 0)}
+                onTop={() => move(disc.discId, 0, true)}
                 onMenu={() => setMenu(disc)}
                 onRemove={() => remove(disc)}
               />

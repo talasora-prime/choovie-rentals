@@ -69,7 +69,7 @@ export default async function ChangePage({ searchParams }: { searchParams: Query
             {live.cancelAtPeriodEnd ? <li>Your plan was going to end{live.periodEnd ? ` ${longDate(live.periodEnd)}` : ""}. After this change it goes on each month until you cancel.</li> : null}
           </ul>
           <PayForm gateway={gatewayName()} card={cards[0] ?? null} pay={payAndChange.bind(null, plan.slug)} label={`Pay ${price} and change plan`} busyLabel="Changing your plan" doneHref="/my-account/subscriptions">
-            <p><Link href="/my-account/subscriptions">Keep {live.plan.name}</Link></p>
+            <p className="su-code-on"><Link href="/my-account/subscriptions">Keep {live.plan.name}</Link></p>
             <p className="su-preview">Preview: no real orders or payments</p>
           </PayForm>
         </section>

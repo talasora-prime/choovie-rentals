@@ -19,7 +19,7 @@
   .qb-shelf .ui-card-name { font-size: 18px; }
   .qb-shelf .ui-card-facts > span:last-child:not(.ui-format) { margin-left: 0; }
   .qb-add { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #0b0828e0; color: #fff; cursor: pointer; }
-  .qb-add:disabled { cursor: progress; }
+  .qb-add[aria-disabled="true"] { cursor: progress; }
 
   .qb-list { position: relative; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
   .qb-list[data-dragging] { user-select: none; cursor: grabbing; }
@@ -51,6 +51,15 @@
 
   @media (max-width: 1039px) {
     body:has(.qb-bar) .ui-toasts { bottom: 132px; }
+    /* The focus never lands under the bar. */
+    html:has(.qb-bar) { scroll-padding-bottom: 140px; }
+    html:has(.qb-bar):has(.ui-toast) { scroll-padding-bottom: 230px; }
+  }
+  /* A phone on its side, or a large zoom: the bar would take half of the screen. */
+  @media (max-width: 1039px) and (max-height: 560px) {
+    .qb-bar { position: static; }
+    body:has(.qb-bar) .ui-toasts { bottom: max(18px, env(safe-area-inset-bottom)); }
+    html:has(.qb-bar), html:has(.qb-bar):has(.ui-toast) { scroll-padding-bottom: 110px; }
   }
   @media (max-width: 480px) {
     .qb-row { grid-template-columns: 34px 48px minmax(0, 1fr) auto; gap: 0 8px; }

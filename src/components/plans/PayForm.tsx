@@ -5,7 +5,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { PayAnswer } from "@/app/subscribe/pay";
 import { CardFields, type CardFieldsHandle } from "@/components/commerce/CardFields";
 import { payWithBank } from "@/components/commerce/stripe-browser";
-import { Button, Notice } from "@/components/ui";
+import { Button, catchFocus, Notice } from "@/components/ui";
 import type { SavedCard } from "@/lib/payments/cards";
 import type { PaymentsMode } from "@/lib/payments/mode";
 
@@ -67,6 +67,7 @@ export function PayForm({ gateway, card, pay, label, busyLabel, doneHref, childr
     running.current = false;
     setBusy(false);
     setError(answer.error);
+    catchFocus(".su-error"); // A refused card gives empty fields and a button that waits for them.
     if ("reload" in answer && answer.reload) router.refresh();
   }
 
@@ -78,15 +79,15 @@ export function PayForm({ gateway, card, pay, label, busyLabel, doneHref, childr
       {!cards ? null : typing ? (
         <div className="su-card">
           <CardFields key={round} ref={fields} onReady={setReady} />
-          {card && !refusedCard ? <Button look="quiet" size="sm" disabled={busy} onClick={() => setAnother(false)}>Use {cardName(card.brand)} ending in {card.last4}</Button> : null}
+          {card && !refusedCard ? <Button look="quiet" size="sm" disabled={busy} onClick={() => { setAnother(false); catchFocus(".su-saved button"); }}>Use {cardName(card.brand)} ending in {card.last4}</Button> : null}
         </div>
       ) : (
         <div className="su-saved">
           <p><strong>{cardName(card!.brand)} ending in {card!.last4}</strong><span>Expires {month(card!)}</span></p>
-          <Button look="quiet" size="sm" disabled={busy} onClick={() => { setAnother(true); setReady(false); }}>Use another card</Button>
+          <Button look="quiet" size="sm" disabled={busy} onClick={() => { setAnother(true); setReady(false); catchFocus(".su-card button"); }}>Use another card</Button>
         </div>
       )}
-      {error ? <Notice tone="bad">{error}</Notice> : null}
+      {error ? <div className="su-error" tabIndex={-1}><Notice tone="bad">{error}</Notice></div> : null}
       <div className="su-pay">
         <Button type="submit" look="primary" block busy={busy} disabled={typing && !ready}>{busy ? busyLabel : label}</Button>
         <noscript><p>Turn on JavaScript to pay. The card form needs it.</p></noscript>

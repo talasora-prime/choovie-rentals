@@ -13,6 +13,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   const staff = await requireStaff();
   return (
     <div className="st-app">
+      <a href="#staff-page" className="site-skip">Skip to content</a>
       <div className="st-side">
         <Link href="/staff" className="st-brand">
           <img src="/choovie-logo.svg" alt="Choovie staff" width={708} height={136} />
@@ -25,7 +26,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
           <Link href="/">Go to the shop</Link>
         </p>
       </div>
-      <div className="st-main">{children}</div>
+      <div id="staff-page" tabIndex={-1} className="st-main">{children}</div>
     </div>
   );
 }

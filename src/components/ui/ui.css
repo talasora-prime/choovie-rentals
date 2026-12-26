@@ -123,14 +123,14 @@
     .ui-btn-danger:hover { background: #b4545e33; }
   }
   .ui-btn:active { transform: translateY(1px); }
-  .ui-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .ui-btn:is(:disabled, [aria-disabled="true"]) { opacity: 0.55; cursor: not-allowed; }
   .ui-icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: #fff; cursor: pointer; }
   @media (hover: hover) { .ui-icon-btn:hover { background: #ffffff1c; } }
   .ui-spin { width: 18px; height: 18px; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ui-spin 0.8s linear infinite; }
   @keyframes ui-spin { to { rotate: 1turn; } }
 
   /* Fields */
-  .ui-field { display: grid; gap: 6px; }
+  .ui-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .ui-field > label { font-weight: 620; }
   .ui-hint { font-size: 16px; line-height: 1.4; color: var(--color-muted); }
   .ui-error { font-size: 16px; line-height: 1.4; color: var(--color-bad); }
@@ -158,10 +158,10 @@
   .ui-dialog { width: min(560px, calc(100vw - 32px)); max-height: min(86dvh, 820px); margin: auto; padding: 0; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-panel); color: #fff; }
   .ui-dialog::backdrop { background: #01000ed1; }
   .ui-dialog-body { display: flex; flex-direction: column; max-height: inherit; }
-  .ui-dialog-body > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 12px 8px 22px; }
-  .ui-dialog-body > header h2 { font: 700 28px/1.05 var(--ff-title), sans-serif; }
-  .ui-dialog-content { flex: 1; overflow-y: auto; padding: 8px 22px 22px; overscroll-behavior: contain; }
-  .ui-dialog-body > footer { display: flex; flex-wrap: wrap; gap: 12px; padding: 14px 22px; border-top: 1px solid var(--color-line); }
+  .ui-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 12px 8px 22px; }
+  .ui-dialog-head h2 { font: 700 28px/1.05 var(--ff-title), sans-serif; }
+  .ui-dialog-content { flex: 1; overflow-y: auto; scroll-padding-block: 12px 90px; padding: 8px 22px 22px; overscroll-behavior: contain; }
+  .ui-dialog-foot { display: flex; flex-wrap: wrap; gap: 12px; padding: 14px 22px; border-top: 1px solid var(--color-line); }
   .ui-dialog-wide { width: min(1040px, calc(100vw - 24px)); }
   .ui-dialog-sheet { width: min(420px, 100vw); height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; border-width: 0 0 0 1px; border-radius: 0; }
   @media (max-width: 800px) {
@@ -173,11 +173,14 @@
   }
 
   /* Messages */
+  /* A focused element scrolls into view above the message, not under it. */
+  html:has(.ui-toast) { scroll-padding-bottom: 110px; }
   .ui-toasts { position: fixed; z-index: 60; inset: auto 16px max(18px, env(safe-area-inset-bottom)); display: grid; justify-items: center; pointer-events: none; }
-  .ui-toast { display: flex; align-items: center; gap: 8px; max-width: 520px; padding: 6px 8px 6px 20px; min-height: 54px; border-radius: 8px; background: #f4f2fb; color: #14102c; font-weight: 560; line-height: 1.3; box-shadow: 0 14px 40px #000c; pointer-events: auto; }
+  .ui-toast { display: flex; align-items: center; gap: 8px; max-width: 520px; padding: 6px 8px 6px 20px; min-height: 54px; border-radius: 8px; background: #f4f2fb; color: #14102c; font-weight: 560; line-height: 1.3; box-shadow: 0 14px 40px #000c; outline: 1px solid transparent; pointer-events: auto; }
   .ui-toast > span { padding-block: 6px; padding-right: 12px; }
   .ui-toast-bad { background: #ffd9d9; color: #4a0a12; }
   .ui-toast button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 5px; background: transparent; color: inherit; font-weight: 740; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+  .ui-toast .ui-toast-close { display: grid; flex: none; place-items: center; width: 44px; margin-left: -8px; padding: 0; }
   .ui-toast button:focus-visible { outline-color: #14102c; }
   .ui-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 16px 20px; border-radius: 8px; background: var(--color-raised); }
   .ui-notice-title { font-weight: 680; }
@@ -191,10 +194,25 @@
   .ui-empty h2 { font: 700 clamp(30px, 3vw, 44px)/1 var(--ff-title), sans-serif; }
   .ui-empty p { max-width: 56ch; color: var(--color-soft); }
 
+  /* Forced colors take backgrounds and shadows away. */
+  @media (forced-colors: active) {
+    .ui-btn[aria-disabled="true"] { color: GrayText; border-color: GrayText; }
+    .ui-btn-quiet { border-color: Canvas; }
+    .ui-notice { outline: 1px solid CanvasText; }
+    .ui-select { background-image: none; }
+    .ui-select select { appearance: auto; padding-right: 0; }
+    .ui-meter, .ui-mark { forced-color-adjust: none; }
+  }
+
   .ui-skeleton-card span { display: block; aspect-ratio: 2 / 3; border-radius: 4px; background: var(--color-raised); }
   .ui-skeleton-card i { display: block; height: 14px; width: 80%; margin-top: 12px; border-radius: 3px; background: var(--color-raised); }
   .ui-skeleton-card i + i { width: 45%; }
 }
+
+/* On a poster or a spine any color can be under the ring: white beside a dark band is seen on all of them. */
+.ui-disc a:focus-visible { outline: 0; }
+.ui-disc a:focus-visible::after { content: ""; position: absolute; z-index: 1; inset: 0; border: 3px solid #fff; border-radius: 3px; box-shadow: inset 0 0 0 3px var(--color-night); pointer-events: none; }
+.ui-card-action > button:focus-visible { border-radius: 50%; outline: 3px solid #fff; outline-offset: -3px; box-shadow: 0 0 0 3px var(--color-night); }
 
 /* The box around a field shows the focus. Outside the layer, because globals.css gives every element a ring there. */
 .ui-control :is(input, select):focus-visible { outline: 0; }
