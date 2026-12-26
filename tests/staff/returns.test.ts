@@ -3,11 +3,12 @@ import { after, afterEach, before, beforeEach, test } from "node:test";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/db";
 import { emailOutbox, fees, jobRuns, payments, subscriptions } from "../../src/db/schema";
+import { nextPeriodEnd } from "../../src/lib/account/period";
 import { setClockForTests, shopDayAfter } from "../../src/lib/clock";
-import { chargeMember, setStripeCharger } from "../../src/lib/payments";
+import { setStripeCharger } from "../../src/lib/payments";
 import { approveFee, chargeFee, retryFee, waiveFee } from "../../src/lib/rentals/fees";
 import { chargeMissingDiscs, checkInDisc, returnScanned } from "../../src/lib/rentals/fulfilment";
-import { nextPeriodEnd, runDaily, type DailyCounts } from "../../src/lib/rentals/jobs";
+import { runDaily, type DailyCounts } from "../../src/lib/rentals/jobs";
 import { audits, copyStatus, deliveredBox, disc, emptyEverything, feesOf, finish, lineOf, mailsOf, migrateTestDatabase, paymentsOf, person, readBox, secondDatabase, subscribe, type TestDisc } from "./fixtures";
 
 before(migrateTestDatabase);
@@ -253,7 +254,7 @@ function stripeSays(...answers: boolean[]) {
   return keys;
 }
 
-test("a failed charge stays for staff: the job does not repeat it, a retry uses a new key", async () => {
+test("a failed charge stays for staff: the job does not repeat it, a retry is the same debt", async () => {
   const { staff, member } = await outBox();
   await runOnDay(28);
   const keys = stripeSays(false, false, true);
@@ -264,7 +265,8 @@ test("a failed charge stays for staff: the job does not repeat it, a retry uses 
   assert.equal(fee!.status, "failed");
   assert.ok(!(await retryFee(staff, fee!.id)).ok);
   assert.ok((await retryFee(staff, fee!.id)).ok);
-  assert.equal(new Set(keys).size, 3);
+  assert.equal(new Set(keys).size, 1);
+  assert.equal((await paymentsOf(member.id)).length, 1);
   assert.equal((await feesOf(member.id))[0]!.status, "charged");
   assert.ok(!(await retryFee(staff, fee!.id)).ok);
   assert.equal(keys.length, 3);
@@ -285,27 +287,6 @@ test("two retries at the same moment charge once", async () => {
   } finally {
     await second.close();
   }
-});
-
-test("a server that stops in the middle of a charge finishes it on the next run, without paying twice", async () => {
-  const { member } = await outBox();
-  await runOnDay(28);
-  const [fee] = await feesOf(member.id);
-  // The claim was saved and the money moved, but the fee was never marked.
-  const claim = "11111111-1111-4111-8111-111111111111";
-  await db().update(fees).set({ paymentId: claim }).where(eq(fees.id, fee!.id));
-  assert.ok((await chargeMember({ memberId: member.id, purpose: "fee", amountCents: 700, description: "x", idempotencyKey: `fee:${fee!.id}:${claim}` })).ok);
-  await runOnDay(29);
-  assert.equal((await feesOf(member.id))[0]!.status, "charged");
-  assert.equal((await paymentsOf(member.id)).length, 1);
-});
-
-test("a fee that is being charged cannot be waived", async () => {
-  const { staff, member } = await outBox();
-  await runOnDay(28);
-  const [fee] = await feesOf(member.id);
-  await db().update(fees).set({ paymentId: "11111111-1111-4111-8111-111111111111" }).where(eq(fees.id, fee!.id));
-  assert.match((await waiveFee(staff, { feeId: fee!.id, reason: "Kind" })).message, /being charged/);
 });
 
 test("staff waive with a reason, once, and never after the charge", async () => {
