@@ -71,7 +71,7 @@ export async function lostPasswordAction(_before: FormState, form: FormData): Pr
 }
 
 export async function newPasswordAction(_before: FormState, form: FormData): Promise<FormState> {
-  const result = await completePasswordReset(text(form, "token"), text(form, "password"));
+  const result = await completePasswordReset(text(form, "token"), text(form, "password"), await headers());
   return result.ok ? done("Your new password is saved. Log in with it.") : refused(result);
 }
 

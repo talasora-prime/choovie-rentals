@@ -1,0 +1,80 @@
+/* Titles, members, codes and logs of the staff area. The frame and shared parts are in ../staff.css. */
+@layer components {
+  .cat-name { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .cat-name .ui-poster { flex: none; width: 34px; border-radius: 2px; }
+  .cat-name .ui-poster-name { display: none; }
+  .cat-name .st-link { min-height: 0; line-height: 1.25; }
+  .cat-name div { min-width: 0; padding-block: 3px; }
+  .cat-name small { display: block; font-size: 15px; color: var(--color-muted); }
+  /* The whole height of the row is the target, not only the words. */
+  .cat-row { position: relative; }
+  .cat-row .st-link::before { content: ""; position: absolute; inset: 0; }
+  .cat-row td { height: 56px; }
+
+  .cat-stock { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; }
+  .cat-stock li { display: inline-flex; align-items: center; gap: 8px; color: var(--color-muted); white-space: nowrap; }
+  .cat-stock b { color: #fff; font-weight: 680; }
+  .cat-stock [data-level="low"] b { color: var(--color-warn); }
+  .cat-stock [data-level="none"] b { color: var(--color-bad); }
+
+  .cat-options { display: flex; flex-wrap: wrap; gap: 0 26px; margin: -6px 0 10px; }
+  .cat-options ul { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin: 0; padding: 0; list-style: none; }
+  .cat-options a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; color: var(--color-soft); text-decoration: none; }
+  .cat-options a:hover { color: #fff; }
+  .cat-options a[aria-current] { color: #fff; font-weight: 700; text-decoration: underline; text-decoration-color: var(--color-gold); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+
+  .cat-disc + .cat-disc { margin-top: 18px; }
+  .cat-disc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+  .cat-disc-head h2 { font: 700 28px/1.1 var(--ff-title), sans-serif; }
+  .cat-disc-head .ui-btn { margin-left: auto; }
+  .cat-counts { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 12px 0; }
+  .cat-counts div { display: flex; align-items: baseline; gap: 7px; }
+  .cat-counts dt { order: 2; color: var(--color-muted); }
+  .cat-counts dd { margin: 0; font: 700 26px/1 var(--ff-title), sans-serif; font-variant-numeric: tabular-nums; }
+  .cat-counts [data-zero="true"] dd { color: var(--color-muted); font-weight: 500; }
+  .cat-found td { background: #35240a; }
+  /* A dialog opened from a table row must not take over the alignment of its cell. */
+  .st-table dialog { text-align: start; white-space: normal; }
+  .cat-add { flex-wrap: nowrap; }
+  .cat-add button { flex: none; white-space: nowrap; }
+  .st-row.cat-add > .ui-field { flex: 0 1 120px; }
+  .cat-added { display: grid; gap: 4px; }
+  .cat-codes { white-space: pre-wrap; line-height: 1.7; }
+  .st-app input[type="date"] { color-scheme: dark; }
+  .st-table .ui-btn { white-space: nowrap; }
+  .cat-foot { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 26px; margin-top: 14px; }
+  .cat-side { display: grid; gap: 18px; }
+  .cat-side > .ui-poster { width: 150px; }
+  .cat-notes { display: grid; gap: 10px; margin-bottom: 20px; }
+  .cat-notes .ui-notice { padding: 12px 18px; }
+  .st-stack:has(.cat-form) { grid-template-columns: minmax(0, 1fr); }
+  .cat-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px 22px; max-width: 900px; }
+  .cat-form > .cat-wide { grid-column: 1 / -1; }
+  .cat-reasons { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; }
+  .cat-reasons legend { font-weight: 620; }
+  .cat-reasons small { display: block; font-size: 15px; line-height: 1.35; color: var(--color-muted); }
+  .cat-reasons .ui-choice { padding-block: 6px; align-items: flex-start; }
+
+  /* An email in its own frame: no scripts, no way out. */
+  .cat-mail { display: block; width: 100%; height: min(78dvh, 860px); border: 0; border-radius: 8px; background: #f3f1f8; }
+  .cat-mail-text { padding: 22px; border-radius: 8px; background: #fff; color: #1b1830; font: 15px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* Labels: a US letter sheet with 3 x 10 labels of 2 5/8 x 1 inch (Avery 5160 and the same from other makers). */
+  .cat-sheets { display: grid; gap: 18px; overflow-x: auto; }
+  .cat-sheet { display: grid; grid-template-columns: repeat(3, 2.625in); grid-auto-rows: 1in; column-gap: 0.125in; align-content: start; width: 8.5in; height: 11in; padding: 0.5in 0.1875in; background: #fff; color: #000; }
+  .cat-label { display: grid; justify-items: center; align-content: center; gap: 0.6mm; min-width: 0; overflow: hidden; padding: 0 2mm; font: 600 9pt/1.15 Arial, Helvetica, sans-serif; text-align: center; }
+  .cat-label b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cat-label span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: 8pt; }
+  .cat-label strong { font: 700 11pt/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.06em; }
+
+  @media (max-width: 900px) {
+    .cat-side > .ui-poster { width: 96px; }
+  }
+  @media print {
+    @page labels { size: letter portrait; margin: 0; }
+    .cat-sheets { display: block; overflow: visible; }
+    .cat-sheet { page: labels; break-after: page; break-inside: avoid; }
+    .cat-sheet:last-child { break-after: auto; }
+    .choovie-route-enter { animation: none; }
+  }
+}

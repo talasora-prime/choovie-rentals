@@ -31,6 +31,6 @@ export const SERVICE: Record<string, string> = { ground: "USPS Ground Advantage"
 const DONE: Record<string, string> = {
   "box.single_accepted": "Set to ship with one order", "box.disc_packed": "Disc packed", "box.packed": "Box packed", "box.unpacked": "Box unpacked", "box.shipped": "Shipped",
   "box.tracking_corrected": "Tracking number corrected", "box.delivered": "Delivered", "box.new_label": "New return label noted", "box.return_scanned": "Return scanned by USPS",
-  "box.closed": "Box closed", "disc.checked_in": "Disc checked in", "disc.issue_reported": "Damage reported by the member",
+  "box.closed": "Box closed", "box.single_requested": "The member asked to ship one order alone", "box.order_cancelled": "Order cancelled", "box.cancelled": "Box cancelled", "disc.checked_in": "Disc checked in", "disc.issue_reported": "Damage reported by the member",
 };
 export const doneText = (action: string) => DONE[action] ?? action;
