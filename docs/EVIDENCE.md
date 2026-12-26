@@ -25,6 +25,9 @@ What was checked, how, and what came out. Failures and gaps are listed as they a
 | **Whole journey, desktop and phone size** | `E2E_LIVE=1`, a temporary staff login: sign up, pay by Stripe test card, two orders, pack, ship, deliver, check in | Passed twice (17 s and 20 s); all 12 discs back on the shelf each time | Dec 26 |
 | Pages in three browsers | Page tests on the live address in closed-off containers, 967dc03 | Chromium 93, Firefox 85, WebKit 83 passed, none failed | Dec 26 |
 | The same at 699e910 | As above | Chromium 99, Firefox 91 passed; WebKit 85, and 4 only on the second try while this computer was overloaded | Dec 26 |
+| Pages in three browsers, 63893f4 | As above | Chromium 101, Firefox 93, WebKit 91 passed, none failed | Dec 26 |
+| Whole journey, 63893f4 | As above | Passed on desktop (21.7 s) and phone size (20.8 s); all 24 discs back on the shelf | Dec 26 |
+| Pop-ups, cart, staff login | Chromium with real scrollbars, window 1000 x 640 | Whole trailer, no scrollbar; cart in the header; staff login opens the staff area; no errors | Dec 26 |
 | Whole journey, one-step payment | As above, 699e910 | Passed on desktop (20.6 s) and phone size (20.7 s) | Dec 26 |
 | Stripe test messages | `stripe_events` table after the test payments | `payment_intent.succeeded` received and accepted | Dec 26 |
 | VM 216, all other sites | `deploy/caddy/check-sites.sh` before and after each reload | Same answers; only the choovie line changed | Dec 26 |
@@ -64,10 +67,29 @@ GitHub starts no checks since the afternoon of December 26 ("recent account paym
 increased"). That is a billing matter for the owner. Until then `scripts/dev/check-all.sh <PR numbers>` runs the same seven checks on this
 computer; the result is noted in each pull request. Red marks on GitHub that appear after a few seconds mean only this.
 
+## Moving between pages
+
+From the click to the new heading, slowed down to a weak phone on fast 4G. This computer was busy, so one value can be off by about 100 ms.
+Details: evidence/lane-b/smooth.md (#46).
+
+| | Desktop before | after | Phone before | after |
+| --- | --- | --- | --- | --- |
+| Home to Movies | 1,027 ms | 622 ms | 1,153 ms | 348 ms |
+| Movies to a film | 879 ms | 615 ms | 699 ms | 651 ms |
+| Film to Shows | 1,001 ms | 502 ms | 925 ms | 501 ms |
+| Sort | 746 ms | 473 ms | 650 ms | 504 ms |
+| Search | 562 ms | 459 ms | 473 ms | 504 ms |
+| Queue | 470 ms | 431 ms | 457 ms | 452 ms |
+| Back | 253 ms | 265 ms | 179 ms | 215 ms |
+
+Search on the phone, the queue and Back did not get faster. A page also no longer glides to its top for about 0.6 s.
+
 ## Found on the way
 
 - **The owner found two scrollbars and a cut video in the trailer pop-up.** Our pictures missed it: browsers without a window draw no
   scrollbars. A new check measures it on every page and state. It found 13 places before the fix, none after (#44).
+- **#44 went live with a crowded header**: between 1300 and 1480 px "Movie Queue" touched the cart and "Log in" was cut. Seen in a picture of
+  the live site, because the tests only looked at each link's outer box. The new check looks at the words themselves (#47).
 - Two changes that were right alone hid every normal return from the staff lists when put together. The combined check caught it before it
   went live (#39).
 
