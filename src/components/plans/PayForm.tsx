@@ -67,7 +67,7 @@ export function PayForm({ gateway, card, amountCents, pay, label, busyLabel, don
     running.current = false;
     setBusy(false);
     setError(answer.error);
-    catchFocus(".su-error"); // The button was off while it worked, so it lost the focus.
+    catchFocus(".su-error"); // A refused card gives empty fields and a button that waits for them.
     if ("reload" in answer && answer.reload) router.refresh();
   }
 

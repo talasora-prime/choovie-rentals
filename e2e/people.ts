@@ -73,7 +73,7 @@ export const bankAsks = (page: Page) => bankButton(page, "Complete");
 /** The buttons are there a moment before they work. */
 export async function answerBank(page: Page, answer: "Complete" | "Fail"): Promise<void> {
   await expect(async () => {
-    await bankButton(page, answer).click({ timeout: 2_000 });
+    await bankButton(page, answer).press("Enter", { timeout: 2_000 }); // Clicks miss this frame in a frame on an emulated phone.
     await expect(bankButton(page, answer)).toBeHidden({ timeout: 3_000 });
   }).toPass({ timeout: 30_000 });
 }
