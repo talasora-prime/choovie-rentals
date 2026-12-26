@@ -57,6 +57,7 @@ Buttons are a verb and what happens: "Add to queue", "Place order 1", "Choose th
 | Next box waits | Next box opens later | Your next box opens when your returned discs are checked in and your new month's orders are available. |
 | Month used | All orders used this month | New orders open on {January 14}. |
 | Plan paused | Plan paused | You keep your queue. Resume your plan to place an order. |
+| Order 1 waits while pausing or cancelling | Order 1 in box {12} hasn't shipped yet | What happens to it, then "Ask us to ship order 1 alone". |
 | Plan ending | Plan ends {January 14} | You can use it until then. Mail back any discs you still have by their return date. |
 | No plan | No plan yet | Choose a plan to place an order. You can already fill your queue. |
 | Signed out | Log in to use your Movie Queue | |
