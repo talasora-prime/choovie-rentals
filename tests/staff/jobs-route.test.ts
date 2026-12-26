@@ -52,7 +52,7 @@ test("with the secret they run, save the run and answer with counts only", async
   await queueEmail(db(), { kind: "welcome", to: member.email, memberId: member.id, dedupeKey: "welcome:1" });
   const answer = await emails(call(`Bearer ${SECRET}`));
   assert.equal(answer.status, 200);
-  assert.deepEqual(await answer.json(), { ran: true, result: { held: 1, sent: 0, retry: 0, failed: 0 } });
+  assert.deepEqual(await answer.json(), { ran: true, result: { held: 1, sent: 0, retry: 0, failed: 0, searchTitles: 0 } });
   await emails(call(`Bearer ${SECRET}`));
   assert.equal((await db().select().from(jobRuns)).length, 1, "a run with nothing to do is not saved");
   const body = await (await daily(call(`Bearer ${SECRET}`))).text();

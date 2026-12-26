@@ -3,7 +3,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, discCopies, discs, rentalOrderLines, titles } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { clearCatalogCache } from "@/lib/catalog/cache";
+import { titleChanged } from "@/lib/catalog/search-index";
 import { FORMAT_LABEL, FORMATS, type DiscFormat } from "@/lib/catalog/types";
 import { now } from "@/lib/clock";
 import { COPY_STATUSES, type CopyStatus } from "@/lib/rentals/types";
@@ -21,7 +21,7 @@ export async function setTitleHidden(actor: Actor, input: { titleId: string; hid
     await audit(tx, { actorId: actor.id, action: input.hidden ? "title.hidden" : "title.shown", entity: "title", entityId: input.titleId, data: { title: title.name } });
     return { ok: true, message };
   });
-  clearCatalogCache();
+  if (result.ok) await titleChanged(input.titleId);
   return result;
 }
 
