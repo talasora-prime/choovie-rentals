@@ -33,6 +33,7 @@ export function FillOrder({ titles, queue, size }: { titles: TitleCard[]; queue:
         <p aria-live="polite">{!ready ? "Reading your queue" : missing === 0 ? "You have enough discs for order 1." : ids.length === 0 ? `Order 1 needs ${size} discs.` : `Add ${missing} more ${word(missing)} for order 1.`}</p>
         <ButtonLink href="/movie-que" size="sm" look={ready && missing === 0 ? "primary" : "secondary"}>Open queue</ButtonLink>
       </div>
+      <p className="pl-small">The plus adds the format you chose last. At first that is 4K UHD when it is on the shelf, and it needs a 4K player. Tap the check mark to change the format.</p>
       <div className="ui-grid">
         {titles.map((title, index) => (
           <PosterCard key={title.id} title={title} sizes="(max-width: 480px) 46vw, 200px" priority={index < 4} action={<AddToQueue title={title} />} note={title.discs.every((disc) => disc.available === 0) ? "All copies are out" : undefined} />

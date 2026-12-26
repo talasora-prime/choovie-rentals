@@ -29,13 +29,15 @@ type Props = {
   billing: AddressRecord | null;
   /** Null while no card processor is connected. */
   payment: { card: { brand: string; last4: string } | null } | null;
+  /** Nobody can pay right now, so only what is included can be chosen. */
+  paymentsOff?: boolean;
   place: (input: CheckoutInput) => Promise<CheckoutResult>;
 };
 
 type Problem = { text: string; code?: string };
 const NO_ANSWER: CheckoutResult = { ok: false, error: "We got no answer. Check your connection and press the button again. You won't get two orders." };
 
-export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email, shipping, billing, payment, place }: Props) {
+export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email, shipping, billing, payment, paymentsOff = false, place }: Props) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const card = useRef<CardFieldsHandle>(null);
@@ -47,6 +49,7 @@ export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email
   const [errors, setErrors] = useState<CheckoutErrors>({});
   const [problem, setProblem] = useState<Problem | null>(null);
   const cents = service === "priority" ? priorityCents : 0;
+  const noPriority = paymentsOff && priorityCents > 0;
   const needsCard = cents > 0 && payment !== null;
 
   // After a refused order the first wrong field gets the cursor.
@@ -114,9 +117,10 @@ export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email
                   name="service"
                   value={one}
                   checked={service === one}
+                  disabled={one === "priority" && noPriority}
                   onChange={() => setService(one)}
                   label={<><strong>{SHIPPING[one].name}</strong><br />{SHIPPING[one].days}</>}
-                  note={one === "ground" ? "Free" : priorityCents > 0 ? dollars(priorityCents) : "Paid for this box"}
+                  note={one === "ground" ? "Free" : noPriority ? "Not available right now" : priorityCents > 0 ? dollars(priorityCents) : "Paid for this box"}
                 />
               ))}
             </div>
@@ -161,6 +165,7 @@ export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email
               {problem.text}
             </Notice>
           ) : null}
+          {order.slot === 1 ? <p className="ck-small">Your box ships when order 2 is in.</p> : null}
           <Button type="submit" look="primary" block busy={busy}>Place order {order.slot}</Button>
           <p className="ck-small">We send updates about this order to {email}.</p>
           <p className="ck-small">Preview: no real orders or payments</p>

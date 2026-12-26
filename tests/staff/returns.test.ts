@@ -5,6 +5,7 @@ import { db } from "../../src/db";
 import { emailOutbox, fees, jobRuns, payments, subscriptions } from "../../src/db/schema";
 import { nextPeriodEnd } from "../../src/lib/account/period";
 import { setClockForTests, shopDayAfter } from "../../src/lib/clock";
+import { usePreviewGateway } from "../support/fake-cards";
 import { setStripeCharger } from "../../src/lib/payments";
 import { approveFee, chargeFee, retryFee, waiveFee } from "../../src/lib/rentals/fees";
 import { chargeMissingDiscs, checkInDisc, returnScanned } from "../../src/lib/rentals/fulfilment";
@@ -13,12 +14,12 @@ import { audits, copyStatus, deliveredBox, disc, emptyEverything, feesOf, finish
 
 before(migrateTestDatabase);
 beforeEach(async () => {
+  usePreviewGateway();
   await emptyEverything();
   setClockForTests("2027-02-01T16:00:00Z");
 });
 afterEach(() => {
-  setStripeCharger(null);
-  delete process.env.STRIPE_SECRET_KEY;
+  usePreviewGateway();
 });
 after(finish);
 
@@ -269,6 +270,7 @@ test("a charge needs its email: not sent on the live site means no charge", asyn
 });
 
 function stripeSays(...answers: boolean[]) {
+  process.env.PAYMENTS_MODE = "stripe";
   process.env.STRIPE_SECRET_KEY = "sk_test_notARealKeyJustLongEnough";
   const keys: string[] = [];
   setStripeCharger(async (charge) => {
@@ -305,7 +307,7 @@ test("two retries at the same moment charge once", async () => {
     await runOnDay(28);
     stripeSays(false);
     await runOnDay(29);
-    delete process.env.STRIPE_SECRET_KEY;
+    usePreviewGateway();
     const [fee] = await feesOf(member.id);
     await Promise.all([retryFee(staff, fee!.id), retryFee(staff, fee!.id, second.database)]);
     assert.equal((await paymentsOf(member.id)).filter((row) => row.status === "succeeded").length, 1);

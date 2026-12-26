@@ -1,10 +1,10 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, type DbOrTx } from "@/db";
 import { discCopies, discs, titles } from "@/db/schema";
 import { cleanText } from "@/lib/text";
-import type { DiscFormat } from "@/lib/catalog/types";
+import { FORMATS, type DiscFormat } from "@/lib/catalog/types";
 import { isComingSoon, releaseDay } from "@/lib/catalog/release";
-import type { DiscState, DiscView } from "./disc-view";
+import type { DiscState, DiscView, FormatOption } from "./disc-view";
 
 export { discName, type DiscState, type DiscView } from "./disc-view";
 
@@ -53,9 +53,22 @@ export async function readDiscs(ids: readonly string[], reader: DbOrTx = db()): 
   );
 }
 
-function labelOf(kind: string, season: number | null, number: number | null): string | null {
+export function labelOf(kind: string, season: number | null, number: number | null): string | null {
   if (kind !== "show" || season === null) return null;
   return number === null ? `Season ${season}` : `Season ${season}, disc ${number}`;
+}
+
+/** The formats a title has, with stock, keyed by slug. In the order 4K, Blu-ray, 3D, DVD. */
+export async function readFormats(slugs: string[], reader: DbOrTx = db()): Promise<Record<string, FormatOption[]>> {
+  if (slugs.length === 0) return {};
+  const rows = await reader
+    .select({ slug: titles.slug, discId: discs.id, format: discs.format, inStock: sql<boolean>`exists (select 1 from ${discCopies} where ${discCopies.discId} = ${discs.id} and ${discCopies.status} = 'available')` })
+    .from(discs)
+    .innerJoin(titles, eq(discs.titleId, titles.id))
+    .where(and(inArray(titles.slug, [...new Set(slugs)]), eq(titles.hidden, false)));
+  const formats: Record<string, FormatOption[]> = {};
+  for (const { slug, ...option } of rows.sort((a, b) => FORMATS.indexOf(a.format) - FORMATS.indexOf(b.format))) (formats[slug] ??= []).push(option);
+  return formats;
 }
 
 /** The disc of a title in one format. */

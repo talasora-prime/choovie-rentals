@@ -52,6 +52,7 @@ async function Checkout({ member }: { member: SessionMember }) {
   }
   const addressOf = (kind: "shipping" | "billing") => addresses.find((address) => address.kind === kind) ?? null;
   const card = cards[0] ?? null;
+  const gateway = gatewayName();
   return (
     <CheckoutForm
       orderKey={randomUUID()}
@@ -62,7 +63,8 @@ async function Checkout({ member }: { member: SessionMember }) {
       email={member.email}
       shipping={addressOf("shipping")}
       billing={addressOf("billing")}
-      payment={gatewayName() === "stripe" ? { card: card && { brand: card.brand, last4: card.last4 } } : null}
+      paymentsOff={gateway === "off"}
+      payment={gateway === "stripe" ? { card: card && { brand: card.brand, last4: card.last4 } } : null}
       place={placeOrderAction}
     />
   );

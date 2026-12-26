@@ -43,6 +43,11 @@ export function boxWords(box: BoxView): BoxWords {
 function closedWords(box: BoxView): BoxWords {
   const discs = boxDiscs(box);
   const bought = discs.filter((disc) => disc.condition === "purchased").length;
+  const lost = discs.filter((disc) => disc.condition === "lost").length;
+  if (lost > 0) {
+    const what = [`${plural(lost, "disc")} did not come back.`, bought > 0 ? `${plural(bought, "disc")} counted as purchased.` : "", lost + bought < discs.length ? "The others are back." : ""];
+    return { label: "Checked in", text: what.filter(Boolean).join(" "), tone: "plain" };
+  }
   if (bought === 0) return { label: "Checked in", text: "All discs are back. Thank you.", tone: "good" };
   if (bought === discs.length) return { label: "Counted as purchased", text: "These discs were not returned.", tone: "bad" };
   return { label: "Checked in", text: `${plural(bought, "disc")} counted as purchased. The others are back.`, tone: "plain" };

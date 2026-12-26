@@ -40,9 +40,10 @@ const checkout = (films: TestDisc[], over: Partial<CheckoutInput> = {}): Checkou
 
 test("live keys are refused everywhere", () => {
   for (const key of [`sk_live_${"x".repeat(24)}`, `rk_live_${"x".repeat(24)}`, "", "sk_test_", `sk_live_sk_test_${"x".repeat(24)}`]) {
+    process.env.PAYMENTS_MODE = "stripe";
     process.env.STRIPE_SECRET_KEY = key;
     assert.equal(stripeTestConfigured(), false, key);
-    assert.equal(gatewayName(), "preview");
+    assert.equal(gatewayName(), "off");
     assert.throws(() => stripe(), /test key/);
   }
 });

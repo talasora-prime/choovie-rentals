@@ -1,5 +1,5 @@
-// Taking money. With Stripe test keys every debt is one PaymentIntent on the member's saved card. Without keys the
-// built-in preview gateway records the payment and moves no money.
+// Taking money. With Stripe every debt is one PaymentIntent on the member's saved card. The preview gateway records the
+// payment and moves no money. Which one, or none: see mode.ts.
 //
 // The order of things is what keeps it safe. The payment is saved as "started" and committed before Stripe is asked.
 // Then, in one transaction: the change the payment is for, the charge itself, and "succeeded". If anything breaks in
@@ -9,7 +9,7 @@ import { db, type DbOrTx, type Tx } from "@/db";
 import { payments } from "@/db/schema";
 import { now } from "@/lib/clock";
 import { lockMember } from "@/lib/rentals/lock";
-import { stripeTestConfigured } from "@/lib/stripe";
+import { paymentsState, UNAVAILABLE, type PaymentsMode } from "./mode";
 
 export type GatewayName = "stripe" | "preview";
 export type PaymentStatus = "started" | "succeeded" | "failed" | "refunded";
@@ -28,7 +28,7 @@ export type Charge = {
 
 export type Refused = {
   ok: false;
-  /** Null when Stripe did not answer: the payment is still open, so try again with the same key. */
+  /** Null when Stripe did not answer or payments are off: the payment is still open, so try again with the same key. */
   paymentId: string | null;
   reason: "no_card" | "declined" | "confirm" | "no_answer" | "not_valid";
   error: string;
@@ -59,8 +59,9 @@ export type CardGateway = {
 export const NO_CARD = "There is no card on your account. Add one under Payment methods.";
 export const NO_ANSWER = "The payment service didn't answer. Try again in a minute. You won't pay twice.";
 
-export function gatewayName(): GatewayName {
-  return stripeTestConfigured() ? "stripe" : "preview";
+/** "off": the settings are wrong, so nobody can pay. */
+export function gatewayName(): PaymentsMode {
+  return paymentsState().mode;
 }
 
 let testGateway: CardGateway | null = null;
@@ -84,6 +85,7 @@ export function setStripeCharger(charger: StripeCharger | null): void {
 }
 
 export async function cardGateway(): Promise<CardGateway> {
+  if (gatewayName() === "off") throw new Error("Payments are off.");
   return testGateway ?? (await import("./stripe-charge")).stripeCards;
 }
 
@@ -110,7 +112,10 @@ export class NoAnswer extends Error {}
  */
 export async function payFor<T>(charge: Charge, change: (tx: Tx, paid: boolean) => Promise<T>, options: { present?: boolean } = {}): Promise<PaidResult<T>> {
   if (!Number.isInteger(charge.amountCents) || charge.amountCents <= 0) return refuse(null, "not_valid", "The amount is not valid.");
-  if (gatewayName() === "preview") return db().transaction((tx) => recordPreview(tx, charge, change));
+  const gateway = gatewayName();
+  // Not a declined card: jobs try again another day, and nobody loses a plan over it.
+  if (gateway === "off") return refuse(null, "no_answer", UNAVAILABLE);
+  if (gateway === "preview") return db().transaction((tx) => recordPreview(tx, charge, change));
 
   // The daily job or another tab may close the payment while we wait for our turn. Then the next try opens a new one.
   for (let tries = 0; tries < 3; tries += 1) {

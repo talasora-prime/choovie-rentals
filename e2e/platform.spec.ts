@@ -7,7 +7,7 @@ test("health answers with the database, search and the release, and nothing secr
   const response = await request.get("/api/health");
   expect(response.status()).toBe(200);
   const body = await response.json();
-  expect(Object.keys(body).sort()).toEqual(["commit", "database", "search", "status"]);
+  expect(Object.keys(body).sort()).toEqual(["commit", "database", "payments", "search", "status"]);
   expect(body.database).toBe("ok");
 });
 

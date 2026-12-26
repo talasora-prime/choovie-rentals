@@ -5,6 +5,8 @@
   .q-add:disabled { cursor: progress; }
   @media (hover: hover) { .q-add:not([data-queued]):hover { background: #fff; color: #0b0828; } }
 
+  .q-season { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; color: var(--color-soft); }
+
   .q-formats { display: grid; margin: 0; padding: 0; list-style: none; }
   .q-formats li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 10px; }
   .q-formats li + li { border-top: 1px solid var(--color-line); }

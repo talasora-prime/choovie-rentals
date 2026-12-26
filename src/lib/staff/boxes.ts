@@ -93,7 +93,7 @@ export async function countBoxes(at: Date = now()): Promise<Record<BoxListView, 
 }
 
 export type Today = Record<
-  | "singleRequests" | "ready" | "packed" | "newLabels" | "lostReturns" | "overdue" | "returning" | "waiting" | "out"
+  | "singleRequests" | "ready" | "packed" | "arriving" | "newLabels" | "lostReturns" | "overdue" | "returning" | "waiting" | "out"
   | "damageFees" | "failedFees" | "failedRenewals" | "failedEmails" | "openIssues",
   number
 > & { job: { last: Date | null; late: boolean } };
@@ -105,7 +105,7 @@ export async function readToday(at: Date = now()): Promise<Today> {
     .select({
       singleRequests: n(sql`${boxes.status} = 'open' and ${boxes.singleRequestedAt} is not null`),
       ready: n(WHERE.ready(at)), packed: n(WHERE.packed(at)), waiting: n(WHERE.waiting(at)), out: n(WHERE.out(at)), overdue: n(overdue(at)), returning: n(WHERE.returning(at)),
-      newLabels: n(newLabel(at)), lostReturns: n(lostReturn(at)),
+      arriving: n(arriving(at)), newLabels: n(newLabel(at)), lostReturns: n(lostReturn(at)),
     })
     .from(boxes);
   const [fee] = await db().select({ damageFees: n(eq(fees.status, "pending")), failedFees: n(eq(fees.status, "failed")) }).from(fees);
@@ -114,6 +114,9 @@ export async function readToday(at: Date = now()): Promise<Today> {
   const stuck = await failedRenewals(at);
   return { ...box!, ...fee!, ...mail!, ...issue!, failedRenewals: stuck.length, job: await dailyIsLate(at) };
 }
+
+/** On its way long enough to have arrived. The 21 days only start when somebody marks the box as delivered. */
+const arriving = (at: Date) => and(eq(boxes.status, "shipped"), sql`${day(boxes.shippedAt)} <= ${shopDay(at)}::date - 2`)!;
 
 /** Day 28 has passed without a scan and nobody noted a new return label yet. */
 const newLabel = (at: Date) => and(eq(boxes.status, "delivered"), isNull(boxes.returnScannedAt), isNull(boxes.returnTrackingNumber), outFor(LABEL_FEE_DAY, at))!;
@@ -174,6 +177,11 @@ const readAddress = (value: unknown): Address => {
   return { fullName: text("fullName"), line1: text("line1"), line2: text("line2"), city: text("city"), region: text("region"), postalCode: text("postalCode") };
 };
 
+function noteOf(billing: unknown): string {
+  const { orderNotes } = (billing ?? {}) as Record<string, unknown>;
+  return typeof orderNotes === "string" ? orderNotes : "";
+}
+
 export type BoxDetail = typeof boxes.$inferSelect & {
   member: { id: string; name: string; email: string };
   plan: string;
@@ -183,7 +191,8 @@ export type BoxDetail = typeof boxes.$inferSelect & {
   replacementsDue: ReplacementDue[];
   /** Copies of the same disc on the shelf, by disc id. */
   spares: Record<string, number>;
-  orders: { id: string; slot: number; placedAt: Date }[];
+  /** `note` is what the member wrote at checkout. */
+  orders: { id: string; slot: number; placedAt: Date; note: string }[];
   address: Address | null;
   /** The two orders of this box have different delivery addresses. */
   addressesDiffer: boolean;
@@ -225,7 +234,7 @@ export async function readBox(number: number, at: Date = now()): Promise<BoxDeta
     issues: Object.fromEntries(issues.map((issue) => [issue.lineId, issue.note])),
     replacementsDue: box.status === "ready" || box.status === "open" ? await replacementsDue(db(), box.memberId) : [],
     spares: Object.fromEntries(spares.map((spare) => [spare.discId, spare.n])),
-    orders: orders.map((order) => ({ id: order.id, slot: order.slot ?? 1, placedAt: order.createdAt })),
+    orders: orders.map((order) => ({ id: order.id, slot: order.slot ?? 1, placedAt: order.createdAt, note: noteOf(order.billing) })),
     address: addresses.at(-1) ?? null,
     addressesDiffer: addresses.length > 1 && JSON.stringify(addresses[0]) !== JSON.stringify(addresses[1]),
     returns: returnView(box, at),

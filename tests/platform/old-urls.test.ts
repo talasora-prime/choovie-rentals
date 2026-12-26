@@ -11,6 +11,8 @@ test("every old address needs at most one redirect, with and without the last sl
     assert.equal(move(path), null, path);
     if (path !== "/") assert.equal(move(`${path}/`), path);
   }
+  assert.equal(move("/20OFF"), "/20off");
+  assert.equal(move("/20Off/"), "/20off");
   for (const [from, to] of [["/shop/", "/product-type/movies"], ["/shop", "/product-type/movies"], ["/product-type/regular/", "/product-type/movies"],
     ["/shop/page/3/", "/product-type/movies?page=3"], ["/product-type/tv-shows/page/2/?orderby=name", "/product-type/tv-shows?orderby=name&page=2"],
     ["/my-account/edit-address/billing/", "/my-account/addresses/billing"], ["/my-account/view-order/123/", "/my-account/orders"],

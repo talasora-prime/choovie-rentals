@@ -20,12 +20,14 @@ const start = vi.fn(async (_ids: string[]) => ({ ok: true as boolean, error: "" 
 vi.mock("@/lib/cart/actions", () => ({ startOrderAction: (ids: string[]) => start(ids) }));
 
 const save = vi.fn(async (_what: string, _id: string, _place?: number): Promise<QueueAnswer> => ({ ok: true, ids: [] }));
+const swapped = vi.fn(async (id: string, to: string): Promise<QueueAnswer> => { ids = ids.map((one) => (one === id ? to : one)); return { ok: true, ids }; });
 let ids: string[] = [];
 vi.mock("@/components/queue/QueueProvider", () => ({
   useQueue: () => ({
     ready: false, ids: [],
     move: (id: string, place: number) => save("move", id, place),
     remove: (id: string) => save("remove", id),
+    swap: (id: string, to: string) => swapped(id, to),
     add: (id: string, place?: number) => save("add", id, place),
   }),
 }));
@@ -43,7 +45,7 @@ function show(queue: DiscView[], more: Partial<Parameters<typeof QueueBoard>[0]>
     ids = what === "remove" ? rest : [...rest.slice(0, place ?? rest.length), id, ...rest.slice(place ?? rest.length)];
     return { ok: true, ids };
   });
-  return render(<ToastProvider><QueueBoard queue={queue} next={{ slot: 1, size: 6, fewest: 6 }} status={open} placed={[]} boxes={[]} shelf={[]} {...more} /></ToastProvider>);
+  return render(<ToastProvider><QueueBoard queue={queue} next={{ slot: 1, size: 6, fewest: 6 }} status={open} placed={[]} boxes={[]} shelf={[]} formats={{}} {...more} /></ToastProvider>);
 }
 const list = () => screen.getByRole("list", { name: /Your queue/ });
 const order = () => within(list()).getAllByRole("link").map((link) => link.textContent);
@@ -64,6 +66,26 @@ describe("the Movie Queue", () => {
     fireEvent.click(screen.getByRole("button", { name: "Place order 1 with these 6" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/checkout"));
     expect(start).toHaveBeenCalledWith(["d1", "d2", "d3", "d4", "d5", "d6"]);
+  });
+
+  it("changes the format of a disc in its place, says what that means, and undoes it", async () => {
+    localStorage.removeItem("choovie-4k-told");
+    const formats = { "film-2": [{ discId: "uhd2", format: "4K UHD" as const, inStock: true }, { discId: "d2", format: "DVD" as const, inStock: true }, { discId: "blu2", format: "Blu-Ray" as const, inStock: false }], "film-1": [{ discId: "d1", format: "4K UHD" as const, inStock: true }] };
+    show([disc(1), disc(2, { format: "DVD" }), ...many(6, 3)], { formats });
+    expect(screen.getAllByRole("button", { name: /Change format/ }), "one format: nothing to change").toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Film 2: DVD. Change format" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Film 2: which format?" }));
+    expect(dialog.getAllByRole("listitem").map((row) => row.textContent)).toEqual([expect.stringMatching(/On the shelf. Needs a 4K player.*Choose/), expect.stringMatching(/In your queue/), expect.stringMatching(/All copies are out.*Choose/)]);
+    fireEvent.click(dialog.getByRole("button", { name: "Choose 4K UHD" }));
+    expect(await screen.findByText("Film 2 is now in your queue on 4K UHD. 4K UHD needs a 4K player")).toBeTruthy();
+    expect(swapped).toHaveBeenCalledWith("d2", "uhd2");
+    expect(order().slice(0, 3)).toEqual(["Film 1", "Film 2", "Film 3"]);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Film 2: 4K UHD. Change format");
+    expect(document.cookie).toContain("choovie-format=4k");
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(swapped).toHaveBeenLastCalledWith("uhd2", "d2"));
+    expect(await screen.findByRole("button", { name: "Film 2: DVD. Change format" })).toBeTruthy();
+    expect(document.cookie).not.toContain("choovie-format=4k");
   });
 
   it("skips discs that are out or not released, and says so", () => {

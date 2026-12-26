@@ -1,20 +1,25 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { BoxTray, Button, ButtonLink, Dialog, EmptyState, Notice, useToast, type BoxOrderView } from "@/components/ui";
 import { plural } from "@/components/account/format";
 import type { OrderSize } from "@/lib/cart/service";
 import { startOrderAction } from "@/lib/cart/actions";
-import { discName, type DiscView } from "@/lib/queue/disc-view";
+import { FORMAT_LABEL, type DiscFormat } from "@/lib/catalog/types";
+import { discName, type DiscView, type FormatOption } from "@/lib/queue/disc-view";
 import { insertAt, moveTo } from "@/lib/queue/order";
 import { splitQueue, type QueueRow, type QueueSection } from "@/lib/queue/sections";
 import type { OrderStatus } from "@/lib/queue/status";
+import { likedFormat, likeFormat, playerNote } from "./format-memory";
 import { OnTheShelf } from "./OnTheShelf";
 import { QueueItem } from "./QueueItem";
 import { useQueue, type QueueAnswer } from "./QueueProvider";
 import { useDragOrder, useSlide } from "./useDragOrder";
+import "./add-to-queue.css";
 import "./queue-board.css";
+
+const FormatList = lazy(() => import("./FormatList"));
 
 export const BROWSE = "/product-type/movies";
 
@@ -28,19 +33,23 @@ type Props = {
   boxes: { number: number; label: string }[];
   /** Discs in stock that are not in the queue. */
   shelf: DiscView[];
+  /** Every format of these titles, keyed by slug. */
+  formats: Record<string, FormatOption[]>;
 };
 
 type Part = { key: string; head: QueueSection } | { key: string; row: QueueRow };
 
 /** The queue as the next orders, beside the box they fill. */
-export function QueueBoard({ queue, next, status, placed, boxes, shelf }: Props) {
+export function QueueBoard({ queue, next, status, placed, boxes, shelf, formats }: Props) {
   const list = useRef<HTMLOListElement>(null);
   const router = useRouter();
   const toast = useToast();
   const board = useQueueOrder(queue);
   const [news, setNews] = useState("");
   const [menu, setMenu] = useState<DiscView | null>(null);
+  const [choosing, setChoosing] = useState<DiscView | null>(null);
   const [busy, setBusy] = useState(false);
+  /** What gets the focus after the next change. */
   const focus = useRef<string | null>(null);
 
   const drag = useDragOrder(list, board.ids, (id, place) => move(id, place));
@@ -55,14 +64,14 @@ export function QueueBoard({ queue, next, status, placed, boxes, shelf }: Props)
 
   useLayoutEffect(() => {
     if (!focus.current) return;
-    list.current?.querySelector<HTMLElement>(`[data-row="${focus.current}"] .qb-grip`)?.focus();
+    list.current?.querySelector<HTMLElement>(focus.current)?.focus();
     focus.current = null;
   });
 
   function move(id: string, place: number, keepFocus = false) {
     const to = Math.min(Math.max(0, place), board.ids.length - 1);
     if (to === board.ids.indexOf(id)) return;
-    if (keepFocus) focus.current = id;
+    if (keepFocus) focus.current = gripOf(id);
     board.move(id, to);
     const section = split(moveTo(board.ids, board.ids.indexOf(id), to)).find((one) => one.rows.some((row) => row.disc.discId === id));
     setNews(`${discName(board.disc(id)!)} is now number ${to + 1} of ${board.ids.length}, ${section?.slot ? `in order ${section.slot}` : "for later"}.`);
@@ -70,13 +79,31 @@ export function QueueBoard({ queue, next, status, placed, boxes, shelf }: Props)
 
   function remove(disc: DiscView) {
     const place = board.ids.indexOf(disc.discId);
-    focus.current = board.ids[place + 1] ?? board.ids[place - 1] ?? null;
+    const near = board.ids[place + 1] ?? board.ids[place - 1];
+    focus.current = near ? gripOf(near) : null;
     board.remove(disc.discId);
     toast({ text: `${discName(disc)} is out of your queue`, action: { label: "Undo", run: () => board.putBack(disc.discId, place) } });
   }
 
+  /** The same title in another format, in the same place. Undo also brings back the format they liked before. */
+  function change(from: DiscView, option: FormatOption, liked: DiscFormat | null = option.format) {
+    const before = likedFormat();
+    const to: DiscView = { ...from, discId: option.discId, format: option.format, state: from.state === "soon" ? "soon" : option.inStock ? "ready" : "out" };
+    setChoosing(null);
+    focus.current = `[data-row="${to.discId}"] .qb-format`;
+    board.swap(from.discId, to);
+    likeFormat(liked);
+    const back = formats[from.slug]!.find((one) => one.discId === from.discId);
+    toast({
+      text: `${discName(to)} is now in your queue on ${FORMAT_LABEL[to.format]}${to.state === "out" ? ". All copies are out right now" : ""}${playerNote(to.format)}`,
+      action: back ? { label: "Undo", run: () => change(to, back, before) } : undefined,
+    });
+  }
+
   function add(disc: DiscView) {
     board.add(disc);
+    const note = playerNote(disc.format);
+    if (note) toast({ text: `${discName(disc)} is in your queue${note}` });
     setNews(`${discName(disc)} is in your queue.`);
   }
 
@@ -145,6 +172,7 @@ export function QueueBoard({ queue, next, status, placed, boxes, shelf }: Props)
                 onTop={() => move(disc.discId, 0)}
                 onMenu={() => setMenu(disc)}
                 onRemove={() => remove(disc)}
+                onFormat={disc.state !== "gone" && (formats[disc.slug]?.length ?? 0) > 1 ? () => setChoosing(disc) : undefined}
               />
             );
           })}
@@ -155,10 +183,16 @@ export function QueueBoard({ queue, next, status, placed, boxes, shelf }: Props)
       <Dialog open={menu !== null} onClose={() => setMenu(null)} title={menu ? `Move ${discName(menu)}` : ""} look="sheet">
         {menu ? <MoveMenu place={board.ids.indexOf(menu.discId)} last={board.ids.length - 1} onPick={(place) => { move(menu.discId, place, true); setMenu(null); }} /> : null}
       </Dialog>
+      {choosing ? (
+        <Suspense fallback={null}>
+          <FormatList open onClose={() => setChoosing(null)} name={discName(choosing)} options={formats[choosing.slug] ?? []} comingSoon={choosing.state === "soon"} isQueued={(id) => board.ids.includes(id)} onPick={(option) => change(choosing, option)} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }
 
+const gripOf = (id: string) => `[data-row="${id}"] .qb-grip`;
 const rank = (keys: string[], key: string) => (keys.includes(key) ? keys.indexOf(key) : keys.length);
 
 function toParts(sections: QueueSection[]): Part[] {
@@ -253,6 +287,10 @@ function useQueueOrder(queue: DiscView[]) {
       add: (disc: DiscView) => {
         setKnown((before) => new Map(before).set(disc.discId, disc));
         save([...ids, disc.discId], () => store.add(disc.discId));
+      },
+      swap: (from: string, to: DiscView) => {
+        setKnown((before) => new Map(before).set(to.discId, to));
+        save(ids.map((id) => (id === from ? to.discId : id)), () => store.swap(from, to.discId));
       },
       putBack: (id: string, place: number) => save(insertAt(good.current.filter((one) => one !== id), id, place), () => store.add(id, place)),
     };
