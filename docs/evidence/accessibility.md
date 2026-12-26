@@ -22,12 +22,13 @@ Run it again: `npm run e2e -- --project=chromium-desktop --project=chromium-phon
 | 10 | On the plan page after paying, the bar "Add 2 more discs" stuck behind the header and was never seen | Everyone | Fixed |
 | 11 | Staff: arrow keys jumped from the disc's condition to the scan field; no link to skip the menu; on a phone the menu did not follow the focus | Staff with keyboard or scanner | Fixed |
 | 12 | Password buttons said only "Show"; links in the sign-up were small to touch; dialogs put a second page header in the page | Screen reader, touch | Fixed |
+| 13 | The phone menu lost the focus when closed with its X. An Enter right after Escape did nothing | Keyboard, screen reader | Fixed in `Dialog.tsx`, for every dialog |
 
 ## What was checked
 
 | Check | How | Result |
 | --- | --- | --- |
-| axe 4.14: WCAG 2.0 to 2.2 A and AA, best practices | 88 pages and states, phone and desktop: menus, sheets, dialogs, errors, messages, empty lists | No faults |
+| axe 4.14: WCAG 2.0 to 2.2 A and AA, best practices | 89 pages and states, phone and desktop: menus, sheets, dialogs, errors, messages, empty lists | No faults |
 | Every page has a check | A test compares the table `e2e/accessibility-pages.ts` with `src/app`. All 52 pages are in it, 12 of them through `e2e/staff-catalog.spec.ts` and one through the journey | A new page without a check fails CI |
 | Whole job, member | Tests that press keys only: plan with a code, account, pay in the test gateway, fill the queue, both orders, where the box is, cancel the plan. Others sort the queue with Undo and report a damaged disc. The text goes into the fields at once, not key by key, and pages are often opened by address | Works |
 | Changing the plan | axe, Tab through the page, and the focus after each action. No keyboard test from start to end | No faults |
@@ -56,7 +57,7 @@ Tests for the fixes: `src/test/ui/focus.test.tsx`, the queue, cart, checkout and
 6. After 4 and 5, take the first line out of `tooWide()` in `e2e/accessibility.spec.ts`. It hides both faults from the check.
 7. On screens under 560 px high, `.site-head`, `.cat-bar` and `.title-dock` should not stick: at 400 % zoom they take much of the screen.
 8. Forced colors: the word CHOOVIE is white and disappears on a light theme. Give the link behind it `forced-color-adjust: none; background: #020017`. The current page in the menu, the chosen view and format, and the arrows of the selects need a mark that isn't a background.
-9. Footer link "X": at least 44 px wide. "Sort by" shows one letter at 320 px.
+9. Footer link "X": at least 44 px wide.
 
 **Whoever owns the font sizes:** they are all in px, so a larger font set in the browser changes nothing. Page zoom works.
 
