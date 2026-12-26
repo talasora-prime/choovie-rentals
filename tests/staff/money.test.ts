@@ -10,6 +10,7 @@ import { payFor } from "../../src/lib/payments";
 import { retryFee, waiveFee } from "../../src/lib/rentals/fees";
 import { chargeMissingDiscs, checkInDisc, returnScanned } from "../../src/lib/rentals/fulfilment";
 import { runDaily, type DailyCounts } from "../../src/lib/rentals/jobs";
+import { failedRenewals } from "../../src/lib/staff/boxes";
 import { useFakeCards, usePreviewGateway, type CardMood, type FakeCards } from "../support/fake-cards";
 import { audits, copyStatus, deliveredBox, disc, emptyEverything, feesOf, finish, migrateTestDatabase, paymentsOf, person, planId, readBox, subscribe } from "./fixtures";
 
@@ -53,6 +54,7 @@ const statuses = async (memberId: string) => (await feesOf(memberId)).map((fee) 
 
 test("no answer on the charge day, the discs come back, and nothing is charged for them", async () => {
   const { staff, member, box } = await outBox();
+  await runOnDay(16);
   await runOnDay(60);
   assert.equal((await runOnDay(61, "silence")).unanswered, 2);
   for (const line of box.lines) assert.ok((await checkInDisc(staff, { code: line.code, condition: "ok" })).ok);
@@ -67,6 +69,7 @@ test("no answer on the charge day, the discs come back, and nothing is charged f
 
 test("the money was taken but the answer got lost, then the discs come back: the money goes back too", async () => {
   const { staff, member, box } = await outBox();
+  await runOnDay(16);
   await runOnDay(60);
   await runOnDay(61, "pays, then silence");
   assert.equal(taken(), 4998);
@@ -79,6 +82,7 @@ test("the money was taken but the answer got lost, then the discs come back: the
 
 test("a lost answer with the discs still out is settled on the next run, paid once", async () => {
   const { member, box } = await outBox();
+  await runOnDay(16);
   await runOnDay(60);
   assert.equal((await runOnDay(61, "pays, then silence")).unanswered, 2);
   assert.equal((await runOnDay(62)).charged, 2);
@@ -92,6 +96,7 @@ test("a lost answer with the discs still out is settled on the next run, paid on
 
 test("the $7.00 label fee ends with a USPS scan, also after a try without an answer", async () => {
   const { staff, member, box } = await outBox();
+  await runOnDay(16);
   await runOnDay(28);
   assert.equal((await runOnDay(29, "silence")).unanswered, 1);
   assert.ok((await returnScanned(staff, { boxId: box.id })).ok);
@@ -103,6 +108,7 @@ test("the $7.00 label fee ends with a USPS scan, also after a try without an ans
 
 test("a check-in in the middle of the charge waits for it: the disc is sold or the fee is waived, never both", async () => {
   const { staff, member, box } = await outBox();
+  await runOnDay(16);
   await runOnDay(60);
   let scan: ReturnType<typeof checkInDisc> | null = null;
   cards.beforePay = async () => {
@@ -120,6 +126,7 @@ test("a check-in in the middle of the charge waits for it: the disc is sold or t
 
 test("staff waive a fee whose payment has no answer yet, and money that was taken goes back", async () => {
   const { staff, member } = await outBox();
+  await runOnDay(16);
   await runOnDay(28);
   await runOnDay(29, "pays, then silence");
   const [fee] = await feesOf(member.id);
@@ -130,6 +137,7 @@ test("staff waive a fee whose payment has no answer yet, and money that was take
 
 test("a fee opened again by staff is a new debt with its own notice", async () => {
   const { staff, member, box } = await outBox();
+  await runOnDay(16);
   await runOnDay(60);
   await runOnDay(61, "pays, then silence");
   assert.ok((await returnScanned(staff, { boxId: box.id })).ok);
@@ -144,6 +152,7 @@ test("a fee opened again by staff is a new debt with its own notice", async () =
 
 test("a bank that wants a confirmation: the try is closed, staff can try again", async () => {
   const { staff, member } = await outBox();
+  await runOnDay(16);
   await runOnDay(28);
   assert.equal((await runOnDay(29, "confirm")).chargesFailed, 1);
   assert.deepEqual(cancelled(), [true]);
@@ -247,6 +256,28 @@ test("a bank that wants a confirmation counts as a failed day, four days", async
   for (const day of [1, 1, 2, 3, 4, 5, 6]) await run(`2027-02-0${day}T16:00:00Z`);
   assert.deepEqual((await paymentsOf(member.id)).map((row) => row.status), Array(4).fill("failed"));
   assert.equal(taken(), 0);
+});
+
+test("days without an answer are not tries: the plan renews when the payment service is back", async () => {
+  const { member, read } = await duePlan();
+  cards.mood = "silence";
+  for (const day of [1, 2, 3, 4, 5, 6]) assert.equal((await run(`2027-02-0${day}T16:00:00Z`)).renewalsFailed, 0);
+  cards.mood = "ok";
+  await run("2027-02-07T16:00:00Z");
+  await run("2027-02-08T16:00:00Z");
+  assert.equal(taken(), 4999);
+  assert.equal((await paymentsOf(member.id)).filter((row) => row.status === "succeeded").length, 1);
+  assert.ok((await read()).sub.currentPeriodEnd! > new Date("2027-03-01T00:00:00Z"));
+  assert.deepEqual(await failedRenewals(), []);
+});
+
+test("refused renewals are on the Today page with their tries", async () => {
+  const { member } = await duePlan();
+  cards.mood = "declined";
+  for (const day of [1, 2, 3]) await run(`2027-02-0${day}T16:00:00Z`);
+  assert.deepEqual((await failedRenewals()).map((row) => [row.memberId, row.tries, row.givenUp]), [[member.id, 3, false]]);
+  await run("2027-02-04T16:00:00Z");
+  assert.equal((await failedRenewals())[0]!.givenUp, true);
 });
 
 test("a job that was off for three months takes one month, which starts now", async () => {

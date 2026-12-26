@@ -1,8 +1,8 @@
 // The daily job: end plans, renew plans, apply the return rules, charge fees that are due, hand emails to the sender.
 // Every step can run again at any time and finds nothing left to do. One failing row never stops the others.
-import { and, asc, eq, isNull, like, lte, ne, sql } from "drizzle-orm";
+import { and, asc, countDistinct, eq, isNull, like, lte, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { jobRuns, payments, plans, subscriptions } from "@/db/schema";
+import { auditLog, jobRuns, payments, plans, subscriptions } from "@/db/schema";
 import { applyRenewal } from "@/lib/account/renewal";
 import { audit } from "@/lib/audit";
 import { now, shopDay } from "@/lib/clock";
@@ -40,6 +40,11 @@ export async function endPlans(at: Date, database: Database = db()): Promise<num
 
 type Renewal = "renewed" | "failed" | "unanswered" | "none";
 
+async function refusals(id: string, since: Date, database: Database): Promise<number> {
+  const [row] = await database.select({ n: countDistinct(sql`${auditLog.data} ->> 'paymentId'`) }).from(auditLog).where(and(eq(auditLog.entityId, id), eq(auditLog.action, "plan.renewal_failed"), sql`${auditLog.data} ->> 'month' = ${since.toISOString()}`));
+  return row?.n ?? 0;
+}
+
 /** Thrown inside the payment: the member changed, paused or cancelled the plan since we read it. */
 class NotDue extends Error {}
 
@@ -60,7 +65,8 @@ export async function renewPlan(id: string, at: Date, database: Database = db())
   // A try without an answer is asked again with its own key. Only a refused one gets a new key, once a day.
   const open = tries.find((one) => one.status === "started");
   const today = `${prefix}${shopDay(at)}`;
-  if (!open && (tries.filter((one) => one.status === "failed").length >= RENEWAL_TRIES || tries.some((one) => one.key === today))) return "none";
+  // Only refused payments count, each once. A day on which the payment service was away is not a try.
+  if (!open && (tries.some((one) => one.key === today) || (await refusals(id, end, database)) >= RENEWAL_TRIES)) return "none";
 
   const key = open?.key ?? today;
   let charge: PaidResult<void>;
@@ -75,7 +81,7 @@ export async function renewPlan(id: string, at: Date, database: Database = db())
   }
   if (charge.ok) return charge.replayed ? "none" : "renewed";
   if (charge.paymentId === null) return "unanswered";
-  await audit(database, { actorId: null, action: "plan.renewal_failed", entity: "subscription", entityId: id, data: { error: charge.error.slice(0, 200) } });
+  await audit(database, { actorId: null, action: "plan.renewal_failed", entity: "subscription", entityId: id, data: { month: end.toISOString(), paymentId: charge.paymentId, error: charge.error.slice(0, 200) } });
   return "failed";
 }
 

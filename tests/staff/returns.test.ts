@@ -151,16 +151,35 @@ test("two runs on one day, also at the same moment, do nothing twice", async () 
   }
 });
 
-test("a job that was down for weeks sends the notice first and never skips to the charge", async () => {
+test("a job that was down for weeks: the overdue email first, a day later the notice, a day later the charge", async () => {
+  for (const [day, kind, count] of [[65, "purchase_notice", 2], [28, "label_fee_notice", 1]] as const) {
+    await emptyEverything();
+    const { member } = await outBox();
+    for (const again of [day, day]) {
+      const first = await runOnDay(again);
+      assert.deepEqual([first.purchases, first.labelFees, first.charged], [0, 0, 0]);
+    }
+    assert.deepEqual(await kinds(member.id), ["return_overdue"]);
+    assert.deepEqual(await feesOf(member.id), []);
+    assert.equal((await runOnDay(day + 1)).charged, 0);
+    assert.deepEqual(await kinds(member.id), ["return_overdue", kind]);
+    assert.equal((await runOnDay(day + 2)).charged, count);
+  }
+});
+
+test("a reminder that never left the site does not count as a first email", async () => {
   const { member } = await outBox();
-  const run = await runOnDay(65);
-  assert.deepEqual([run.purchases, run.charged], [1, 0]);
-  assert.deepEqual(await kinds(member.id), ["purchase_notice"]);
-  assert.equal((await runOnDay(66)).charged, 2);
+  await runOnDay(16);
+  await db().update(emailOutbox).set({ status: "failed" }).where(eq(emailOutbox.kind, "return_reminder"));
+  assert.equal((await runOnDay(28)).overdue, 1);
+  await db().update(emailOutbox).set({ status: "failed" }).where(eq(emailOutbox.kind, "return_overdue"));
+  await runOnDay(29);
+  assert.deepEqual(await feesOf(member.id), [], "staff see the failed emails first");
 });
 
 test("a USPS scan before the charge waives it, and the rules stop", async () => {
   const { staff, member, box } = await outBox();
+  await runOnDay(16);
   await runOnDay(28);
   const scan = await returnScanned(staff, { boxId: box.id });
   assert.ok(scan.ok);
@@ -168,11 +187,12 @@ test("a USPS scan before the charge waives it, and the rules stop", async () => 
   for (const day of [29, 35, 60, 61, 90]) await runOnDay(day);
   assert.equal((await feesOf(member.id))[0]!.status, "waived");
   assert.deepEqual(await paymentsOf(member.id), []);
-  assert.deepEqual(await kinds(member.id), ["label_fee_notice"]);
+  assert.deepEqual(await kinds(member.id), ["return_reminder", "label_fee_notice"]);
 });
 
 test("a disc that arrives between the notice and the charge is not charged", async () => {
   const { staff, member, box } = await outBox();
+  await runOnDay(16);
   await runOnDay(60);
   assert.ok((await checkInDisc(staff, { code: box.lines[0]!.code, condition: "ok" })).ok);
   await runOnDay(61);
@@ -186,6 +206,7 @@ test("a return scanned but not here by day 60 is left to staff, who can then cha
   setClockForTests("2027-03-05T16:00:00Z");
   await returnScanned(staff, { boxId: box.id, day: "2027-03-02" });
   assert.ok(!(await chargeMissingDiscs(staff, box.id)).ok, "too early");
+  await runOnDay(16);
   await runOnDay(61);
   assert.deepEqual(await feesOf(member.id), []);
   assert.ok((await chargeMissingDiscs(staff, box.id)).ok);
@@ -201,6 +222,7 @@ test("a return scanned but not here by day 60 is left to staff, who can then cha
 
 test("fees waived by a scan can be opened again by staff when nothing arrives", async () => {
   const { staff, member, box } = await outBox();
+  await runOnDay(16);
   await runOnDay(60);
   await returnScanned(staff, { boxId: box.id });
   assert.deepEqual((await feesOf(member.id)).map((fee) => fee.status), ["waived", "waived"]);
@@ -216,6 +238,7 @@ test("fees waived by a scan can be opened again by staff when nothing arrives", 
 
 test("discs that were charged are the member's: a late return is not checked in silently", async () => {
   const { staff, box } = await outBox();
+  await runOnDay(16);
   await runOnDay(60);
   await runOnDay(61);
   const late = await checkInDisc(staff, { code: box.lines[0]!.code, condition: "ok" });
@@ -226,6 +249,7 @@ test("discs that were charged are the member's: a late return is not checked in 
 
 test("a charge needs its email: not sent on the live site means no charge", async () => {
   const { staff, member } = await outBox();
+  await runOnDay(16);
   await runOnDay(28);
   const [fee] = await feesOf(member.id);
   await db().update(emailOutbox).set({ status: "failed" }).where(eq(emailOutbox.kind, "label_fee_notice"));
@@ -256,6 +280,7 @@ function stripeSays(...answers: boolean[]) {
 
 test("a failed charge stays for staff: the job does not repeat it, a retry is the same debt", async () => {
   const { staff, member } = await outBox();
+  await runOnDay(16);
   await runOnDay(28);
   const keys = stripeSays(false, false, true);
   assert.equal((await runOnDay(29)).chargesFailed, 1);
@@ -276,6 +301,7 @@ test("two retries at the same moment charge once", async () => {
   const second = secondDatabase();
   try {
     const { staff, member } = await outBox();
+  await runOnDay(16);
     await runOnDay(28);
     stripeSays(false);
     await runOnDay(29);
@@ -291,6 +317,7 @@ test("two retries at the same moment charge once", async () => {
 
 test("staff waive with a reason, once, and never after the charge", async () => {
   const { staff, member } = await outBox();
+  await runOnDay(16);
   await runOnDay(28);
   const [fee] = await feesOf(member.id);
   assert.ok(!(await waiveFee(staff, { feeId: fee!.id, reason: " " })).ok);

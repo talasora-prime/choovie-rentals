@@ -20,15 +20,8 @@ const FORBIDDEN: [string, RegExp][] = [
 
 /** Old files of other lanes, not replaced yet. Delete a line when its file is gone or clean. This list must end empty. */
 const WAITING = [
-  "src/app/page.tsx",
-  "src/app/product/[slug]/page.tsx",
   "src/components/cart/CartReview.tsx",
   "src/components/cart/CheckoutForm.tsx",
-  "src/components/catalog/MovieBrowser.tsx",
-  "src/components/home/HomeFaq.tsx",
-  "src/components/home/HomePage.tsx",
-  "src/components/shows/ShowsCatalog.tsx",
-  "src/components/title/TitleActions.tsx",
   "src/lib/catalog-demo-data.ts",
   "src/lib/catalog.ts",
 ];
