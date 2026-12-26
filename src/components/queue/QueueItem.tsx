@@ -5,7 +5,6 @@ import Link from "next/link";
 import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
 import { FormatMark, Poster } from "@/components/ui";
 import { longDay } from "@/components/account/format";
-import { FORMAT_LABEL } from "@/lib/catalog/types";
 import { discName, type DiscView } from "@/lib/queue/disc-view";
 import type { QueueRow } from "@/lib/queue/sections";
 
@@ -43,7 +42,7 @@ export function QueueItem({ row, total, style, dragged, onGrip, onMove, onTop, o
         <Link href={`/product/${disc.slug}`} prefetch={false}>{disc.name}</Link>
         <p>
           {onFormat ? (
-            <button type="button" className="qb-format" onClick={onFormat} aria-label={`${name}: ${FORMAT_LABEL[disc.format]}. Change format`}><FormatMark format={disc.format} />Change<ChevronDown aria-hidden="true" size={16} /></button>
+            <button type="button" className="qb-format" onClick={onFormat}><FormatMark format={disc.format} /> Change{" "}<span className="sr-only">format of {name}</span><ChevronDown aria-hidden="true" size={16} /></button>
           ) : <FormatMark format={disc.format} />}
           {disc.discLabel ? <span>{disc.discLabel}</span> : null}
         </p>

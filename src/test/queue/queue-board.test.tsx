@@ -73,18 +73,18 @@ describe("the Movie Queue", () => {
     const formats = { "film-2": [{ discId: "uhd2", format: "4K UHD" as const, inStock: true }, { discId: "d2", format: "DVD" as const, inStock: true }, { discId: "blu2", format: "Blu-Ray" as const, inStock: false }], "film-1": [{ discId: "d1", format: "4K UHD" as const, inStock: true }] };
     show([disc(1), disc(2, { format: "DVD" }), ...many(6, 3)], { formats });
     expect(screen.getAllByRole("button", { name: /Change format/ }), "one format: nothing to change").toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Film 2: DVD. Change format" }));
+    fireEvent.click(screen.getByRole("button", { name: "DVD Change format of Film 2" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Film 2: which format?" }));
     expect(dialog.getAllByRole("listitem").map((row) => row.textContent)).toEqual([expect.stringMatching(/On the shelf. Needs a 4K player.*Choose/), expect.stringMatching(/In your queue/), expect.stringMatching(/All copies are out.*Choose/)]);
     fireEvent.click(dialog.getByRole("button", { name: "Choose 4K UHD" }));
     expect(await screen.findByText("Film 2 is now in your queue on 4K UHD. 4K UHD needs a 4K player")).toBeTruthy();
     expect(swapped).toHaveBeenCalledWith("d2", "uhd2");
     expect(order().slice(0, 3)).toEqual(["Film 1", "Film 2", "Film 3"]);
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Film 2: 4K UHD. Change format");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "4K UHD Change format of Film 2" }));
     expect(document.cookie).toContain("choovie-format=4k");
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(swapped).toHaveBeenLastCalledWith("uhd2", "d2"));
-    expect(await screen.findByRole("button", { name: "Film 2: DVD. Change format" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "DVD Change format of Film 2" })).toBeTruthy();
     expect(document.cookie).not.toContain("choovie-format=4k");
   });
 
