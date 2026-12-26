@@ -2,6 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { db, type DbOrTx } from "@/db";
 import { addresses } from "@/db/schema";
 import { now } from "@/lib/clock";
+import { cleanText } from "@/lib/text";
 import { isState } from "./states";
 
 export type AddressKind = "billing" | "shipping";
@@ -11,7 +12,7 @@ export type AddressRecord = Omit<AddressInput, "line2" | "country" | "phone"> & 
 export type AddressErrors = Partial<Record<keyof AddressInput, string>>;
 export type AddressCheck = { ok: true; value: AddressInput } | { ok: false; error: string; errors: AddressErrors };
 
-const text = (value: unknown) => (typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "");
+const text = (value: unknown) => cleanText(value).replace(/\s+/g, " ");
 
 /** One check for the account and the checkout. Every wrong field gets its own message. */
 export function parseAddress(input: unknown): AddressCheck {

@@ -5,12 +5,16 @@ import { db, type DbOrTx, type Tx } from "@/db";
 import { plans as planRows, subscriptions, users } from "@/db/schema";
 import { now } from "@/lib/clock";
 import { queueEmail } from "@/lib/outbox";
-import { gatewayName, payFor, type Charge, type Refused } from "@/lib/payments";
+import { gatewayName, NO_ANSWER, NoAnswer, payFor, type Charge, type Refused } from "@/lib/payments";
 import { checkDiscount, firstMonthCents, redeemDiscount } from "@/lib/payments/discounts";
 import { planBySlug, type Plan } from "@/lib/plans";
 import { lockMember } from "@/lib/rentals/lock";
 import { readLiveSubscription, type LiveSubscription } from "@/lib/rentals/state";
 import type { EmailKind } from "@/lib/rentals/types";
+import { monthIsOver, nextMonth } from "./period";
+import { applyRenewal, findUnpaidMonth } from "./renewal";
+
+export { nextMonth };
 
 export type PlanResult =
   | { ok: true; message: string }
@@ -18,16 +22,6 @@ export type PlanResult =
 
 /** Thrown inside a transaction to undo it. The message is for the member. */
 export class PlanError extends Error {}
-
-/** The same day next month, or that month's last day. */
-export function nextMonth(from: Date): Date {
-  const next = new Date(from);
-  next.setUTCMonth(next.getUTCMonth() + 1);
-  if (next.getUTCDate() !== from.getUTCDate()) next.setUTCDate(0);
-  return next;
-}
-
-export const monthIsOver = (live: Pick<LiveSubscription, "periodEnd">) => Boolean(live.periodEnd && live.periodEnd <= now());
 
 /** Start a plan. The browser sends a plan name and perhaps a code; every amount comes from here. */
 export async function startPlan(memberId: string, planSlug: unknown, code: string | null): Promise<PlanResult> {
@@ -69,8 +63,28 @@ export async function resumePlan(memberId: string): Promise<PlanResult> {
     if (live?.status === "paused" && monthIsOver(live)) {
       return payForPlan(newMonth(memberId, live, live.plan, `${live.plan.name}, new month`), "Your plan is active again. A new month started today.");
     }
+    if (live?.status === "active" && (await findUnpaidMonth(memberId))) return payUnpaid(memberId);
     return changeRow(memberId, () => ({ status: "active" }), "Your plan is active again.");
   });
+}
+
+/** Pay a month whose renewal failed. It uses the key of the last try, so the daily job can't take it a second time. */
+export async function payUnpaidMonth(memberId: string): Promise<PlanResult> {
+  return attempt(() => payUnpaid(memberId));
+}
+
+async function payUnpaid(memberId: string): Promise<PlanResult> {
+  const unpaid = await findUnpaidMonth(memberId);
+  if (!unpaid) return yes("Your plan is paid.");
+  const { charge, live } = unpaid;
+  const result = await payFor(
+    charge,
+    async (tx) => {
+      if (!(await applyRenewal(tx, memberId, charge.idempotencyKey))) throw new PlanError("Your plan just changed. Check it before you pay.");
+    },
+    { present: true },
+  );
+  return result.ok ? yes(`Your ${live.plan.name} month is paid.`) : result;
 }
 
 export async function pausePlan(memberId: string): Promise<PlanResult> {
@@ -102,10 +116,12 @@ function newMonth(memberId: string, live: LiveSubscription, plan: Plan, descript
     memberId,
     amountCents: plan.priceCents,
     description,
-    idempotencyKey: `plan:month:${live.id}:${plan.slug}:${live.periodStart?.toISOString() ?? "first"}`,
-    details: { action: "month", plan: plan.slug, subscription: live.id },
+    idempotencyKey: `plan:month:${live.id}:${plan.slug}:${periodKey(live)}`,
+    details: { action: "month", plan: plan.slug, subscription: live.id, from: periodKey(live) },
   };
 }
+
+const periodKey = (live: LiveSubscription) => live.periodStart?.toISOString() ?? "first";
 
 async function payForPlan(charge: PlanCharge, done: string): Promise<PlanResult> {
   const { finishOtherPlanPayments } = await import("@/lib/payments/open");
@@ -113,7 +129,16 @@ async function payForPlan(charge: PlanCharge, done: string): Promise<PlanResult>
     return no("An earlier payment just went through, so your plan has changed. Check it before you change it again.");
   }
   const { memberId, amountCents, details } = charge;
-  const result = await payFor({ ...charge, purpose: "subscription" }, (tx, paid) => applyPaidPlan(tx, memberId, details, amountCents, paid), { present: true });
+  const apply = (tx: Tx, paid: boolean) => applyPaidPlan(tx, memberId, details, amountCents, paid);
+  // A code for a free month: nothing to pay, so no payment.
+  if (amountCents === 0) {
+    await db().transaction(async (tx) => {
+      await lockMember(tx, memberId);
+      await apply(tx, false);
+    });
+    return yes(done);
+  }
+  const result = await payFor({ ...charge, purpose: "subscription" }, apply, { present: true });
   return result.ok ? yes(done) : result;
 }
 
@@ -134,6 +159,8 @@ export async function applyPaidPlan(tx: Tx, memberId: string, details: Record<st
     return planEmail(tx, "subscription_started", memberId, plan, amountCents, period.currentPeriodEnd, row!.id);
   }
   if (!live || live.id !== details.subscription) throw new PlanError("You have no plan right now.");
+  // Two tabs, or the daily job, may have started a new month while this one waited for its turn.
+  if (periodKey(live) !== details.from) throw new PlanError("Your plan just changed. Check it before you change it again.");
   await tx.update(subscriptions).set({ planId, gateway: gatewayName(), status: "active", cancelAtPeriodEnd: false, ...period }).where(eq(subscriptions.id, live.id));
   await planEmail(tx, live.plan.slug === plan.slug ? "subscription_started" : "subscription_changed", memberId, plan, amountCents, period.currentPeriodEnd, live.id);
 }
@@ -191,6 +218,7 @@ async function attempt(work: () => Promise<PlanResult>): Promise<PlanResult> {
     return await work();
   } catch (error) {
     if (error instanceof PlanError) return no(error.message);
+    if (error instanceof NoAnswer) return { ok: false, error: NO_ANSWER, reason: "no_answer" };
     throw error;
   }
 }

@@ -97,7 +97,8 @@ class NotPaid extends Error {
     super(answer.state);
   }
 }
-class NoAnswer extends Error {}
+/** We don't know what happened. Nothing changed on our side, and the same key may be tried again. */
+export class NoAnswer extends Error {}
 
 /**
  * Make a change that costs money: the change and its payment both happen, once, or neither does.
