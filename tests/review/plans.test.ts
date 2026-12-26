@@ -327,7 +327,7 @@ for (const cards of [false, true]) {
   });
 }
 
-test("FINDING: Stripe is away for five days, that counts as four declined tries, and the plan never renews by itself again", { todo: "open finding" }, async () => {
+test("FINDING: Stripe is away for five days, that counts as four declined tries, and the plan never renews by itself again", async () => {
   const [stand, member] = [stripeStandIn(), await person()];
   await due(member.id);
   stand.mode = "unreachable";

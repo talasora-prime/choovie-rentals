@@ -1,4 +1,6 @@
 // Independent review: the return rules and fees against a clock, a flaky payment service and people who act at the wrong moment.
+import { db } from "../../src/db";
+import { emailOutbox } from "../../src/db/schema";
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, test } from "node:test";
 import { setClockForTests, shopDayAfter } from "../../src/lib/clock";
@@ -30,6 +32,7 @@ async function out(discs?: TestDisc[][]) {
 }
 test("no charge is ever closer than 24 hours to its notice, at any hour the job runs", async () => {
   const { member } = await out();
+  await runOn(16);
   await runOn(28, "16:00:00");
   for (const time of ["16:00:01", "20:00:00"]) assert.equal((await runOn(28, time)).charged, 0);
   assert.equal((await runOn(29, "15:59:59")).charged, 0);
@@ -45,6 +48,7 @@ test("rules for one box from two processes at the same moment: one notice", asyn
     for (const day of [16, 22, 28, 60]) {
       clockTo(day);
       await Promise.all([applyReturnRules(box.id), applyReturnRules(box.id, second.database), applyReturnRules(box.id)]);
+      await db().update(emailOutbox).set({ status: "sent" }); // a fee needs an email that left on an earlier day
     }
     assert.deepEqual((await mailsOf(member.id)).map((one) => one.kind), ["return_reminder", "return_overdue", "label_fee_notice", "purchase_notice"]);
     assert.equal((await feesOf(member.id)).length, 3);
@@ -55,6 +59,7 @@ test("a scan and the charge at the same moment: either waived and unpaid, or cha
   for (let round = 0; round < 10; round += 1) {
     await emptyEverything();
     const { staff, member, box } = await out();
+    await runOn(16);
     await runOn(28);
     clockTo(29, "17:00:00");
     const [fee] = await feesOf(member.id);
@@ -68,6 +73,7 @@ test("a scan and the charge at the same moment: either waived and unpaid, or cha
 
 test("one disc comes back and one does not: the job never charges the missing one alone", async () => {
   const { staff, member, box } = await out();
+  await runOn(16);
   await runOn(28);
   assert.ok((await checkInDisc(staff, { code: box.lines[0]!.code, condition: "ok" })).ok);
   for (const day of [29, 60, 61, 90]) assert.equal((await runOn(day)).charged, 0);
@@ -80,6 +86,7 @@ test("one disc comes back and one does not: the job never charges the missing on
 test("a payment that never reached Stripe is not sent the next day when the discs are back", async () => {
   const stripe = stripeStandIn();
   const { staff, member, box } = await out();
+  await runOn(16);
   await runOn(60);
   stripe.mode = "unreachable";
   assert.equal((await runOn(61)).unanswered, 2);
@@ -96,6 +103,7 @@ test("a payment that never reached Stripe is not sent the next day when the disc
 test("a payment that never reached Stripe is not sent the next day when USPS scanned the return", async () => {
   const stripe = stripeStandIn();
   const { staff, box } = await out();
+  await runOn(16);
   await runOn(28);
   stripe.mode = "unreachable";
   await runOn(29);
@@ -108,6 +116,7 @@ test("a payment that never reached Stripe is not sent the next day when USPS sca
 test("a label fee is paid but the answer is lost: the next run finds the payment and does not charge again", async () => {
   const stand = stripeStandIn();
   const { member } = await out();
+  await runOn(16);
   await runOn(28);
   stand.mode = "answer lost";
   await runOn(29);
@@ -117,7 +126,7 @@ test("a label fee is paid but the answer is lost: the next run finds the payment
   assert.equal((await feesOf(member.id))[0]!.status, "charged");
 });
 
-test("FINDING: the job was down from day 15 to day 27: the first thing the member hears is a fee", { todo: "for the owner to decide" }, async () => {
+test("FINDING: the job was down from day 15 to day 27: the first thing the member hears is a fee", async () => {
   const { member } = await out();
   await runOn(28);
   const kinds = (await mailsOf(member.id)).map((one) => one.kind);
@@ -129,6 +138,7 @@ test("the money was taken, the answer got lost, and then the disc comes back or 
     await emptyEverything();
     const stand = stripeStandIn();
     const { staff, member, box } = await out([[await disc("Alien", { cost: 2999 })]]);
+    await runOn(16);
     await runOn(60);
     stand.mode = "answer lost";
     await runOn(61);
@@ -149,6 +159,7 @@ test("staff press Retry five times while the job runs and the disc is checked in
     await emptyEverything();
     const stand = stripeStandIn();
     const { staff, member, box } = await out([[await disc("Alien", { cost: 2999 })]]);
+    await runOn(16);
     await runOn(60);
     stand.mode = "declined";
     await runOn(61);
