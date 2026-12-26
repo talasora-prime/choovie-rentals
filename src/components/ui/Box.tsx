@@ -28,7 +28,7 @@ export function BoxTray({ orders, label, onEmptyHref }: { orders: BoxOrderView[]
               <ol className="ui-box-slots" data-size={order.size}>
                 {order.discs.map((disc) => (
                   <li key={disc.key} className="ui-box-disc" title={disc.name}>
-                    <Poster posterKey={disc.posterKey} color={disc.posterColor} alt={disc.name} sizes="(max-width: 800px) 22vw, 110px" />
+                    <Poster posterKey={disc.posterKey} color={disc.posterColor} alt={disc.name} sizes="(max-width: 899px) 13vw, 110px" />
                   </li>
                 ))}
                 {Array.from({ length: Math.max(0, order.size - order.discs.length) }, (_, index) => (

@@ -123,6 +123,19 @@ test("a title page: choose a format, watch the trailer only when asked", async (
   await expect(trailer).toBeFocused();
 });
 
+test("on a phone the format list and the bar at the bottom always agree", async ({ page }) => {
+  test.skip(!isPhone(page), "the bar is only on small screens");
+  await page.goto("/product/interstellar");
+  const bar = page.getByRole("combobox", { name: "Format" });
+  const list = page.getByRole("group", { name: "Choose a format" });
+  await expect(bar).toHaveValue("4K UHD");
+  await expect(list.getByRole("radio", { name: /4K UHD/ })).toBeChecked();
+  await list.getByText("Blu-ray", { exact: true }).click();
+  await expect(bar).toHaveValue("Blu-Ray");
+  await bar.selectOption("4K UHD");
+  await expect(list.getByRole("radio", { name: /4K UHD/ })).toBeChecked();
+});
+
 test("the keyboard reaches the content in one step", async ({ page, browserName }) => {
   test.skip(browserName === "webkit", "Safari skips links with Tab unless a person turns that on");
   await page.goto("/");

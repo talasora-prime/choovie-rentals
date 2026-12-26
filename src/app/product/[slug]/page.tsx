@@ -106,11 +106,14 @@ function Beside({ label, discs }: { label: string; discs: TitleCard[] }) {
   );
 }
 
+/** Dimmed behind the text: on a phone the small file is enough. */
+const BACKDROP_SIZES = "(max-width: 899px) 210px, 100vw";
+
 function Backdrop({ id }: { id: string }) {
   return (
     <picture className="title-backdrop" aria-hidden="true">
-      <source type="image/avif" srcSet={backdropSrcSet(id, "avif")} sizes="100vw" />
-      <img src={backdropUrl(id, 1280)} srcSet={backdropSrcSet(id, "webp")} sizes="100vw" alt="" width={1280} height={720} fetchPriority="low" decoding="async" />
+      <source type="image/avif" srcSet={backdropSrcSet(id, "avif")} sizes={BACKDROP_SIZES} />
+      <img src={backdropUrl(id, 1280)} srcSet={backdropSrcSet(id, "webp")} sizes={BACKDROP_SIZES} alt="" width={1280} height={720} fetchPriority="low" decoding="async" />
     </picture>
   );
 }

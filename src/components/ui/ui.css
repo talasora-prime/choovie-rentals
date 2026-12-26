@@ -72,6 +72,7 @@
   .ui-card-facts > span:last-child:not(.ui-format) { margin-left: 4px; }
   .ui-card-note { margin-top: 5px; font-size: 15px; line-height: 1.35; color: var(--color-warn); }
   .ui-card-soon { color: var(--color-soft); }
+  /* Top right: over our 528 posters this corner is the calmer one, titles stand mostly at the bottom. */
   .ui-card-action { position: absolute; z-index: 1; top: 3px; right: 3px; }
   /* A 44px target with a smaller mark, so the poster stays the picture. */
   .ui-card-action > button { position: relative; isolation: isolate; background: none !important; }

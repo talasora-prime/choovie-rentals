@@ -70,7 +70,7 @@ export function SeasonSet({ season, discs, priority }: { season: string; discs: 
   return (
     <article className="season">
       <div className="season-set" aria-hidden="true">
-        <Poster posterKey={first.posterKey} color={first.posterColor} alt="" sizes="(max-width: 480px) 34vw, 170px" priority={priority} />
+        <Poster posterKey={first.posterKey} color={first.posterColor} alt="" sizes="(max-width: 899px) 115px, 152px" priority={priority} />
         {discs.slice(0, 6).map((disc) => <Spine key={disc.slug} name={splitDiscLabel(disc.discLabel).disc || disc.name} format={disc.discs[0]?.format ?? "Blu-Ray"} color={disc.posterColor} />)}
       </div>
       <div className="season-text">
