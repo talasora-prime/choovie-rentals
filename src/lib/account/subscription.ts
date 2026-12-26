@@ -1,249 +1,196 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
-import { db } from "@/db";
-import { plans as planTable, subscriptions, users } from "@/db/schema";
-import { planBySlug, type Plan, type PlanSlug } from "@/lib/plans";
-import { stripeNotConfiguredMessage } from "./stripe-billing";
+// Starting and changing a plan. We keep the months ourselves: a plan is a row with a period, paid through payFor.
+// Every change happens under the member lock, so a double click changes a plan once.
+import { count, eq } from "drizzle-orm";
+import { db, type DbOrTx, type Tx } from "@/db";
+import { plans as planRows, subscriptions, users } from "@/db/schema";
+import { now } from "@/lib/clock";
+import { queueEmail } from "@/lib/outbox";
+import { gatewayName, payFor, type Charge, type Refused } from "@/lib/payments";
+import { checkDiscount, firstMonthCents, redeemDiscount } from "@/lib/payments/discounts";
+import { planBySlug, type Plan } from "@/lib/plans";
+import { lockMember } from "@/lib/rentals/lock";
+import { readLiveSubscription, type LiveSubscription } from "@/lib/rentals/state";
+import type { EmailKind } from "@/lib/rentals/types";
 
-const PRICE_FIELDS = ["price", "priceCents", "amount", "unitAmount", "unit_amount", "priceId", "stripePriceId"] as const;
+export type PlanResult =
+  | { ok: true; message: string }
+  | { ok: false; error: string; reason?: Refused["reason"]; /** For the bank's confirmation in the browser. */ clientSecret?: string };
 
-export type MemberBilling = {
-  configured: boolean;
-  changePrice(input: { stripeSubscriptionId: string; priceId: string }): Promise<{ currentPeriodEnd: Date | null }>;
-  pause(stripeSubscriptionId: string): Promise<{ currentPeriodEnd: Date | null }>;
-  cancel(stripeSubscriptionId: string): Promise<{ currentPeriodEnd: Date | null }>;
-};
+/** Thrown inside a transaction to undo it. The message is for the member. */
+export class PlanError extends Error {}
 
-export type PlanActionResult = { ok: true; message: string } | { ok: false; error: string };
-
-type CurrentSubscription = {
-  id: string;
-  userId: string;
-  status: "active" | "paused" | "cancelled";
-  stripeSubscriptionId: string | null;
-  planSlug: string;
-};
-
-function asRecord(body: unknown): Record<string, unknown> | null {
-  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
-  return body as Record<string, unknown>;
+/** The same day next month, or that month's last day. */
+export function nextMonth(from: Date): Date {
+  const next = new Date(from);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  if (next.getUTCDate() !== from.getUTCDate()) next.setUTCDate(0);
+  return next;
 }
 
-export function rejectBrowserPlanOverrides(body: Record<string, unknown>): string | null {
-  if ("userId" in body || "memberId" in body) return "The member is taken from the session.";
-  for (const field of PRICE_FIELDS) {
-    if (field in body) return "A price sent by the browser is not accepted.";
+export const monthIsOver = (live: Pick<LiveSubscription, "periodEnd">) => Boolean(live.periodEnd && live.periodEnd <= now());
+
+/** Start a plan. The browser sends a plan name and perhaps a code; every amount comes from here. */
+export async function startPlan(memberId: string, planSlug: unknown, code: string | null): Promise<PlanResult> {
+  const plan = planBySlug(planSlug);
+  if (!plan) return no("Choose one of the three plans.");
+  return attempt(async () => {
+    const live = await livePlan(db(), memberId);
+    if (live) return live.plan.slug === plan.slug ? yes(`${plan.name} is active.`) : no(`You are on ${live.plan.name}. Change your plan in My Account.`);
+    const checked = code ? await checkDiscount(code, memberId) : null;
+    if (checked && !checked.ok) return no(checked.error);
+    const amountCents = firstMonthCents(plan, checked?.discount ?? null);
+    const [plansBefore] = await db().select({ n: count() }).from(subscriptions).where(eq(subscriptions.userId, memberId));
+    return payForPlan({
+      memberId,
+      amountCents,
+      description: `${plan.name}, first month`,
+      idempotencyKey: `plan:start:${memberId}:${plansBefore!.n}:${plan.slug}:${amountCents}`,
+      details: { action: "start", plan: plan.slug, code: checked?.discount.code ?? "" },
+    }, `${plan.name} is active.`);
+  });
+}
+
+/** The full new price now. A new month starts, and orders count from this moment. */
+export async function changePlan(memberId: string, planSlug: unknown): Promise<PlanResult> {
+  const plan = planBySlug(planSlug);
+  if (!plan) return no("Choose one of the three plans.");
+  return attempt(async () => {
+    const live = await livePlan(db(), memberId);
+    if (!live) return no("You have no plan right now.");
+    if (live.plan.slug === plan.slug) return yes(`You are on ${plan.name}.`);
+    return payForPlan(newMonth(memberId, live, plan, `Change to ${plan.name}`), `You are on ${plan.name} now. Your new month started today.`);
+  });
+}
+
+/** Within the paid month a pause costs nothing to end. After it, the next month is paid and starts now. */
+export async function resumePlan(memberId: string): Promise<PlanResult> {
+  return attempt(async () => {
+    const live = await livePlan(db(), memberId);
+    if (live?.status === "paused" && monthIsOver(live)) {
+      return payForPlan(newMonth(memberId, live, live.plan, `${live.plan.name}, new month`), "Your plan is active again. A new month started today.");
+    }
+    return changeRow(memberId, () => ({ status: "active" }), "Your plan is active again.");
+  });
+}
+
+export async function pausePlan(memberId: string): Promise<PlanResult> {
+  return attempt(() => changeRow(memberId, () => ({ status: "paused" }), "Your plan is paused. You keep your queue."));
+}
+
+/** Ends with the paid month. Until then nothing changes, and it can be undone. */
+export async function cancelPlan(memberId: string): Promise<PlanResult> {
+  return attempt(() =>
+    changeRow(
+      memberId,
+      async (live, tx) => {
+        if (!live.cancelAtPeriodEnd) await planEmail(tx, "subscription_ending", memberId, live.plan, 0, live.periodEnd ?? now(), live.id);
+        return monthIsOver(live) ? { cancelAtPeriodEnd: true, status: "cancelled" } : { cancelAtPeriodEnd: true };
+      },
+      "Your plan ends with the month you paid for.",
+    ),
+  );
+}
+
+export async function keepPlan(memberId: string): Promise<PlanResult> {
+  return attempt(() => changeRow(memberId, () => ({ cancelAtPeriodEnd: false }), "Your plan goes on."));
+}
+
+type PlanCharge = Omit<Charge, "purpose"> & { details: Record<string, string> };
+
+function newMonth(memberId: string, live: LiveSubscription, plan: Plan, description: string): PlanCharge {
+  return {
+    memberId,
+    amountCents: plan.priceCents,
+    description,
+    idempotencyKey: `plan:month:${live.id}:${plan.slug}:${live.periodStart?.toISOString() ?? "first"}`,
+    details: { action: "month", plan: plan.slug, subscription: live.id },
+  };
+}
+
+async function payForPlan(charge: PlanCharge, done: string): Promise<PlanResult> {
+  const { finishOtherPlanPayments } = await import("@/lib/payments/open");
+  if (await finishOtherPlanPayments(charge.memberId, charge.idempotencyKey)) {
+    return no("An earlier payment just went through, so your plan has changed. Check it before you change it again.");
   }
+  const { memberId, amountCents, details } = charge;
+  const result = await payFor({ ...charge, purpose: "subscription" }, (tx, paid) => applyPaidPlan(tx, memberId, details, amountCents, paid), { present: true });
+  return result.ok ? yes(done) : result;
+}
+
+/** What a plan payment buys. Runs in the payment's transaction, now or when an interrupted payment is finished later. */
+export async function applyPaidPlan(tx: Tx, memberId: string, details: Record<string, string>, amountCents: number, paid: boolean): Promise<void> {
+  const plan = planBySlug(details.plan);
+  if (!plan) throw new PlanError("This plan doesn't exist.");
+  const live = await livePlan(tx, memberId);
+  const start = now();
+  const period = { currentPeriodStart: start, currentPeriodEnd: nextMonth(start), ordersCountedFrom: start };
+  const planId = await planRowId(tx, plan);
+
+  if (details.action === "start") {
+    if (live) throw new PlanError(`You are on ${live.plan.name} already.`);
+    // Codes were checked before paying. Only a payment that was already taken keeps a code that ran out since.
+    if (details.code && !(await useCode(tx, details.code, memberId)) && !paid) throw new PlanError("That code isn't valid anymore. Go on without it.");
+    const [row] = await tx.insert(subscriptions).values({ userId: memberId, planId, gateway: gatewayName(), createdAt: start, ...period }).returning({ id: subscriptions.id });
+    return planEmail(tx, "subscription_started", memberId, plan, amountCents, period.currentPeriodEnd, row!.id);
+  }
+  if (!live || live.id !== details.subscription) throw new PlanError("You have no plan right now.");
+  await tx.update(subscriptions).set({ planId, gateway: gatewayName(), status: "active", cancelAtPeriodEnd: false, ...period }).where(eq(subscriptions.id, live.id));
+  await planEmail(tx, live.plan.slug === plan.slug ? "subscription_started" : "subscription_changed", memberId, plan, amountCents, period.currentPeriodEnd, live.id);
+}
+
+async function useCode(tx: Tx, code: string, memberId: string): Promise<boolean> {
+  const checked = await checkDiscount(code, memberId, tx);
+  return checked.ok && redeemDiscount(tx, checked.discount, memberId);
+}
+
+/** The live plan. A cancelled one whose month is over has ended, also when the daily job has not come by yet. */
+async function livePlan(reader: DbOrTx, memberId: string): Promise<LiveSubscription | null> {
+  const live = await readLiveSubscription(memberId, reader);
+  if (!live?.cancelAtPeriodEnd || !monthIsOver(live)) return live;
+  await reader.update(subscriptions).set({ status: "cancelled" }).where(eq(subscriptions.id, live.id));
   return null;
 }
 
-export function contractStripePriceId(plan: Plan): string | null {
-  const value = process.env[plan.stripePriceEnv ?? ""]?.trim() ?? "";
-  if (!value.startsWith("price_")) return null;
-  return value;
+async function planRowId(tx: Tx, plan: Plan): Promise<string> {
+  const { slug, name, priceCents, discsPerMonth, atATime, ordersPerMonth, popular = false } = plan;
+  await tx.insert(planRows).values({ slug, name, priceCents, discsPerMonth, atATime, ordersPerMonth, popular }).onConflictDoNothing({ target: planRows.slug });
+  const [found] = await tx.select({ id: planRows.id }).from(planRows).where(eq(planRows.slug, slug)).limit(1);
+  return found!.id;
 }
 
-async function planRowId(slug: PlanSlug): Promise<string> {
-  const plan = planBySlug(slug);
-  if (!plan) throw new Error("That plan is not available.");
-  const [existing] = await db().select({ id: planTable.id }).from(planTable).where(eq(planTable.slug, slug)).limit(1);
-  if (existing) return existing.id;
-  const [created] = await db()
-    .insert(planTable)
-    .values({
-      slug: plan.slug,
-      name: plan.name,
-      priceCents: plan.priceCents,
-      discsPerMonth: plan.discsPerMonth,
-      atATime: plan.atATime,
-      ordersPerMonth: plan.ordersPerMonth,
-      popular: plan.popular ?? false,
-    })
-    .returning({ id: planTable.id });
-  return created.id;
+async function planEmail(tx: Tx, kind: Extract<EmailKind, `subscription_${string}`>, memberId: string, plan: Plan, amountCents: number, periodEnd: Date, subscriptionId: string): Promise<void> {
+  const [member] = await tx.select({ email: users.email }).from(users).where(eq(users.id, memberId)).limit(1);
+  await queueEmail(tx, {
+    kind,
+    to: member!.email,
+    memberId,
+    dedupeKey: `${kind}:${subscriptionId}:${plan.slug}:${periodEnd.toISOString()}`,
+    data: { planName: plan.name, amountCents, periodEnd: periodEnd.toISOString() },
+    at: now(),
+  });
 }
 
-async function ownCurrentSubscription(memberId: string): Promise<CurrentSubscription | null> {
-  const rows = await db()
-    .select({
-      id: subscriptions.id,
-      userId: subscriptions.userId,
-      status: subscriptions.status,
-      stripeSubscriptionId: subscriptions.stripeSubscriptionId,
-      planSlug: planTable.slug,
-    })
-    .from(subscriptions)
-    .innerJoin(planTable, eq(subscriptions.planId, planTable.id))
-    .where(and(eq(subscriptions.userId, memberId), inArray(subscriptions.status, ["active", "paused"])))
-    .orderBy(desc(subscriptions.currentPeriodEnd));
-  return rows[0] ?? null;
+type RowChange = Partial<typeof subscriptions.$inferInsert>;
+
+/** A change that costs nothing. */
+async function changeRow(memberId: string, change: (live: LiveSubscription, tx: Tx) => RowChange | Promise<RowChange>, done: string): Promise<PlanResult> {
+  return db().transaction(async (tx) => {
+    await lockMember(tx, memberId);
+    const live = await livePlan(tx, memberId);
+    if (!live) return no("You have no plan right now.");
+    await tx.update(subscriptions).set(await change(live, tx)).where(eq(subscriptions.id, live.id));
+    return yes(done);
+  });
 }
 
-async function writeSubscription(
-  memberId: string,
-  subscriptionId: string,
-  values: { planId?: string; status: "active" | "paused" | "cancelled"; currentPeriodEnd: Date | null },
-): Promise<void> {
-  await db()
-    .update(subscriptions)
-    .set(values)
-    .where(and(eq(subscriptions.id, subscriptionId), eq(subscriptions.userId, memberId)));
-}
+const yes = (message: string): PlanResult => ({ ok: true, message });
+const no = (error: string): PlanResult => ({ ok: false, error });
 
-function billingGate(row: CurrentSubscription, billing: MemberBilling): PlanActionResult | null {
-  if (!row.stripeSubscriptionId || !billing.configured) {
-    return { ok: false, error: stripeNotConfiguredMessage() };
-  }
-  return null;
-}
-
-export async function changeMemberPlan(memberId: string, body: unknown, billing: MemberBilling): Promise<PlanActionResult> {
-  const record = asRecord(body);
-  if (!record) return { ok: false, error: "Choose a plan." };
-  const rejected = rejectBrowserPlanOverrides(record);
-  if (rejected) return { ok: false, error: rejected };
-  const plan = planBySlug(record.plan);
-  if (!plan) return { ok: false, error: "That plan is not available." };
-  const current = await ownCurrentSubscription(memberId);
-  if (!current) return { ok: false, error: "There is no current plan to change." };
-  const blocked = billingGate(current, billing);
-  if (blocked) return blocked;
-  const priceId = contractStripePriceId(plan);
-  if (!priceId) return { ok: false, error: "The Stripe price for this plan is not configured. The external call did not run." };
+async function attempt(work: () => Promise<PlanResult>): Promise<PlanResult> {
   try {
-    const updated = await billing.changePrice({ stripeSubscriptionId: current.stripeSubscriptionId!, priceId });
-    await writeSubscription(memberId, current.id, {
-      planId: await planRowId(plan.slug),
-      status: "active",
-      currentPeriodEnd: updated.currentPeriodEnd,
-    });
-  } catch {
-    return { ok: false, error: "The plan change did not complete." };
+    return await work();
+  } catch (error) {
+    if (error instanceof PlanError) return no(error.message);
+    throw error;
   }
-  return { ok: true, message: `Your plan is now ${plan.name}.` };
-}
-
-export async function pauseMemberPlan(memberId: string, body: unknown, billing: MemberBilling): Promise<PlanActionResult> {
-  const record = asRecord(body) ?? {};
-  const rejected = rejectBrowserPlanOverrides(record);
-  if (rejected) return { ok: false, error: rejected };
-  const current = await ownCurrentSubscription(memberId);
-  if (!current) return { ok: false, error: "There is no current plan to pause." };
-  const blocked = billingGate(current, billing);
-  if (blocked) return blocked;
-  try {
-    const updated = await billing.pause(current.stripeSubscriptionId!);
-    await writeSubscription(memberId, current.id, { status: "paused", currentPeriodEnd: updated.currentPeriodEnd });
-  } catch {
-    return { ok: false, error: "The plan pause did not complete." };
-  }
-  return { ok: true, message: "Your plan is paused." };
-}
-
-export async function cancelMemberPlan(memberId: string, body: unknown, billing: MemberBilling): Promise<PlanActionResult> {
-  const record = asRecord(body) ?? {};
-  const rejected = rejectBrowserPlanOverrides(record);
-  if (rejected) return { ok: false, error: rejected };
-  const current = await ownCurrentSubscription(memberId);
-  if (!current) return { ok: false, error: "There is no current plan to cancel." };
-  const blocked = billingGate(current, billing);
-  if (blocked) return blocked;
-  try {
-    const updated = await billing.cancel(current.stripeSubscriptionId!);
-    await writeSubscription(memberId, current.id, { status: "cancelled", currentPeriodEnd: updated.currentPeriodEnd });
-  } catch {
-    return { ok: false, error: "The plan cancellation did not complete." };
-  }
-  return { ok: true, message: "Your plan is cancelled at the end of the current period." };
-}
-
-/**
- * Record a subscription Kyle's checkout already created. The price is read from
- * src/lib/plans.ts. This function does not accept a browser price.
- */
-export async function attachMemberSubscription(input: {
-  memberId: string;
-  planSlug: PlanSlug;
-  stripeCustomerId: string;
-  stripeSubscriptionId: string;
-  status?: "active" | "paused" | "cancelled";
-  currentPeriodEnd?: Date | null;
-}): Promise<{ subscriptionId: string }> {
-  const plan = planBySlug(input.planSlug);
-  if (!plan) throw new Error("That plan is not available.");
-  if (!input.stripeSubscriptionId.startsWith("sub_")) throw new Error("A Stripe subscription id is required.");
-  if (!input.stripeCustomerId.startsWith("cus_")) throw new Error("A Stripe customer id is required.");
-  const planId = await planRowId(plan.slug);
-  await db().update(users).set({ stripeCustomerId: input.stripeCustomerId, selectedPlanSlug: plan.slug }).where(eq(users.id, input.memberId));
-  const [row] = await db()
-    .insert(subscriptions)
-    .values({
-      userId: input.memberId,
-      planId,
-      status: input.status ?? "active",
-      stripeSubscriptionId: input.stripeSubscriptionId,
-      currentPeriodEnd: input.currentPeriodEnd ?? null,
-    })
-    .returning({ id: subscriptions.id });
-  return { subscriptionId: row.id };
-}
-
-export function slugForStripePrice(priceId: string | null): PlanSlug | null {
-  if (!priceId) return null;
-  const match = ["cinematic-gold", "masterpiece", "infinite"]
-    .map((slug) => planBySlug(slug))
-    .find((plan) => plan && contractStripePriceId(plan) === priceId);
-  return match?.slug ?? null;
-}
-
-export async function applyStripeSubscriptionEvent(event: {
-  type: string;
-  data: { object: Record<string, unknown> };
-}): Promise<{ updated: boolean }> {
-  if (event.type === "checkout.session.completed" || event.type === "customer.subscription.created") {
-    const object = event.data.object;
-    const metadata = object.metadata as Record<string, unknown> | undefined;
-    const memberId = typeof metadata?.memberId === "string" ? metadata.memberId : "";
-    const plan = planBySlug(metadata?.plan);
-    const stripeSubscriptionId = typeof object.subscription === "string" ? object.subscription : typeof object.id === "string" && object.id.startsWith("sub_") ? object.id : "";
-    const stripeCustomerId = typeof object.customer === "string" ? object.customer : "";
-    if (!memberId || !plan || !stripeSubscriptionId || !stripeCustomerId) return { updated: false };
-    await attachMemberSubscription({ memberId, planSlug: plan.slug, stripeCustomerId, stripeSubscriptionId, status: "active" });
-    return { updated: true };
-  }
-  const object = event.data.object;
-  const stripeSubscriptionId = typeof object.id === "string" ? object.id : "";
-  if (!stripeSubscriptionId) return { updated: false };
-  const [row] = await db()
-    .select({ id: subscriptions.id, userId: subscriptions.userId, planId: subscriptions.planId })
-    .from(subscriptions)
-    .where(eq(subscriptions.stripeSubscriptionId, stripeSubscriptionId))
-    .limit(1);
-  if (!row) return { updated: false };
-
-  const stripeStatus = typeof object.status === "string" ? object.status : "";
-  const paused = Boolean(object.pause_collection);
-  const cancelAtPeriodEnd = object.cancel_at_period_end === true;
-  // The account stores active, paused, or cancelled only. past_due, incomplete, and
-  // trialing stay active. cancel_at_period_end is stored as cancelled immediately.
-  // A failed invoice does not change this row; access after nonpayment is undecided.
-  let status: "active" | "paused" | "cancelled" = "active";
-  if (event.type === "customer.subscription.deleted" || stripeStatus === "canceled" || stripeStatus === "unpaid" || stripeStatus === "incomplete_expired" || cancelAtPeriodEnd) {
-    status = "cancelled";
-  } else if (paused || stripeStatus === "paused") {
-    status = "paused";
-  }
-
-  const items = object.items as { data?: { price?: { id?: string }; current_period_end?: number }[] } | undefined;
-  const first = items?.data?.[0];
-  const slug = slugForStripePrice(first?.price?.id ?? null);
-  const seconds = first?.current_period_end;
-  await db()
-    .update(subscriptions)
-    .set({
-      status,
-      planId: slug ? await planRowId(slug) : row.planId,
-      currentPeriodEnd: typeof seconds === "number" ? new Date(seconds * 1000) : undefined,
-    })
-    .where(and(eq(subscriptions.id, row.id), eq(subscriptions.userId, row.userId)));
-  return { updated: true };
 }

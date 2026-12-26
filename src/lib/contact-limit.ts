@@ -1,5 +1,5 @@
 // How often one visitor may use the contact form. In memory: enough for one app process.
-import { clientIp } from "@/lib/auth/rate-limit";
+import { clientIp } from "@/lib/client-ip";
 
 const MINUTE = 60_000;
 type Rule = { max: number; windowMs: number };
