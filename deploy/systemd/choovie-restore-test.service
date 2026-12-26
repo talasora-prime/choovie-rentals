@@ -1,0 +1,7 @@
+[Unit]
+Description=Choovie: weekly test that the newest backup can be restored
+After=docker.service network-online.target
+[Service]
+Type=oneshot
+ExecStart=/opt/choovie/current/deploy/restore-test.sh
+TimeoutStartSec=15min

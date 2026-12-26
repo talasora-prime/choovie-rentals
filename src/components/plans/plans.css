@@ -56,7 +56,7 @@
     .pl-plan .pl-order p { font-size: 20px; }
     .pl-plan .pl-spines { padding: 8px 3px 0; }
     .pl-plan .pl-spines i { height: 15px; }
-    .pl-plan .pl-spines b { display: block; flex: none; height: max-content; margin-block: auto 9px; max-height: calc(100% - 32px); writing-mode: vertical-rl; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; font: 600 clamp(10px, 0.86vw, 14px)/1 var(--ff-title), sans-serif; letter-spacing: 0.02em; }
+    .pl-plan .pl-spines b { display: block; flex: none; box-sizing: border-box; max-height: calc(100% - 20px); padding: 7px 0 4px; writing-mode: vertical-rl; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; font: 600 clamp(10px, 0.86vw, 14px)/1.5 var(--ff-title), sans-serif; letter-spacing: 0.02em; }
     .pl-plan h2 { grid-row: 3; margin-top: 24px; gap: 6px; }
     .pl-count { font-size: 30px; }
     .pl-count b { font-size: 76px; }

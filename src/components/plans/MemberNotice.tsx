@@ -1,12 +1,19 @@
 import { ButtonLink, Notice } from "@/components/ui";
-import type { LiveSubscription } from "@/lib/rentals/state";
-import type { Plan } from "@/lib/plans";
+import type { Visitor } from "@/app/subscribe/read";
+import { dollars } from "@/lib/plans";
 import { longDate, perMonth } from "./words";
 
 const manage = <ButtonLink href="/my-account/subscriptions" size="sm">Manage your plan</ButtonLink>;
 
 /** What a member sees above the plans: which one they have, and what happens next. */
-export function MemberNotice({ live, ended }: { live: LiveSubscription | null; ended: { plan: Plan; at: Date | null } | null }) {
+export function MemberNotice({ live, unpaid, ended }: Pick<Visitor, "live" | "unpaid" | "ended">) {
+  if (unpaid) {
+    return (
+      <Notice tone="bad" title="Your last payment didn't go through" action={<ButtonLink href="/my-account/subscriptions" size="sm">Pay in My Account</ButtonLink>}>
+        {unpaid.planName}, {dollars(unpaid.amountCents)}. You can place orders again when it is paid.
+      </Notice>
+    );
+  }
   if (live?.status === "paused") {
     return (
       <Notice tone="warn" title="Plan paused" action={<ButtonLink href="/my-account/subscriptions" size="sm">Resume your plan</ButtonLink>}>

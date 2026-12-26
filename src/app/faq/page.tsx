@@ -15,7 +15,7 @@ export const metadata = pageMeta({
 });
 
 const toc = [...faqGroups.map(({ id, label }) => ({ id, label })), { id: "contact", label: "Ask us" }];
-const RESULTS: ContactResult[] = ["preview", "invalid", "limited", "failed"];
+const RESULTS: ContactResult[] = ["saved", "invalid", "limited", "failed"];
 
 export default async function FaqRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { q, contact } = await searchParams;

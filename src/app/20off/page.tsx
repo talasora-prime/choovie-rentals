@@ -20,7 +20,7 @@ export async function generateMetadata() {
 
 /** The offer page of the original site. The code decides on the server whether the offer still runs, and for whom. */
 export default async function OfferPage() {
-  const { member, live, ended } = await readVisitor();
+  const { member, live, unpaid, ended } = await readVisitor();
   const [discs, offer] = await Promise.all([shelf({ section: "movies", sort: "popular", limit: 60 }), checkDiscount(OFFER_CODE, member?.id ?? null)]);
   const discount = offer.ok && !live ? offer.discount : null;
   return (
@@ -45,7 +45,7 @@ export default async function OfferPage() {
           {member ? offer.error : "The plans below have their normal price."}
         </Notice>
       )}
-      <MemberNotice live={live} ended={ended} />
+      <MemberNotice live={live} unpaid={unpaid} ended={ended} />
       <PlanShelf discs={discs} current={live?.plan ?? null} discount={discount} />
       <MonthSteps />
       <ReturnLabel />

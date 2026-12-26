@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { PayForm } from "@/components/plans/PayForm";
 import { Summary } from "@/components/plans/Summary";
 import { longDate, perMonth, planFacts, startHref } from "@/components/plans/words";
-import { nextMonth } from "@/lib/account/subscription";
+import { nextMonth } from "@/lib/account/period";
 import { shelf } from "@/lib/catalog/queries";
 import { now } from "@/lib/clock";
 import { gatewayName } from "@/lib/payments";

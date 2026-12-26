@@ -18,7 +18,7 @@ export const metadata = pageMeta({
 });
 
 export default async function PlansPage() {
-  const { member, live, ended } = await readVisitor();
+  const { member, live, unpaid, ended } = await readVisitor();
   const [discs, offer] = await Promise.all([shelf({ section: "movies", sort: "popular", limit: 60 }), live ? null : checkDiscount(OFFER_CODE, member?.id ?? null)]);
   return (
     <div className="ui-wrap pl-page">
@@ -29,7 +29,7 @@ export default async function PlansPage() {
           {offer?.ok ? <p><Link href="/20off">{offer.discount.percentOff}% off your first month with code {offer.discount.code}</Link></p> : null}
         </div>
       </div>
-      <MemberNotice live={live} ended={ended} />
+      <MemberNotice live={live} unpaid={unpaid} ended={ended} />
       <PlanShelf discs={discs} current={live?.plan ?? null} discount={null} />
       <MonthSteps />
       <ReturnLabel />

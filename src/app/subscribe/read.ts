@@ -3,7 +3,8 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { plans as planRows, subscriptions } from "@/db/schema";
 import { getSessionMember, type SessionMember } from "@/lib/account/member";
-import { monthIsOver, nextMonth } from "@/lib/account/subscription";
+import { monthIsOver, nextMonth } from "@/lib/account/period";
+import { readUnpaidMonth, type UnpaidMonth } from "@/lib/account/renewal";
 import { now } from "@/lib/clock";
 import { checkDiscount, firstMonthCents, type Discount } from "@/lib/payments/discounts";
 import { planBySlug, type Plan } from "@/lib/plans";
@@ -13,20 +14,22 @@ export type Visitor = {
   member: SessionMember | null;
   /** The plan they have now, also when paused or ending. */
   live: LiveSubscription | null;
+  /** The last monthly payment failed, and the plan waits for it. */
+  unpaid: UnpaidMonth | null;
   /** Their last plan, when it is over. */
   ended: { plan: Plan; at: Date | null } | null;
 };
 
 export async function readVisitor(): Promise<Visitor> {
   const member = await getSessionMember();
-  return member ? { member, ...(await readPlanOf(member.id)) } : { member: null, live: null, ended: null };
+  return member ? { member, ...(await readPlanOf(member.id)) } : { member: null, live: null, unpaid: null, ended: null };
 }
 
-export async function readPlanOf(memberId: string): Promise<Pick<Visitor, "live" | "ended">> {
+export async function readPlanOf(memberId: string): Promise<Omit<Visitor, "member">> {
   const live = await readLiveSubscription(memberId);
   // A cancelled plan is over with its month, also when the daily job has not come by yet.
-  if (live && !(live.cancelAtPeriodEnd && monthIsOver(live))) return { live, ended: null };
-  if (live) return { live: null, ended: { plan: live.plan, at: live.periodEnd } };
+  if (live && !(live.cancelAtPeriodEnd && monthIsOver(live))) return { live, unpaid: await readUnpaidMonth(memberId), ended: null };
+  if (live) return { live: null, unpaid: null, ended: { plan: live.plan, at: live.periodEnd } };
   const [last] = await db()
     .select({ slug: planRows.slug, at: subscriptions.currentPeriodEnd })
     .from(subscriptions)
@@ -35,7 +38,7 @@ export async function readPlanOf(memberId: string): Promise<Pick<Visitor, "live"
     .orderBy(desc(subscriptions.createdAt))
     .limit(1);
   const plan = planBySlug(last?.slug);
-  return { live: null, ended: plan ? { plan, at: last!.at && last!.at <= now() ? last!.at : null } : null };
+  return { live: null, unpaid: null, ended: plan ? { plan, at: last!.at && last!.at <= now() ? last!.at : null } : null };
 }
 
 export type Quote = {
