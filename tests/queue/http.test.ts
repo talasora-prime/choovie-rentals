@@ -51,3 +51,20 @@ test("another site cannot change the queue of a signed-in member", async () => {
   }
   assert.deepEqual(await queuedIds(ada), []);
 });
+
+test("a season and a change of format go through the same door", async () => {
+  const ada = await addMember();
+  const [one, two] = [await addDisc(), await addDisc()];
+  setSessionMemberForTests(null);
+  assert.equal((await POST(send("POST", { discIds: [one] }))).status, 401);
+  setSessionMemberForTests(ada);
+  assert.deepEqual(await (await POST(send("POST", { discIds: [one, two] }))).json(), { signedIn: true, ids: [one, two], count: 2, limit: 100, added: [one, two] });
+  assert.equal((await PATCH(send("PATCH", { discId: one, to: two }))).status, 404, "another title");
+  assert.deepEqual(((await (await DELETE(send("DELETE", { discIds: [one, two] }))).json()) as { ids: string[] }).ids, []);
+  for (const discIds of [[], "all", ["x"], [one, null], Array.from({ length: 101 }, () => one), { 0: one }]) {
+    assert.equal((await POST(send("POST", { discIds }))).status, 400, JSON.stringify(discIds).slice(0, 40));
+    assert.equal((await DELETE(send("DELETE", { discIds }))).status, 400);
+  }
+  assert.equal((await POST(send("POST", { discIds: [one] }, { origin: "https://evil.example" }))).status, 403);
+  assert.deepEqual(await queuedIds(ada), []);
+});
