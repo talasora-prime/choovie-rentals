@@ -15,8 +15,7 @@ So the new column is a starting point, not proof. Run the command again when the
   posters are sent in full size, for example `titles/eddington.jpg` with 1.2 MB. The simulated numbers hide most of this; a member on mobile data pays for it.
 - **The original is better in substance**: over 3,000 movies (its own words, 173 pages) with real posters, against 24 movies, many of them coloured rectangles. It explains
   the box and the 21-day return on the first page. Our home page still says "No late fees", which `docs/WORKFLOW.md` calls wrong.
-- **Budgets missed by the new column on a phone**: LCP of home (2.71 s, budget 1.8) and best practices of the title page (96, budget 100). JavaScript is 156 to 169 KB
-  counted this way; see the limits below before holding it against the 130 KB.
+- **The new column is the live site** (642a03a). All budgets for speed and accessibility are met on a phone. The script goal of 130 KB was not reachable, see EVIDENCE.md.
 
 ## Limits: read this before quoting a number
 
