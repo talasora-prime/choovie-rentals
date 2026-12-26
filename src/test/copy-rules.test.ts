@@ -18,14 +18,6 @@ const FORBIDDEN: [string, RegExp][] = [
   ["sample wording", /not in this sample|sample (discs|synopsis|catalog entry)|\d+-title sample|for this sample/i],
 ];
 
-/** Old files of other lanes, not replaced yet. Delete a line when its file is gone or clean. This list must end empty. */
-const WAITING = [
-  "src/components/cart/CartReview.tsx",
-  "src/components/cart/CheckoutForm.tsx",
-  "src/lib/catalog-demo-data.ts",
-  "src/lib/catalog.ts",
-];
-
 const withoutComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
 
 function sourceFiles(folder: string): string[] {
@@ -50,7 +42,6 @@ describe("forbidden wording", () => {
 
   it("appears nowhere in src", () => {
     const found = sourceFiles("src")
-      .filter((path) => !WAITING.includes(path))
       .flatMap((path) => problems(withoutComments(readFileSync(path, "utf8"))).map((name) => `${path}: ${name}`));
     expect(found).toEqual([]);
   });
