@@ -6,7 +6,7 @@ import { getSessionMember, type SessionMember } from "@/lib/account/member";
 import { monthIsOver, nextMonth } from "@/lib/account/period";
 import { readUnpaidMonth, type UnpaidMonth } from "@/lib/account/renewal";
 import { now } from "@/lib/clock";
-import { checkDiscount, firstMonthCents, type Discount } from "@/lib/payments/discounts";
+import { checkTypedCode, firstMonthCents, type Discount } from "@/lib/payments/discounts";
 import { planBySlug, type Plan } from "@/lib/plans";
 import { readLiveSubscription, type LiveSubscription } from "@/lib/rentals/state";
 
@@ -52,8 +52,8 @@ export type Quote = {
 };
 
 /** What starting this plan costs right now: the same functions startPlan charges with. */
-export async function quotePlan(plan: Plan, code: string | null, memberId: string | null): Promise<Quote> {
-  const checked = code ? await checkDiscount(code, memberId) : null;
+export async function quotePlan(plan: Plan, code: string | null, memberId: string | null, headers: Headers): Promise<Quote> {
+  const checked = code ? await checkTypedCode(code, memberId, headers) : null;
   const discount = checked?.ok ? checked.discount : null;
   return {
     plan,

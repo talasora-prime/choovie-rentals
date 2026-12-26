@@ -9,14 +9,15 @@ import { isUuid } from "@/lib/queue/discs";
 import { lockMember } from "@/lib/rentals/lock";
 import { readLiveSubscription } from "@/lib/rentals/state";
 import { stripe, stripeTestConfigured } from "@/lib/stripe";
+import { paymentsState, UNAVAILABLE } from "./mode";
 
 export type SavedCard = { id: string; brand: string; last4: string; expMonth: number; expYear: number; isDefault: boolean };
 export type CardResult = { ok: true } | { ok: false; error: string };
 
-export const NOT_CONNECTED = "Payments are not connected, so there is no card to save.";
 const NOT_SAVED = "We couldn't save that card. Check your connection and try again.";
 /** Noted next to the Stripe messages. Stripe gives a card that is added again a new id, so this never blocks one. */
 const removedKey = (method: string) => `removed:${method}`;
+const notConnected = () => (paymentsState().mode === "off" ? UNAVAILABLE : "Payments are not connected, so there is no card to save.");
 const no = (error: string) => ({ ok: false as const, error });
 
 const columns = { id: paymentMethods.id, brand: paymentMethods.brand, last4: paymentMethods.last4, expMonth: paymentMethods.expMonth, expYear: paymentMethods.expYear, isDefault: paymentMethods.isDefault };
@@ -40,7 +41,7 @@ export async function ensureStripeCustomer(memberId: string): Promise<string> {
 
 /** Step 1: ask Stripe to get ready for a card. Nothing is charged. */
 export async function startCardSetup(memberId: string): Promise<{ ok: true; clientSecret: string } | { ok: false; error: string }> {
-  if (!stripeTestConfigured()) return no(NOT_CONNECTED);
+  if (!stripeTestConfigured()) return no(notConnected());
   if (!(await allowCardTry(memberId))) return no("Too many cards tried. Wait an hour, then try again.");
   try {
     const intent = await stripe().setupIntents.create({ customer: await ensureStripeCustomer(memberId), usage: "off_session", allowed_payment_method_types: ["card"], metadata: { memberId } });
@@ -55,7 +56,7 @@ const readSetup: ReadSetup = (id) => stripe().setupIntents.retrieve(id, { expand
 
 /** Step 3, after the browser confirmed the card with Stripe. Everything about the card is read from Stripe, not from the browser. */
 export async function saveCard(memberId: string, setupIntentId: unknown, read: ReadSetup = readSetup): Promise<CardResult> {
-  if (!stripeTestConfigured()) return no(NOT_CONNECTED);
+  if (!stripeTestConfigured()) return no(notConnected());
   if (typeof setupIntentId !== "string" || !/^seti_\w+$/.test(setupIntentId)) return no(NOT_SAVED);
   let intent: Stripe.SetupIntent;
   try {

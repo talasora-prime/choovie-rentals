@@ -2,19 +2,19 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import type { PayAnswer } from "@/app/subscribe/actions";
+import type { PayAnswer } from "@/app/subscribe/pay";
 import { CardFields, type CardFieldsHandle } from "@/components/commerce/CardFields";
 import { payWithBank } from "@/components/commerce/stripe-browser";
 import { Button, catchFocus, Notice } from "@/components/ui";
-import type { GatewayName } from "@/lib/payments";
 import type { SavedCard } from "@/lib/payments/cards";
+import type { PaymentsMode } from "@/lib/payments/mode";
 
 const FAILED = { ok: false as const, error: "We got no answer. Check your connection and try again. You won't pay twice." };
 const cardName = (brand: string) => (brand === "amex" ? "American Express" : brand.charAt(0).toUpperCase() + brand.slice(1));
 const month = (card: SavedCard) => `${String(card.expMonth).padStart(2, "0")}/${String(card.expYear).slice(-2)}`;
 
 type Props = {
-  gateway: GatewayName;
+  gateway: PaymentsMode;
   card: SavedCard | null;
   /** Server action that takes the money and makes the change. Safe to send twice. */
   pay: () => Promise<PayAnswer>;
@@ -71,6 +71,9 @@ export function PayForm({ gateway, card, pay, label, busyLabel, doneHref, childr
     if ("reload" in answer && answer.reload) router.refresh();
   }
 
+  if (gateway === "off") {
+    return <div className="su-form"><Notice tone="warn" title="Payments are not available right now">Nothing is charged and no plan starts. Try again later.</Notice></div>;
+  }
   return (
     <form className="su-form" onSubmit={submit}>
       {!cards ? null : typing ? (

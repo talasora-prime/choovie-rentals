@@ -48,6 +48,15 @@ describe("checkout", () => {
     expect(place).toHaveBeenCalledWith(expect.objectContaining({ key: "key-1", discIds: cart.map((disc) => disc.discId), service: "ground", billing: null, termsAccepted: true, shipping: expect.objectContaining({ fullName: "Ada Lindqvist", region: "WI" }) }));
   });
 
+  it("offers no Priority Mail while payments are off, unless this box has it already", () => {
+    const { unmount } = show({ payment: null, paymentsOff: true });
+    expect(screen.getByRole("radio", { name: /Priority Mail/ })).toHaveProperty("disabled", true);
+    expect(screen.getByText("Not available right now")).toBeTruthy();
+    unmount();
+    show({ payment: null, paymentsOff: true, priorityCents: 0 });
+    expect(screen.getByRole("radio", { name: /Priority Mail/ })).toHaveProperty("disabled", false);
+  });
+
   it("marks wrong fields, puts the cursor there and keeps what was typed", async () => {
     place.mockResolvedValue({ ok: false, error: "Check the marked fields.", errors: { shipping: { city: "Enter the city." }, terms: "Accept the terms to place your order." } });
     show();

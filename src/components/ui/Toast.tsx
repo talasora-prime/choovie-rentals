@@ -8,9 +8,9 @@ import { catchFocus } from "./focus";
 export type ToastMessage = { text: ReactNode; tone?: "plain" | "bad"; action?: { label: string; run: () => void } };
 type Item = ToastMessage & { id: number; path: string | null; from: Element | null };
 
-const ToastContext = createContext<(message: ToastMessage) => void>(() => {});
+const ToastContext = createContext<(message: ToastMessage | null) => void>(() => {});
 
-/** `const toast = useToast(); toast({ text: "Made is in your queue", action: { label: "Undo", run } })` */
+/** `const toast = useToast(); toast({ text: "Made is in your queue", action: { label: "Undo", run } })`. `toast(null)` takes the message away. */
 export const useToast = () => useContext(ToastContext);
 
 const TYPING = "input, textarea, select, [contenteditable]";
@@ -31,9 +31,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     here.current = path;
   }, [path]);
 
-  const show = useCallback((message: ToastMessage) => {
+  const show = useCallback((message: ToastMessage | null) => {
     setHeld(false);
-    setItem({ ...message, id: next.current++, path: here.current, from: document.activeElement });
+    setItem(message && { ...message, id: next.current++, path: here.current, from: document.activeElement });
   }, []);
 
   /** The focus goes back to where it was, when it is on the message. */

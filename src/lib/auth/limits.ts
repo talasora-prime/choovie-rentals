@@ -1,6 +1,6 @@
 // How often somebody may try. Counted per visitor address and per name, so neither one address nor many can guess on.
 import { clientKey, UNKNOWN_CLIENT } from "@/lib/client-ip";
-import { clearRateLimit, isRemembered, rateLimit, remember } from "@/lib/rate-limit";
+import { clearRateLimit, giveBack, isRemembered, rateLimit, remember, type RateLimitResult } from "@/lib/rate-limit";
 import { cleanText } from "@/lib/text";
 import { normalizeEmail } from "./identifiers";
 
@@ -81,4 +81,24 @@ export function allowPasswordCheck(memberId: string): Promise<boolean> {
 /** Card testing: many cards tried on one account. */
 export function allowCardTry(memberId: string): Promise<boolean> {
   return allowed([[`card:${memberId}`, 15, HOUR]]);
+}
+
+/** Guessing discount codes, per address and per member. A good code gives its try back, so only wrong ones add up. */
+export async function tryCode<T extends { ok: boolean }>(memberId: string | null, headers: Headers, check: () => Promise<T>): Promise<T | null> {
+  const client = clientKey(headers);
+  const tries: Try[] = [
+    [`code-ip:${client}`, perVisitor(client, 30), 15 * MINUTE],
+    [`code-ip-day:${client}`, perVisitor(client, 200), DAY],
+    ...(memberId ? ([[`code:${memberId}`, 10, 15 * MINUTE], [`code-day:${memberId}`, 50, DAY]] satisfies Try[]) : []),
+  ];
+  if (!(await allowed(tries))) return null;
+  const result = await check();
+  if (result.ok) for (const [key] of tries) await giveBack(key);
+  return result;
+}
+
+/** The search field asks at most every 90 ms while somebody types. Ten a second for a whole minute is no person. */
+export function allowSearch(headers: Headers): Promise<RateLimitResult> {
+  const client = clientKey(headers);
+  return rateLimit({ key: `search:${client}`, limit: perVisitor(client, 600), windowSeconds: MINUTE });
 }

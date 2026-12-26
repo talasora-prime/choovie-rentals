@@ -138,8 +138,8 @@ const FIRST_DAY = new Date("2027-01-05T16:00:00Z");
 export const startDay = () => new Date(Math.max(FIRST_DAY.getTime(), Date.now()));
 
 export const test = base.extend<{ settings: Record<string, string>; realTime: boolean; site: Site; person: () => Promise<Page> }>({
-  // No Stripe key: the built-in preview payments, which say yes to everything.
-  settings: [{ STRIPE_SECRET_KEY: "", STRIPE_WEBHOOK_SECRET: "" }, { option: true }],
+  // Preview payments say yes to everything. They are refused beside any Stripe key, so every key in .env is switched off.
+  settings: [{ PAYMENTS_MODE: "preview", STRIPE_SECRET_KEY: "", NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "", STRIPE_WEBHOOK_SECRET: "" }, { option: true }],
   realTime: [false, { option: true }],
   // Staff see an email in a frame without scripts, and Playwright's own clock script is refused there.
   allowErrors: [/^logged: Blocked script execution in 'about:srcdoc'/],

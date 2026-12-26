@@ -44,6 +44,11 @@ export async function clearRateLimit(key: string): Promise<void> {
   await db().delete(rateLimits).where(sql`${rateLimits.key} = ${storedKey(key)}`);
 }
 
+/** This try doesn't count after all. */
+export async function giveBack(key: string): Promise<void> {
+  await db().update(rateLimits).set({ count: sql`greatest(${rateLimits.count} - 1, 0)` }).where(sql`${rateLimits.key} = ${storedKey(key)}`);
+}
+
 /** Note something for a while, in the same table: no count, only "this is so until then". Noting it again starts the time again. */
 export async function remember(key: string, windowSeconds: number): Promise<void> {
   const resetAt = new Date(now().getTime() + windowSeconds * 1000);

@@ -6,6 +6,7 @@ import { plans as planRows, subscriptions, users } from "@/db/schema";
 import { now } from "@/lib/clock";
 import { queueEmail } from "@/lib/outbox";
 import { gatewayName, NO_ANSWER, NoAnswer, payFor, type Charge, type Refused } from "@/lib/payments";
+import { UNAVAILABLE } from "@/lib/payments/mode";
 import { checkDiscount, firstMonthCents, redeemDiscount } from "@/lib/payments/discounts";
 import { planBySlug, type Plan } from "@/lib/plans";
 import { lockMember } from "@/lib/rentals/lock";
@@ -124,6 +125,7 @@ function newMonth(memberId: string, live: LiveSubscription, plan: Plan, descript
 const periodKey = (live: LiveSubscription) => live.periodStart?.toISOString() ?? "first";
 
 async function payForPlan(charge: PlanCharge, done: string): Promise<PlanResult> {
+  if (gatewayName() === "off") return { ok: false, error: UNAVAILABLE, reason: "no_answer" }; // Also no free month.
   const { finishOtherPlanPayments } = await import("@/lib/payments/open");
   if (await finishOtherPlanPayments(charge.memberId, charge.idempotencyKey)) {
     return no("An earlier payment just went through, so your plan has changed. Check it before you change it again.");
@@ -150,18 +152,20 @@ export async function applyPaidPlan(tx: Tx, memberId: string, details: Record<st
   const start = now();
   const period = { currentPeriodStart: start, currentPeriodEnd: nextMonth(start), ordersCountedFrom: start };
   const planId = await planRowId(tx, plan);
+  const gateway = gatewayName();
+  if (gateway === "off") throw new NoAnswer();
 
   if (details.action === "start") {
     if (live) throw new PlanError(`You are on ${live.plan.name} already.`);
     // Codes were checked before paying. Only a payment that was already taken keeps a code that ran out since.
     if (details.code && !(await useCode(tx, details.code, memberId)) && !paid) throw new PlanError("That code isn't valid anymore. Go on without it.");
-    const [row] = await tx.insert(subscriptions).values({ userId: memberId, planId, gateway: gatewayName(), createdAt: start, ...period }).returning({ id: subscriptions.id });
+    const [row] = await tx.insert(subscriptions).values({ userId: memberId, planId, gateway, createdAt: start, ...period }).returning({ id: subscriptions.id });
     return planEmail(tx, "subscription_started", memberId, plan, amountCents, period.currentPeriodEnd, row!.id);
   }
   if (!live || live.id !== details.subscription) throw new PlanError("You have no plan right now.");
   // Two tabs, or the daily job, may have started a new month while this one waited for its turn.
   if (periodKey(live) !== details.from) throw new PlanError("Your plan just changed. Check it before you change it again.");
-  await tx.update(subscriptions).set({ planId, gateway: gatewayName(), status: "active", cancelAtPeriodEnd: false, ...period }).where(eq(subscriptions.id, live.id));
+  await tx.update(subscriptions).set({ planId, gateway, status: "active", cancelAtPeriodEnd: false, ...period }).where(eq(subscriptions.id, live.id));
   await planEmail(tx, live.plan.slug === plan.slug ? "subscription_started" : "subscription_changed", memberId, plan, amountCents, period.currentPeriodEnd, live.id);
 }
 

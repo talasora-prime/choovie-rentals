@@ -13,7 +13,7 @@ import { stripeGone, stripeStandIn } from "./stripe-stand-in";
 
 const DELIVERED = new Date("2027-02-11T05:00:00Z"); // 11 p.m. on February 10 in Milwaukee
 
-before(migrateTestDatabase);
+before(async () => { stripeGone(); await migrateTestDatabase(); });
 beforeEach(async () => { await emptyEverything(); setClockForTests("2027-02-11T16:00:00Z"); });
 afterEach(stripeGone);
 after(finish);

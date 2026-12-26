@@ -9,7 +9,7 @@ export const metadata: Metadata = pageMeta({ title: "Add a card", path: "/my-acc
 
 export default async function Page() {
   await accountMember("/my-account/payment-methods/add");
-  if (gatewayName() === "preview") redirect("/my-account/payment-methods");
+  if (gatewayName() !== "stripe") redirect("/my-account/payment-methods");
   return (
     <>
       <h1 className="acc-h1">Add a card</h1>
