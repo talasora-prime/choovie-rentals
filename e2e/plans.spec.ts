@@ -33,6 +33,7 @@ async function fillCard(page: Page, number = "4242424242424242"): Promise<void> 
 }
 
 async function expectGood(page: Page): Promise<void> {
+  await expect(page).toHaveTitle(/\S/);
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
 }
@@ -121,6 +122,21 @@ test.describe("becoming a member", () => {
     await expect(oldTab.getByRole("button", { name: "Pay $120.99 and change plan" })).toBeVisible();
     await expect(oldTab.getByText("You have 2 orders left this month.")).toBeVisible();
     await expectGood(oldTab);
+  });
+
+  test("what you type before the script arrives stays", async ({ page }) => {
+    let arrive!: () => void;
+    const script = new Promise<void>((done) => { arrive = done; });
+    await page.route("**/_next/static/**/*.js*", async (route) => { await script; await route.continue(); });
+    await page.goto(START, { waitUntil: "commit" });
+    const email = `e2e-slow-${Date.now()}-${process.pid}@example.com`;
+    await page.getByLabel("Email address").fill(email);
+    arrive();
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await expect(page.getByLabel("Email address")).toHaveValue(email);
+    await page.getByRole("button", { name: "Create account and go to payment" }).click();
+    await expect(page.getByText(`You are logged in as ${email}`)).toBeVisible();
   });
 
   test("logging in keeps the plan and the code", async ({ page, context }) => {

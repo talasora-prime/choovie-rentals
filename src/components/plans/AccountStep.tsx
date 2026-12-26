@@ -7,6 +7,9 @@ import { startHref } from "./words";
 
 type Mode = AccountState["mode"];
 
+/** What somebody typed before this script arrived. Without it React would empty the field at the next key. */
+const typed = (name: string) => (typeof document === "undefined" ? "" : (document.querySelector<HTMLInputElement>(`.su-form [name="${name}"]`)?.value ?? ""));
+
 /** Make an account or log in, without leaving the sign-up. The email stays when you switch between the two. */
 export function AccountStep({ plan, code, mode: first }: { plan: string; code: string | null; mode: Mode }) {
   const start: AccountState = { mode: first, email: "" };
@@ -14,8 +17,8 @@ export function AccountStep({ plan, code, mode: first }: { plan: string; code: s
   const [made, register, registering] = useActionState(registerForPlan, start);
   const [entered, logIn, loggingIn] = useActionState(logInForPlan, start);
   const answer = mode === "register" ? made : entered;
-  const [email, setEmail] = useState(answer.email);
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState(() => typed("email") || answer.email);
+  const [password, setPassword] = useState(() => typed("password"));
   const [shown, setShown] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const form = useRef<HTMLFormElement>(null);
