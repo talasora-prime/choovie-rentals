@@ -1,5 +1,5 @@
 // What members and staff do in the journey tests, by roles and visible words. Each step checks what the person sees afterwards.
-import { type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
 import { expect } from "./helpers";
 
 export const PASSWORD = "a long test password";
@@ -42,7 +42,39 @@ export async function useCode(page: Page, code: string): Promise<void> {
 
 export async function pay(page: Page, amount: string): Promise<void> {
   await page.getByRole("button", { name: `Pay ${amount} and start` }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Welcome. Now fill order 1" })).toBeVisible({ timeout: 20_000 });
+  await expect(welcome(page)).toBeVisible({ timeout: 20_000 });
+}
+
+/** Pays with a Stripe test card until `answer` shows. When the line to Stripe drops, the page says so and a person presses again. */
+export async function payByCard(page: Page, amount: string, number: string, answer: Locator): Promise<void> {
+  const card = page.frameLocator('iframe[title="Secure payment input frame"]').first();
+  await card.getByLabel("Card number").fill(number);
+  await card.getByLabel(/^Expir/).fill("12 / 34");
+  await card.getByLabel("Security code").fill("123");
+  const zip = card.getByLabel("ZIP code");
+  if (await zip.isVisible()) await zip.fill("53202");
+  const dropped = page.getByRole("alert").filter({ hasText: "issues connecting to our payments provider" });
+  for (let tries = 0; tries < 3; tries += 1) {
+    // Stripe's own error line closes slowly and moves the button away under a fast click.
+    await expect(async () => {
+      await page.getByRole("button", { name: `Pay ${amount} and start` }).click();
+      await expect(page.getByRole("button", { name: "Starting your plan" })).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 20_000 });
+    await expect(answer.or(dropped).first()).toBeVisible({ timeout: 30_000 });
+    if (await answer.isVisible()) return;
+  }
+  await expect(answer).toBeVisible();
+}
+
+/** The page after paying. */
+export const welcome = (page: Page) => page.getByRole("heading", { level: 1, name: "Welcome. Now fill order 1" });
+
+export async function cancelPlan(page: Page, plan: PlanName): Promise<void> {
+  await page.goto("/my-account/subscriptions");
+  await page.getByRole("button", { name: "Cancel plan" }).click();
+  await page.getByRole("dialog", { name: `Cancel ${plan}?` }).getByRole("button", { name: "Cancel plan" }).click();
+  await expect(page.getByRole("button", { name: "Keep my plan" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
 export async function join(page: Page, plan: PlanName, email: string): Promise<void> {
@@ -79,7 +111,7 @@ export async function queueOf(page: Page): Promise<string[]> {
   return labels.map((label) => /^Move (.+), number/.exec(label)![1]!);
 }
 
-const ADDRESS = { "Full name": "Ada Tester", "Street address": "1 Test Street", City: "Milwaukee", "ZIP code": "53202" };
+const ADDRESS = { "Full name": "Test Member", "Street address": "1 Test Street", City: "Milwaukee", "ZIP code": "53202" };
 
 /** From the queue to "Order N is placed". */
 export async function placeOrder(page: Page, slot: 1 | 2): Promise<void> {

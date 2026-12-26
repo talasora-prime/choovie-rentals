@@ -1,6 +1,6 @@
 // The whole way of a rental, as members and staff see it. Found by roles and visible words only.
 import {
-  addDiscs, address, boxNumber, codesOf, fillBox, finishCheckout, join, logIn, markDelivered, openCheckout, packBox, pay, placeOrder, planOf, queueOf, scan, searchFor, shipBox, signUpFor, useCode,
+  addDiscs, address, boxNumber, codesOf, fillBox, finishCheckout, join, logIn, markDelivered, openCheckout, packBox, pay, payByCard, placeOrder, planOf, queueOf, scan, searchFor, shipBox, signUpFor, useCode, welcome,
 } from "./people";
 import { look } from "./helpers";
 import { expect, test } from "./site";
@@ -47,7 +47,7 @@ test("one box, from the first search to the check-in", async ({ page, person, si
   await test.step("fills the queue, reorders, undoes", async () => {
     await addDiscs(page, atATime);
     await expect(page.getByText("You have enough discs for order 1.")).toBeVisible();
-    await expect(page.getByRole("link", { name: `Movie Queue, ${atATime} discs` })).toBeVisible();
+    await expect(page.getByRole("link", { name: new RegExp(`^Movie Queue,? ${atATime} discs$`) })).toBeVisible();
     await page.getByRole("link", { name: "Open queue" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Movie Queue" })).toBeVisible();
     await expect.poll(() => queueOf(page)).toHaveLength(atATime);
@@ -298,9 +298,10 @@ test.describe("the staff area", () => {
       expect((await page.goto(path))?.status(), path).toBe(404);
     }
     await page.context().clearCookies();
-    expect((await page.goto("/staff"))?.status(), "logged out").toBe(404);
+    await page.goto("/staff/orders");
+    await expect(page, "logged out").toHaveURL("/my-account?next=%2Fstaff%2Forders");
     const staff = await site.makeStaff(address("staff"));
-    await logIn(page, staff.email, staff.password, "/staff");
+    await logIn(page, staff.email, staff.password, "/staff/orders");
     await expect(page.getByRole("navigation", { name: "Staff" })).toBeVisible();
   });
 });
@@ -316,23 +317,8 @@ test.describe("with Stripe test keys", () => {
     const { first } = planOf("Cinematic Gold");
     await signUpFor(page, "Cinematic Gold", address("stripe"));
     await useCode(page, "20OFF");
-    const card = page.frameLocator('iframe[title="Secure payment input frame"]').first();
-    const type = async (number: string) => {
-      await card.getByLabel("Card number").fill(number);
-      await card.getByLabel(/^Expir/).fill("12 / 34");
-      await card.getByLabel("Security code").fill("123");
-      const zip = card.getByLabel("ZIP code");
-      if (await zip.isVisible()) await zip.fill("53202");
-      // Stripe's own error line closes slowly and moves the button away under a fast click.
-      await expect(async () => {
-        await page.getByRole("button", { name: `Pay ${first} and start` }).click();
-        await expect(page.getByRole("button", { name: "Starting your plan" })).toBeVisible({ timeout: 500 });
-      }).toPass();
-    };
-    await type("4000 0000 0000 0002");
-    await expect(page.getByRole("alert").filter({ hasText: /declined/ })).toBeVisible({ timeout: 20_000 });
-    await type("4242 4242 4242 4242");
-    await expect(page.getByRole("heading", { level: 1, name: "Welcome. Now fill order 1" })).toBeVisible({ timeout: 30_000 });
+    await payByCard(page, first, "4000 0000 0000 0002", page.getByRole("alert").filter({ hasText: /declined/ }));
+    await payByCard(page, first, "4242 4242 4242 4242", welcome(page));
     expect(await site.sql`select amount_cents, status from payments where status = 'succeeded'`).toEqual([{ amount_cents: 3999, status: "succeeded" }]);
   });
 });
