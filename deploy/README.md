@@ -13,7 +13,7 @@ Give SSH its key once: `export SSH_OPTS="-i ~/.ssh/id_ed25519_servers"`. `VM=tal
 | Catalog files changed | `sudo catalog.sh` |
 | Change a setting | `sudo make-env.sh set STRIPE_WEBHOOK_SECRET` asks for the value without showing it, then `sudo compose.sh up -d --wait app` |
 | Backup, prove it, put it back | `sudo backup.sh`, `sudo restore-test.sh`, `sudo restore.sh <file in /opt/choovie/backups>` |
-| Try all of this without a server | `deploy/test/full-flow.sh` (a container that acts as the VM, about 5 minutes) |
+| Try all of this without a server | `deploy/test/full-flow.sh` (a container that acts as the VM, about 4 minutes) |
 
 - **Stripe**: test keys only; live keys are refused in three places. The publishable key is part of the browser code: it is read from
   `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` in the environment or `.env` of the workstation when the image is built.

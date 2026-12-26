@@ -37,7 +37,8 @@ ARG APP_COMMIT=
 ENV APP_COMMIT=${APP_COMMIT}
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --start-interval=1s --retries=3 \
+# A release that starts but does not work is refused after about 25 seconds.
+HEALTHCHECK --interval=5s --timeout=5s --start-period=10s --start-interval=1s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:3000/api/health
 CMD ["node", "server.js"]
 
