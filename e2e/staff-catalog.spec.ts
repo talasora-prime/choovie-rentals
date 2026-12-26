@@ -72,12 +72,15 @@ for (const path of ["/staff/titles", "/staff/titles?sort=low&show=low", "/staff/
 test("one title, its facts and its labels are accessible and fit", async ({ page }, info) => {
   await openTitle(page, info.project.name, 1);
   const address = page.url();
+  const outside: string[] = [];
+  page.on("request", (request) => { if (/^https?:/.test(request.url()) && new URL(request.url()).origin !== new URL(address).origin) outside.push(request.url()); });
   for (const path of [address, `${address}/edit`, `${address}/labels`]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);
   }
+  expect(outside, "barcodes and labels are drawn here, without another service").toEqual([]);
 });
 
 test("a copy is changed with the keyboard alone, and undone", async ({ page }, info) => {
@@ -144,6 +147,7 @@ test.describe("hidden titles", () => {
     await page.goto(`/staff/titles/${slug}`);
     const name = await page.getByRole("heading", { level: 1 }).innerText();
     const status = async () => (await page.request.get(address)).status();
+    // Hiding takes the title out of the search index and showing writes it again, so the last line below proves both.
     const found = async () => (await (await page.request.get(`/api/search?limit=20&s=${encodeURIComponent(name)}`)).text()).includes(`"${slug}"`);
     const listed = async () => (await (await page.request.get(`/search?s=${encodeURIComponent(name)}`)).text()).includes(address);
     expect([await status(), await found(), await listed()]).toEqual([200, true, true]);
