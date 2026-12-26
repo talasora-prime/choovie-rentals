@@ -171,7 +171,9 @@ export async function changeEmailAction(_before: FormState, form: FormData): Pro
   return forMember(async (memberId) => detailsAnswer(await changeEmail(memberId, { email: text(form, "email"), currentPassword: text(form, "currentPassword") }), "Email saved."));
 }
 export async function changePasswordAction(_before: FormState, form: FormData): Promise<FormState> {
-  return forMember(async (memberId) =>
-    detailsAnswer(await changePassword(memberId, { currentPassword: text(form, "currentPassword"), newPassword: text(form, "newPassword") }), "Password changed. Your other devices are logged out."),
-  );
+  if (!text(form, "currentPassword")) return badFields({ currentPassword: "Enter your current password." });
+  const state = await forMember(async (memberId) => detailsAnswer(await changePassword(memberId, { currentPassword: text(form, "currentPassword"), newPassword: text(form, "newPassword") }), ""));
+  if (state.status !== "done") return state;
+  // This session has a new cookie. A page drawn in the same request still reads the old one and looks logged out.
+  redirect("/my-account/account-details");
 }
