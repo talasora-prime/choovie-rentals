@@ -37,6 +37,11 @@ export async function addDiscs(count: number, setup: DiscSetup = {}) {
   return ids;
 }
 
+/** These discs and as many others as a full order needs. */
+export async function fullOrder(ids: string[] = [], size = 6) {
+  return [...ids, ...(await addDiscs(size - ids.length, { copies: 3 }))];
+}
+
 /** A request as our own page sends it. */
 export function fromPage(path: string, method: string, body?: unknown, headers: Record<string, string> = {}) {
   return new Request(`http://localhost:3000${path}`, {

@@ -43,7 +43,7 @@ export async function placeOrder(member: Pick<SessionMember, "id" | "email">, in
   const placed = await findOrder(member.id, input.key);
   if (placed) return { ok: true, orderId: placed };
   const checked = check(input);
-  if ("errors" in checked) return { ok: false, error: "Check the fields marked below.", errors: checked.errors };
+  if ("errors" in checked) return { ok: false, error: "Check the marked fields.", errors: checked.errors };
   const { service, shipping, billing } = checked;
 
   const place = async (tx: Tx, expectedCents: number): Promise<string> => {
