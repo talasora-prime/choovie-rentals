@@ -6,6 +6,7 @@ import { discCopies, discountCodes, discs, emailOutbox, payments, subscriptions,
 import type { DiscFormat } from "../../src/lib/catalog/types";
 import { newDiscCode } from "../../src/lib/rentals/codes";
 import { emptyAccountTables } from "../auth/db";
+import "./search";
 
 /** Members, orders and the whole catalog gone. Only ever on the throwaway test database: emptyAccountTables refuses any other. */
 export async function emptyShop() {

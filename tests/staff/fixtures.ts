@@ -13,9 +13,7 @@ import type { UserRole } from "../../src/lib/rentals/types";
 import type { Database } from "../../src/lib/staff/box-tx";
 import { migrateLoginDatabase } from "../auth/db";
 import { requireDisposableTarget } from "../disposable-target";
-
-// The titles made here must never reach the search index of a developer's .env.
-delete process.env.TYPESENSE_API_KEY;
+import "../support/search"; // The titles made here must never reach the search index of a developer's .env.
 
 const { boxes, discCopies, discs, plans, rentalOrderLines, rentalOrders, subscriptions, titles, users } = schema;
 

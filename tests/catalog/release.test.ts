@@ -11,8 +11,7 @@ import { startPlan } from "../../src/lib/account/subscription";
 import { clearCatalogCache } from "../../src/lib/catalog/cache";
 import { getTitle, listTitles, relatedTitles, searchTitles, shelf } from "../../src/lib/catalog/queries";
 import { comingSoonNow, isComingSoon, isOut } from "../../src/lib/catalog/release";
-import { rebuildSearchIndex } from "../../src/lib/catalog/search-index";
-import { resumeTypesense, typesense } from "../../src/lib/catalog/typesense";
+import { resumeTypesense } from "../../src/lib/catalog/typesense";
 import { parseCatalogQuery } from "../../src/lib/catalog/url";
 import { setClockForTests } from "../../src/lib/clock";
 import { addToQueue, readQueue } from "../../src/lib/queue/queue";
@@ -21,6 +20,7 @@ import { placeOrderInBox, PlacementError } from "../../src/lib/rentals/placement
 import { searchTitles as staffTitles, type TitleFilter } from "../../src/lib/staff/stock";
 import { finishDatabase, migrateLoginDatabase } from "../auth/db";
 import { usePreviewGateway } from "../support/fake-cards";
+import { leaveSearchServer, noSearchServer, useSearchServer } from "../support/search";
 import { addDisc, addMember, ADDRESS, emptyShop, fullOrder } from "../support/shop";
 
 const RELEASE = new Date("2027-01-05T00:00:00Z");
@@ -33,8 +33,6 @@ const MOMENTS: [name: string, at: string, soon: boolean][] = [
   ["the day after, 00:30", "2027-01-06T00:30:00-06:00", false],
   ["the day after, 23:30", "2027-01-06T23:30:00-06:00", false],
 ];
-const live = Boolean(process.env.TYPESENSE_API_KEY);
-const saved = { ...process.env };
 
 const inShop = (slug: string) => ({ slug, sortName: slug, posterKey: `${slug}-00000000`, posterColor: "#222222", genres: ["Horror"], year: 2026 });
 const has = (items: { slug: string }[], slug: string) => items.some((item) => item.slug === slug);
@@ -145,20 +143,10 @@ test("the rule in code and the rule in the database never disagree, also in summ
   assert.equal(isComingSoon({ comingSoon: true, releaseDate: new Date("2027-07-06T00:00:00Z") }, new Date("2027-07-06T00:30:00-05:00")), false);
 });
 
-describe("search with Typesense", { skip: live ? false : "no TYPESENSE_API_KEY" }, () => {
-  before(() => {
-    process.env.TYPESENSE_COLLECTION = `${saved.TYPESENSE_COLLECTION || "titles"}_release_test`;
-  });
-  after(async () => {
-    const alias = process.env.TYPESENSE_COLLECTION!;
-    const { collection_name } = (await (await typesense(`/aliases/${alias}`)).json()) as { collection_name: string };
-    await typesense(`/aliases/${alias}`, { method: "DELETE" });
-    await typesense(`/collections/${collection_name}`, { method: "DELETE" });
-    if (saved.TYPESENSE_COLLECTION === undefined) delete process.env.TYPESENSE_COLLECTION;
-    else process.env.TYPESENSE_COLLECTION = saved.TYPESENSE_COLLECTION;
-  });
+describe("search with Typesense", { skip: noSearchServer }, () => {
+  after(leaveSearchServer);
   test("an index made before the release day needs no change on it", async () => {
-    await rebuildSearchIndex();
+    await useSearchServer();
     for (const [name, moment, soon] of MOMENTS) {
       at(moment);
       // With a typo, so only Typesense can have found it.

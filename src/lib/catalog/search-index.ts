@@ -1,6 +1,6 @@
 // The search index is a copy of Postgres. rebuildSearchIndex makes a new one and points the alias at it, so visitors never see a half-filled one.
 // titleChanged writes one title after a change by staff, and repairSearchIndex puts right what could not be written then.
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import { titles } from "@/db/schema";
 import { clearCatalogCache } from "./cache";
@@ -114,7 +114,8 @@ export async function repairSearchIndex(): Promise<number> {
 /** Safe to repeat and to run on a live site. Returns the number of titles in the new index. */
 export async function rebuildSearchIndex(): Promise<{ collection: string; count: number }> {
   const alias = collectionAlias();
-  const rows = await db().select().from(titles).where(inShop);
+  // Typesense puts the last one written first when two titles are equal, so every new index answers in the same order.
+  const rows = await db().select().from(titles).where(inShop).orderBy(desc(titles.slug));
   const collection = `${alias}_${Date.now()}`;
   await must(typesense("/collections", { method: "POST", body: JSON.stringify(schema(collection)) }, SLOW), "make the collection");
   try {
