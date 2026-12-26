@@ -9,6 +9,7 @@ import { browserStripe, type Outcome } from "./stripe-browser";
 
 export type CardFieldsHandle = { /** Check the card with the bank and save it to the account. Nothing is charged. */ save(): Promise<Outcome> };
 
+const DECLINED = "Your card was declined. Check the details or use another card.";
 const NOT_SAVED = { ok: false as const, error: "We couldn't save that card. Check your connection and try again." };
 
 /**
@@ -59,7 +60,7 @@ function Fields({ ref, onReady }: { ref: Ref<CardFieldsHandle>; onReady?: (ready
       const setup = await startCardSetupAction().catch(() => NOT_SAVED);
       if (!setup.ok) return setup;
       const confirmed = await stripe.confirmSetup({ elements, clientSecret: setup.clientSecret, redirect: "if_required", confirmParams: { return_url: window.location.href } });
-      if (confirmed.error) return { ok: false, error: confirmed.error.message ?? NOT_SAVED.error };
+      if (confirmed.error) return { ok: false, error: confirmed.error.code === "card_declined" ? DECLINED : (confirmed.error.message ?? NOT_SAVED.error) };
       return saveCardAction(confirmed.setupIntent.id).catch(() => NOT_SAVED);
     },
   }));

@@ -46,7 +46,7 @@ export const faqGroups: FaqGroup[] = [
         id: "why-hasnt-my-order-shipped-yet",
         question: "Why hasn't my order shipped yet?",
         answer: [
-          "Most likely we are waiting for your second order. Place it and we ship both together, usually within 1-2 business days. If you want us to send what you have now, email us.",
+          "Most likely we are waiting for your second order. Place it and we ship both together, usually within 1-2 business days. If you want us to send what you have now, ask us in My Account.",
           `Shipping also pauses when discs you have are past their return date and USPS has not scanned the return. That applies to orders shipped on or after ${windowStarts}.`,
         ],
         also: "waiting paused delay not sent",
@@ -54,7 +54,11 @@ export const faqGroups: FaqGroup[] = [
       {
         id: "can-i-get-one-order-shipped-without-waiting-for-the-second",
         question: "Can I get one order shipped without waiting for the second?",
-        answer: [`Yes. Email us at ${SUPPORT_EMAIL} and we will talk through the options. Most members like both orders together, but it is not a hard rule.`],
+        answer: [
+          "Yes. Open the box in My Account and choose \"Ask us to ship order 1 alone\". We look at your request and email you. Most members like both orders together, but it is not a hard rule.",
+          `You can also email us at ${SUPPORT_EMAIL}.`,
+        ],
+        links: [{ href: "/my-account/orders", label: "Open your orders" }],
         also: "single order half box",
       },
       {
@@ -180,10 +184,10 @@ export const faqGroups: FaqGroup[] = [
         question: "What if my disc arrives damaged or won't play?",
         answer: [
           "First try cleaning it: wipe from the center outward with a soft, lint-free cloth.",
-          "Still not working? Email us. A replacement comes in your next box, free. Tell us right away, so the disc doesn't go to the next member.",
+          "Still not working? Open the box in My Account and choose \"Report a damaged disc\", or email us. A replacement comes in your next box, free. Tell us right away, so the disc doesn't go to the next member.",
           "If a disc comes back with new damage that nobody told us about, we may charge its replacement cost.",
         ],
-        links: [{ href: "/terms-and-conditions#damaged-discs", label: "Read how we check discs" }],
+        links: [{ href: "/my-account/orders", label: "Open your orders" }, { href: "/terms-and-conditions#damaged-discs", label: "Read how we check discs" }],
         also: "scratched broken skip playback clean",
       },
       {
@@ -249,12 +253,13 @@ export function faqById(id: string): FaqItem {
   return item;
 }
 
-/** The questions a new visitor asks first. Shown on the home page. */
+/** The five questions the original shows on its home page. */
 export const homeFaq: FaqItem[] = [
   "how-does-choovie-ship-my-orders",
+  "why-hasnt-my-order-shipped-yet",
   "how-long-can-i-keep-my-rentals",
-  "is-shipping-free",
-  "how-do-i-cancel-or-change-my-plan",
+  "what-happens-if-i-miss-my-return-date",
+  "how-do-i-return-my-discs",
 ].map(faqById);
 
 /** The whole answer as plain text, for search and for search engines. */

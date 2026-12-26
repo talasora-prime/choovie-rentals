@@ -8,12 +8,19 @@ import { Dialog } from "@/components/ui/Dialog";
 import { FormatMark } from "@/components/ui/FormatMark";
 import { useToast } from "@/components/ui/Toast";
 import { FORMAT_LABEL, type DiscFormat, type DiscOption, type TitleCard } from "@/lib/catalog/types";
+import { parseCatalogQuery } from "@/lib/catalog/url";
 import { addAfterLogin, useQueue, type QueueAnswer } from "./QueueProvider";
 import "./add-to-queue.css";
 
 /** The first format that is on the shelf now, in the order 4K, Blu-ray, 3D, DVD. All out: the first format. */
 export function bestDisc(discs: readonly DiscOption[]): DiscOption | null {
   return discs.find((disc) => disc.available > 0) ?? discs[0] ?? null;
+}
+
+/** Somebody who filtered the list on DVD wants the DVD, so the filter in the address bar goes first. */
+function filteredDisc(discs: readonly DiscOption[]): DiscOption | null {
+  const { formats } = parseCatalogQuery("all", { format: new URLSearchParams(window.location.search).get("format") ?? "" });
+  return bestDisc(discs.filter((disc) => formats.includes(disc.format)));
 }
 
 type Props = {
@@ -26,7 +33,7 @@ type Props = {
   primary?: boolean;
 };
 
-/** One tap adds the best format on the shelf. A second tap changes the format or takes the disc out again. */
+/** One tap adds the format the list is filtered on, or else the best format on the shelf. A second tap changes the format or takes the disc out again. */
 export function AddToQueue({ title, look = "icon", format, primary = false }: Props) {
   const queue = useQueue();
   const toast = useToast();
@@ -82,7 +89,7 @@ export function AddToQueue({ title, look = "icon", format, primary = false }: Pr
 
   function press() {
     if (busy) return;
-    if (!inQueue) return void add(best!);
+    if (!inQueue) return void add(filteredDisc(discs) ?? best!);
     if (discs.length > 1) return setChoosing(true);
     void remove(queued[0]!);
   }

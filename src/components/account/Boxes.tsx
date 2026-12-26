@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BoxMeter } from "@/components/ui";
 import type { BoxView } from "@/lib/rentals/state";
+import { SUPPORT_EMAIL } from "@/lib/support";
 import { BoxActions, type BoxActionSet } from "./BoxActions";
 import { BoxFacts, BoxRoute, DiscList, ReturnSteps } from "./BoxParts";
 import { boxDiscs, boxWords, trayOrders } from "./box-words";
@@ -24,6 +25,7 @@ export function BoxSection({ box, reported, actions }: { box: BoxView; reported:
       {late && box.status === "delivered" ? <ReturnSteps box={box} /> : null}
       <BoxFacts box={box} />
       <DiscList box={box} reported={reported} />
+      {box.shippedAt ? null : <p className="acc-muted">Need to change an order in this box? Email <a href={`mailto:${SUPPORT_EMAIL}`} className="acc-link">{SUPPORT_EMAIL}</a> before it ships.</p>}
     </section>
   );
 }

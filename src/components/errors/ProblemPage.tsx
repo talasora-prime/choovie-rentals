@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import "./problem.css";
 
 const LINKS = [
   { href: "/product-type/movies", label: "Movies" },

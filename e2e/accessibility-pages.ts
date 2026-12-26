@@ -61,6 +61,7 @@ export const ENTRIES: Entry[] = [
   { route: "/search", path: "/search?s=qqqqzzzz", state: "nothing found" },
   { route: "/product/[slug]", path: "/product/interstellar" },
   { route: "/product/[slug]", path: "/product/interstellar", state: "trailer open", act: press("Trailer") },
+  { route: "/product/[slug]", path: "/product/interstellar", state: "large poster open", act: press(/show it large/) },
   { route: "/product/[slug]", path: "/product/fallout-s2-d1", state: "disc of a show" },
   { route: "/product/[slug]", path: "/product/no-such-title", state: "not found", status: 404 },
   { route: "/faq", path: "/faq" },

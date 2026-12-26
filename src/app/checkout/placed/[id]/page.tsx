@@ -7,7 +7,10 @@ import { getSessionMember } from "@/lib/account/member";
 import { readPlacedOrder } from "@/lib/checkout/service";
 import { SHIPPING } from "@/lib/checkout/types";
 import { dollars } from "@/lib/plans";
+import { now, shopDay } from "@/lib/clock";
+import { REMINDER_DAY, RETURN_DAY, RETURN_WINDOW_STARTS } from "@/lib/rentals/rules";
 import { pageMeta } from "@/lib/seo";
+import { SUPPORT_EMAIL } from "@/lib/support";
 import "@/components/cart/checkout.css";
 
 type Props = { params: Promise<{ id: string }> };
@@ -41,7 +44,9 @@ export default async function Page({ params }: Props) {
           <dt>Goes to</dt>
           <dd>{delivery.fullName}<br />{delivery.line1}{delivery.line2 ? <><br />{delivery.line2}</> : null}<br />{delivery.city}, {delivery.region} {delivery.postalCode}</dd>
         </div>
+        <div><dt>Return</dt><dd>Within {RETURN_DAY} days of delivery. We remind you {RETURN_DAY - REMINDER_DAY} days before.{shopDay(now()) < RETURN_WINDOW_STARTS ? " This applies to boxes shipped on or after January 1, 2027." : ""}</dd></div>
         <div><dt>Charged</dt><dd>{order.shippingCents > 0 ? `${dollars(order.shippingCents)} for Priority Mail. Discs are included in your plan.` : "$0.00, included in your plan"}</dd></div>
+        {box.shippedAt ? null : <div><dt>Change this order</dt><dd>Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> before the box ships.</dd></div>}
       </dl>
     </div>
   );

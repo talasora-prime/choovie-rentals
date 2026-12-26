@@ -99,6 +99,26 @@ Say what happened in a few words, then what to do. No codes, no "Oops", no blame
 | Empty queue | Your queue is empty. Add the discs you want to see first. |
 | Empty cart | No discs in this order yet. Add {6} from your queue. |
 
+## Our story
+
+The owner's own words on the home page, last, after the questions. Copied word for word from the original home page on December 26, 2026.
+Never reword, shorten or correct it. A test compares the page with this text.
+
+```text
+Our story.
+MILWAUKEE, WI
+2025
+
+Choovie was about to close its doors.
+I couldn’t let that happen, so in 2025 I bought it.
+
+Today we’re a small shop in Milwaukee. Every disc is checked, packed and shipped by hand, and every email is answered by me. I’m not trying to be the biggest rental service, just the one that treats physical media and the people who love it with care.
+
+Thanks for being part of the Choovie crew.
+
+Steve, Owner
+```
+
 ## Never write
 
 | Wrong | Why | Say instead |

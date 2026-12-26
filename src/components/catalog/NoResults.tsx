@@ -13,10 +13,11 @@ export async function NoResults({ query, path, view }: { query: CatalogQuery; pa
   const open = tries.filter(({ page }) => page.total > 0).sort((a, b) => a.page.total - b.page.total);
   const best = open[0];
   const items = best ? best.page.items : await shelf({ section: query.section, sort: "popular", limit: 5 });
-  const onlyWords = Boolean(query.q) && chips.length === 1;
+  // Words without one filter that is in the way: then the words are the problem.
+  const onlyWords = Boolean(query.q) && !open.some(({ chip }) => chip.key !== "s");
   return (
     <div className="cat-none">
-      <h2>{query.q ? `No titles match “${query.q}”` : chips.length ? "No disc has all of that" : "Nothing here yet"}</h2>
+      <h2>{onlyWords ? `No titles match “${query.q}”` : chips.length ? "No disc has all of that" : "Nothing here yet"}</h2>
       {onlyWords ? <p>Check the spelling, or <Link href={MOVIES}>browse all movies</Link>.</p> : null}
       {open.length && !onlyWords ? (
         <>

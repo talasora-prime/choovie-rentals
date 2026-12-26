@@ -1,17 +1,20 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { FormatMark } from "@/components/ui/FormatMark";
 import { SearchIcon } from "@/components/site/icons";
 import { fullName } from "@/components/site/format";
-import { SEARCH, searchHref } from "@/components/site/nav";
+import { COMING_SOON, MOVIES, SEARCH, searchHref, SHOWS } from "@/components/site/nav";
 import type { TitleCard } from "@/lib/catalog/types";
 import { posterUrl } from "@/lib/media";
 import "./search.css";
 
 type Answer = { q: string; items: TitleCard[]; total: number } | { q: string; failed: true };
 const SHOWN = 7;
+const PLACES = [{ href: MOVIES, label: "Movies" }, { href: SHOWS, label: "Shows" }, { href: COMING_SOON, label: "Coming soon" }];
+const DECADES = [2020, 2010, 2000, 1990, 1980, 1970];
 
 /** Results while you type. Arrows choose, Enter opens, Escape closes. */
 export default function SearchOverlay({ onClose }: { onClose: () => void }) {
@@ -108,7 +111,13 @@ export default function SearchOverlay({ onClose }: { onClose: () => void }) {
           </div>
         ) : answer ? (
           <p className="search-none">{failed ? "Search didn't answer. Check your connection, or press Enter to try the full search." : <>No titles match “{answer.q}”. Check the spelling, or try fewer letters.</>}</p>
-        ) : null}
+        ) : q ? null : (
+          <nav className="search-start" aria-label="Browse">
+            <ul>{PLACES.map(({ href, label }) => <li key={href}><Link href={href} prefetch={false} onClick={onClose}>{label}</Link></li>)}</ul>
+            <p>Movies by decade</p>
+            <ul className="search-decades">{DECADES.map((year) => <li key={year}><Link href={`${MOVIES}?decade=${year}`} prefetch={false} onClick={onClose}>{year}s</Link></li>)}</ul>
+          </nav>
+        )}
       </div>
     </dialog>
   );

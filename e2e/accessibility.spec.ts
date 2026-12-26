@@ -187,13 +187,17 @@ test("add from the list, change your mind: the focus stays on the button", async
 });
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-test("a menu closes with Escape and gives the focus back", async ({ page }) => {
+test("a menu closes with Escape or its button and gives the focus back", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/", { waitUntil: "networkidle" });
   const menu = page.getByRole("banner").getByRole("link", { name: "Menu" });
   await menu.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(menu).toBeFocused();
 });
 

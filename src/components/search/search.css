@@ -19,7 +19,14 @@
   .search-all { display: flex; justify-content: space-between; gap: 16px; padding: 17px 22px; border-top: 1px solid var(--color-line); font-weight: 620; overflow-wrap: anywhere; }
   .search-all span { color: var(--color-muted); }
   .search-none { padding: 8px 24px 26px; color: var(--color-soft); overflow-wrap: anywhere; }
+  .search-start { padding: 8px 22px 22px; }
+  .search-start li a { display: flex; align-items: center; min-height: 54px; border-bottom: 1px solid var(--color-line); font: 660 24px/1.1 var(--ff-title), sans-serif; }
+  .search-start p { margin: 24px 0 12px; color: var(--color-muted); }
+  .search-start .search-decades { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .search-start .search-decades a { justify-content: center; min-height: 48px; border: 0; border-radius: 6px; background: var(--color-raised); font-size: 21px; }
+  @media (hover: hover) { .search-start a:hover { color: var(--color-gold-soft); } .search-start .search-decades a:hover { background: #241d55; color: #fff; } }
   @media (max-width: 640px) {
+    .search-start { padding-inline: 16px; }
     .search { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
     .search-bar { height: 64px; padding-inline: 16px 6px; }
     .search-bar input { font-size: 19px; }
