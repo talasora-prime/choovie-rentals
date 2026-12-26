@@ -23,9 +23,9 @@ if ! compose "$new" run --rm -T tools scripts/migrate.mjs > "$ROOT/migrate.log" 
   die "migration failed. ${old:-Nothing} keeps running, nothing else was changed."
 fi
 
-if [ -z "$old" ]; then
-  say "First deploy: load the catalog"
-  "$ROOT/releases/$new/deploy/catalog.sh" "$new"
+if [ "$(catalog_mark "$new")" != "$(cat "$ROOT/catalog-loaded" 2>/dev/null)" ]; then
+  say "Load the catalog: it is new or changed"
+  "$ROOT/releases/$new/deploy/catalog.sh" "$new" || die "the catalog was not loaded. ${old:-Nothing} keeps running."
 else
   # Fills the index only when it is missing. Without it the site still works, so this never stops a deploy.
   compose "$new" run --rm -T tools scripts/index-search.mjs || say "WARNING: the search index was not updated"

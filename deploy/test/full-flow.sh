@@ -56,7 +56,10 @@ release() ( # release <name>: commits what the function change_<name> does
   cd "$work/src-$$"; git checkout -q -B "$1" "$first"; "change_$1"; git add -A
   git -c user.name=test -c user.email=test@localhost commit -qm "test: $1"; git rev-parse --short=12 HEAD
 )
-change_good() { echo "User-visible change" > public/release.txt; }
+change_good() {
+  echo "User-visible change" > public/release.txt
+  sed -i 's/"director":"Jon Favreau"/"director":"Changed In This Release"/' data/catalog/titles.json
+}
 change_broken() { sed -i 's/status === "down" ? 503 : 200/503/' src/app/api/health/route.ts; }
 change_badsql() {
   echo 'ALTER TABLE "this_table_does_not_exist" ADD COLUMN "x" text;' > drizzle/9999_bad.sql
@@ -68,7 +71,7 @@ good=$(release good); broken=$(release broken); badsql=$(release badsql)
 MEDIA_DIR=${MEDIA_DIR:-$(sed -n 's/^MEDIA_DIR=//p' .env | tail -1)}; export MEDIA_DIR=${MEDIA_DIR:-$PWD/media}
 # All four builds at once; build-and-send.sh then finds them ready.
 for commit in "$first" "$good" "$broken" "$badsql"; do
-  git -C "$work/src-$$" archive "$commit" | docker build -q --target tools --build-arg "APP_COMMIT=$commit" \
+  git -C "$work/src-$$" archive "$commit" -- . ':!data/posters' ':!data/backdrops' | docker build -q --target tools --build-arg "APP_COMMIT=$commit" \
     --build-arg "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=$NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY" - >/dev/null &
 done
 echo "first $first, good $good, broken $broken, badsql $badsql"
@@ -121,6 +124,12 @@ send "$good"
 vm "sudo /opt/choovie/releases/$good/deploy/deploy.sh $good"
 same "running release" "$(running)" "$good"
 same "data is still there" "$(sql 'select count(*) from marker')" 1000
+same "the changed catalog was loaded" "$(sql "select director from titles where slug = 'made'")" "Changed In This Release"
+backdrop=$(basename "$(find "$MEDIA_DIR/b" -name '*.webp' | head -1)")
+same "a backdrop" "$(site -o /dev/null -w '%{http_code} %{content_type}' "https://choovie.talasoraprime.com/media/b/$backdrop")" "200 image/webp"
+same "the image holds the catalog and no pictures" "$(vm "sudo docker run --rm --entrypoint ls choovie-tools:$good data")" catalog
+again=$(vm "sudo /opt/choovie/releases/$good/deploy/deploy.sh $good")
+same "an unchanged catalog is not loaded again" "$(grep -c 'Load the catalog' <<< "$again" || true)" 0
 
 step "A broken release must go back by itself"
 send "$broken"
