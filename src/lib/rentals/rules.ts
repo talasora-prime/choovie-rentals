@@ -29,6 +29,8 @@ export type ReturnFacts = {
   shippedAt: Date | null;
   deliveredAt: Date | null;
   returnScannedAt: Date | null;
+  /** The last check-in of a disc of this box. Lost discs don't count. */
+  lastArrivalAt: Date | null;
   closedAt: Date | null;
 };
 
@@ -37,6 +39,7 @@ export type ReturnFacts = {
  * out: enjoy the discs. remind: day 16 to 21. overdue: past day 21, new shipments pause.
  * label_fee: day 28 without a scan. purchase: day 60 and not received.
  * coming_back: USPS scanned the return. done: checked in.
+ * A box that is partly back goes through the same days for the discs that are still out, without a second label fee.
  */
 export type ReturnStage = "none" | "out" | "remind" | "overdue" | "label_fee" | "purchase" | "coming_back" | "done";
 
@@ -51,6 +54,8 @@ export type ReturnView = {
   daysLeft: number | null;
   /** New shipments to this member wait. */
   pausesShipping: boolean;
+  /** Some discs are checked in, others are still out and not on their way. */
+  partlyBack: boolean;
 };
 
 export function returnView(box: ReturnFacts, at: Date): ReturnView {
@@ -58,13 +63,15 @@ export function returnView(box: ReturnFacts, at: Date): ReturnView {
   const daysOut = box.deliveredAt ? shopDaysBetween(box.deliveredAt, at) : null;
   const dueDay = hasWindow && box.deliveredAt ? shopDayAfter(box.deliveredAt, RETURN_DAY) : null;
   const daysLeft = dueDay && daysOut !== null ? RETURN_DAY - daysOut : null;
-  const view = (stage: ReturnStage, pausesShipping = false): ReturnView => ({ stage, hasWindow, daysOut, dueDay, daysLeft, pausesShipping });
+  // A USPS scan after the last check-in is a second package, with the rest.
+  const partlyBack = Boolean(!box.closedAt && box.lastArrivalAt && !(box.returnScannedAt && box.returnScannedAt > box.lastArrivalAt));
+  const view = (stage: ReturnStage, pausesShipping = false): ReturnView => ({ stage, hasWindow, daysOut, dueDay, daysLeft, pausesShipping, partlyBack });
   if (box.closedAt) return view("done");
-  if (box.returnScannedAt) return view("coming_back");
+  if (box.returnScannedAt && !partlyBack) return view("coming_back");
   if (daysOut === null) return view("none");
   if (!hasWindow) return view("none");
   if (daysOut >= PURCHASE_DAY) return view("purchase", true);
-  if (daysOut >= LABEL_FEE_DAY) return view("label_fee", true);
+  if (daysOut >= LABEL_FEE_DAY && !partlyBack) return view("label_fee", true);
   if (daysOut > RETURN_DAY) return view("overdue", true);
   if (daysOut >= REMINDER_DAY) return view("remind");
   return view("out");
