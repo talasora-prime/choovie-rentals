@@ -22,6 +22,8 @@
     "db:seed": "node --env-file-if-exists=.env --import tsx scripts/import-catalog.ts",
     "search:index": "node --env-file-if-exists=.env --import tsx scripts/index-search.ts",
     "search:upgrade": "node --env-file-if-exists=.env --import tsx scripts/upgrade-search-fields.ts",
+    "e2e": "playwright test",
+    "speed": "node --import tsx e2e/speed.mts",
     "posters": "node --import tsx scripts/build-posters.ts"
   },
   "dependencies": {

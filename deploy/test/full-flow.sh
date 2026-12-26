@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tries the whole deploy kit on a throwaway "VM" (a container with systemd) on this workstation, about 5 minutes. No server is touched.
+# Tries the whole deploy kit on a throwaway "VM" (a container with systemd) on this workstation, about 4 minutes. No server is touched.
 #   deploy/test/full-flow.sh        run everything, then remove the VM
 #   KEEP=1 deploy/test/full-flow.sh keep it, to look around. Remove: deploy/test/full-flow.sh down
 # It deploys HEAD, checks the firewall, reboots, deploys a good release, a broken one and one with a bad migration,
@@ -66,6 +66,11 @@ change_badsql() {
 first=$(git rev-parse --short=12 HEAD)
 good=$(release good); broken=$(release broken); badsql=$(release badsql)
 MEDIA_DIR=${MEDIA_DIR:-$(sed -n 's/^MEDIA_DIR=//p' .env | tail -1)}; export MEDIA_DIR=${MEDIA_DIR:-$PWD/media}
+# All four builds at once; build-and-send.sh then finds them ready.
+for commit in "$first" "$good" "$broken" "$badsql"; do
+  git -C "$work/src-$$" archive "$commit" | docker build -q --target tools --build-arg "APP_COMMIT=$commit" \
+    --build-arg "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=$NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY" - >/dev/null &
+done
 echo "first $first, good $good, broken $broken, badsql $badsql"
 
 step "One command: empty VM to running site"
