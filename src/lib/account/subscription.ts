@@ -9,7 +9,7 @@ import { gatewayName, NO_ANSWER, NoAnswer, payFor, type Charge, type Refused } f
 import { UNAVAILABLE } from "@/lib/payments/mode";
 import { refuseTypedCard, tryToKeepCard } from "@/lib/payments/cards";
 import { checkDiscount, firstMonthCents, redeemDiscount } from "@/lib/payments/discounts";
-import { planBySlug, type Plan } from "@/lib/plans";
+import { dollars, planBySlug, type Plan } from "@/lib/plans";
 import { lockMember } from "@/lib/rentals/lock";
 import { readLiveSubscription, type LiveSubscription } from "@/lib/rentals/state";
 import type { EmailKind } from "@/lib/rentals/types";
@@ -58,10 +58,17 @@ export async function changePlan(memberId: string, planSlug: unknown, token: str
   });
 }
 
-/** Within the paid month a pause costs nothing to end. After it, the next month is paid and starts now. */
-export async function resumePlan(memberId: string): Promise<PlanResult> {
+/**
+ * Within the paid month a pause costs nothing to end. After it, the next month is paid and starts now. `shownCents` is what the
+ * page said: the month can end while the page is open, and then the member sees the price first.
+ */
+export async function resumePlan(memberId: string, shownCents: number): Promise<PlanResult> {
   return attempt(async () => {
     const live = await livePlan(db(), memberId);
+    const costs = Boolean(live && monthIsOver(live) && (live.status === "paused" || (await findUnpaidMonth(memberId))));
+    if (costs && !(shownCents >= live!.plan.priceCents)) {
+      return no(`Your paid month is over, so going on costs ${dollars(live!.plan.priceCents)} for a new month. Reload this page to see it, then decide.`);
+    }
     if (live?.status === "paused" && monthIsOver(live)) {
       return payForPlan(newMonth(memberId, live, live.plan, `${live.plan.name}, new month`), "Your plan is active again. A new month started today.");
     }

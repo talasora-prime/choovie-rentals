@@ -54,7 +54,7 @@ export function PlanPanel({ state, monthOver, preview, today, actions }: { state
           tone="warn"
           title="Plan paused"
           action={
-            <ActionDialog label="Resume plan" look="primary" title={`Resume ${plan.name}?`} action={actions.resume} confirm={monthOver ? `Resume and pay ${price}` : "Resume plan"}>
+            <ActionDialog label="Resume plan" look="primary" title={`Resume ${plan.name}?`} action={actions.resume} values={{ cents: String(monthOver ? plan.priceCents : 0) }} confirm={monthOver ? `Resume and pay ${price}` : "Resume plan"}>
               {monthOver ? (
                 <>
                   <p>You pay {price} today, {longDay(today)}. A new month starts today, with {plan.ordersPerMonth} new orders.</p>

@@ -9,7 +9,7 @@ vi.mock("@/lib/account/member", () => ({ getSessionMember }));
 vi.mock("@/lib/cart/service", () => ({ getHeaderCartCount: async () => 2 }));
 import { readHeaderState } from "@/components/site/header-state";
 
-const VISITOR = { signedIn: false, name: "", queue: 0, cart: 0 };
+const VISITOR = { signedIn: false, staff: false, name: "", queue: 0, cart: 0 };
 beforeEach(() => {
   vi.clearAllMocks();
   jar.names = [];
@@ -25,8 +25,8 @@ it("asks nothing for a visitor without a session cookie", async () => {
 
 it("shows a member their name, queue and cart", async () => {
   jar.names = ["__Secure-authjs.session-token"];
-  getSessionMember.mockResolvedValue({ id: "1", name: " ", username: "mara" });
-  expect(await readHeaderState()).toEqual({ signedIn: true, name: "mara", queue: 7, cart: 2 });
+  getSessionMember.mockResolvedValue({ id: "1", name: " ", username: "mara", staff: false });
+  expect(await readHeaderState()).toEqual({ signedIn: true, staff: false, name: "mara", queue: 7, cart: 2 });
 });
 
 it("treats an old session as a visitor, and a broken database does not take the page down", async () => {

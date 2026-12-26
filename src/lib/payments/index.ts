@@ -162,7 +162,8 @@ async function payOnce<T>(charge: Charge, change: (tx: Tx, paid: boolean) => Pro
   } catch (error) {
     if (!(error instanceof NotPaid)) throw error;
     if (error.answer.state === "confirm") return { ...refuse(id, "confirm", "Your bank wants you to confirm this payment."), clientSecret: error.answer.clientSecret };
-    await markFailed(id);
+    // Another tab may wait at the bank for this same payment, and its yes still takes the money. Then it stays open, so somebody finishes it.
+    if ((await ask((cards) => cards.read(reference))).state !== "confirm") await markFailed(id);
     return refuse(id, "declined", error.answer.state === "declined" ? error.answer.error : "The payment didn't go through. Try again.");
   }
 }

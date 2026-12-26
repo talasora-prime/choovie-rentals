@@ -29,6 +29,9 @@ async function notify(tx: Tx, box: Box, kind: EmailKind, rows: Fee[], discsInMai
   await tx.update(fees).set({ status: "notified", notifiedAt: at }).where(inArray(fees.id, ids));
 }
 
+/** Waived by itself, because the return was scanned or came. Only waiveFee, a person's decision, writes down what the fee was before. */
+const waivedByItself = sql`${fees.status} = 'waived' and not exists (select 1 from audit_log a where a.entity = 'fee' and a.entity_id = ${fees.id}::text and a.action = 'fee.waived' and a.data ? 'was')`;
+
 /** Day 28 without a scan: a new label for $7.00. Returns false when this box already had it. */
 export async function openLabelFee(tx: Tx, box: Box, at: Date): Promise<boolean> {
   const [fee] = await tx
@@ -44,7 +47,8 @@ export async function openLabelFee(tx: Tx, box: Box, at: Date): Promise<boolean>
 
 /**
  * Day 60 and not received: the current replacement cost of every disc that is still out.
- * `again` is for staff only: it also reopens fees that were waived when USPS scanned a return that then never arrived.
+ * `again` is for staff only: it also reopens fees that ended by themselves when USPS scanned a return that then never arrived.
+ * One that staff waived stays waived.
  */
 export async function openReplacementFees(tx: Tx, actor: Actor, box: Box, at: Date, again = false): Promise<{ opened: number; withoutCost: number }> {
   const out = (await boxItems(tx, box.id)).filter((item) => !item.settled);
@@ -55,7 +59,7 @@ export async function openReplacementFees(tx: Tx, actor: Actor, box: Box, at: Da
     const target = [fees.kind, fees.subject];
     const insert = tx.insert(fees).values(values);
     const [fee] = await (again
-      ? insert.onConflictDoUpdate({ target, set: { amountCents: values.amountCents, createdAt: at, status: "pending", notifiedAt: null, paymentId: null }, setWhere: eq(fees.status, "waived") })
+      ? insert.onConflictDoUpdate({ target, set: { amountCents: values.amountCents, createdAt: at, status: "pending", notifiedAt: null, paymentId: null }, setWhere: waivedByItself })
       : insert.onConflictDoNothing({ target })
     ).returning();
     if (fee) made.push(fee);
@@ -84,8 +88,7 @@ export async function proposeMissingFees(tx: Tx, box: Box, at: Date): Promise<nu
       .onConflictDoUpdate({
         target: [fees.kind, fees.subject],
         set: { amountCents: item.replacementCents!, reason: `Missing from the return: ${discName(item)}`, createdAt: at, status: "pending", notifiedAt: null, paymentId: null },
-        // Only waiveFee, a person's decision, writes down what the fee was before.
-        setWhere: sql`${fees.status} = 'waived' and not exists (select 1 from audit_log a where a.entity = 'fee' and a.entity_id = ${fees.id}::text and a.action = 'fee.waived' and a.data ? 'was')`,
+        setWhere: waivedByItself,
       })
       .returning();
     if (!fee) continue;

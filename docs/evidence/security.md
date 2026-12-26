@@ -78,3 +78,42 @@ Small:
 ## Not checked
 
 The real server, its firewall, Cloudflare and Caddy settings (only read). Real Stripe test payments and the card form. The Docker images themselves. Heavy load from many computers.
+
+## Second look, December 26, 2026
+
+By another reviewer who wrote none of the site. Subject: everything that changed after the first security and rules reviews, up to pull requests #41 and #42. Each suspicion got a test first. Only what failed a test is called a fault here. Tests: `tests/review/second-look.test.ts` and `tests/security/odd-input.test.ts`.
+
+### Faults, worst first
+
+| # | Rating | Fault | State |
+| --- | --- | --- | --- |
+| 1 | High | **Money taken and no plan.** A member's payment waits at the bank in one tab. Another request for the same payment comes with a used or unknown card token, or with no card. We then wrote "failed", but at Stripe the payment was still open. If the member said yes at the bank after that, the money was taken, no plan started, and neither Stripe's message nor the daily job looked at it again. Seen with the real Stripe test mode too | Fixed: a payment that waits at the bank stays open here. If Stripe reports a "failed" payment as paid, the plan starts, or the money goes back |
+| 2 | Medium | **$4.99 that nobody saw.** The checkout page said Priority Mail is already paid for this box. Staff cancelled or shipped that box while the page was open. The button then charged $4.99 | Fixed: the page sends the price it shows. If the order costs more, nothing is charged and the member sees the new price first |
+| 3 | Medium | **A full month that nobody saw.** The dialog said resuming costs nothing. The paid month ended while it was open. The button then charged the full month | Fixed the same way |
+| 4 | Medium | **A waived fee came back.** Staff waived the fee of one disc by hand. "Charge the missing discs" for the same box opened that fee again and wrote to the member | Fixed: what a person waived stays waived. Fees that the site closed by itself can still open again |
+| 5 | Low | Only the free replacement came back first. A USPS scan of a second package did not stop the clock, so new shipments stayed paused | Fixed |
+| 6 | Low | The second package held only the free replacement. The clock then did not count on for the disc that was still missing | Fixed |
+| 7 | Low | A condition that was neither true nor false: a show without a disc number never appeared under related titles. All 89 shows have a number today, so nobody saw it | Fixed |
+| 8 | Low | A NUL character in a handmade staff form gave a 500. Nothing was saved | Fixed: staff text is cleaned like member text |
+
+The tests for 1 to 8 failed before the fix and pass now.
+
+### What holds
+
+- **Payments.** Double click, two tabs, Stripe's message before, after and twice, a declined card and then another, another member's payment or card, a token used twice, 15 card tries an hour. Live keys are refused, and with a missing or wrong key nothing starts for free. This closes the point about a mistyped key under "Open". A renewal is tried four times, with one email for each refused payment.
+- **Missing discs.** Days 16, 21, 28 and 60, a second package, a lost copy, a disc that is back between the decision and the charge. No fee is charged without a person's yes, twice, for a disc that is back, or less than 24 hours after the notice. The fee is checked again right before the charge.
+- **Conditions that are neither true nor false.** All lists, counts, jobs and database checks for boxes, people, stock, log, fees, release days, queue and catalog were read. Only fault 7 was left. The repair of the staff list of returns is right.
+- **Access and input.** The access test finds every staff action by itself and calls it signed out, as a member, as a member who lost the staff role, as staff and as admin. `/api/queue` answers odd lists and format changes with a plain no and never touches another member's queue. The format cookie is one of four words or nothing. Search limits were read.
+- **Two requests at once.** "This copy is missing" four times, two boxes and one copy left, both discs of an order left out, a cancel at the same moment, the same boxes marked as delivered twice during a check-in.
+
+### Small points, not changed
+
+- The checkout page names the default card. If the member changes the default card in another tab, the new default card is charged. The amount is the one on the page.
+- Handmade staff text over 300 characters that is cut inside an emoji gives a plain 500 and saves nothing. The forms stop at 300.
+- If the bank says yes to a late monthly payment after the page was closed, the daily job finishes it, not Stripe's message. So it can take up to a day.
+
+The checks on this computer: all of `npm test`, the build, 400 browser tests in Chromium (desktop and phone), the journeys on desktop and phone (also with Stripe's test bank saying yes and no), and `tests/live/stripe-sandbox.ts` against the Stripe test mode.
+
+### Not checked
+
+Fault 1 up to its end in a real browser: the open payment was seen in the Stripe test mode, but the late yes in the other tab was tested with a stand-in. Stripe's messages sent over the internet to a running copy. The real server, Cloudflare and Caddy. Real USPS scans and real email. Heavy load from many computers.

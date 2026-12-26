@@ -36,7 +36,7 @@ async function cartOf(memberId: string, films: TestDisc[]) {
 }
 /** This film and five others: an order must be full. */
 const orderWith = async (film: TestDisc) => [film, ...(await Promise.all(Array.from({ length: 5 }, (_, i) => disc(`Filler ${i}`, { copies: 3 }))))];
-const checkout = (films: TestDisc[], over: Partial<CheckoutInput> = {}): CheckoutInput => ({ key: randomUUID(), discIds: films.map((one) => one.id), service: "priority", shipping: address, billing: null, notes: "", termsAccepted: true, ...over });
+const checkout = (films: TestDisc[], over: Partial<CheckoutInput> = {}): CheckoutInput => ({ key: randomUUID(), discIds: films.map((one) => one.id), service: "priority", shownCents: 499, shipping: address, billing: null, notes: "", termsAccepted: true, ...over });
 
 test("live keys are refused everywhere", () => {
   for (const key of [`sk_live_${"x".repeat(24)}`, `rk_live_${"x".repeat(24)}`, "", "sk_test_", `sk_live_sk_test_${"x".repeat(24)}`]) {
@@ -101,7 +101,7 @@ test("a pause over three months costs nothing, resuming pays one month", async (
   await pausePlan(member.id);
   for (const day of ["2027-03-10T17:00:00Z", "2027-04-10T17:00:00Z", "2027-05-10T17:00:00Z"]) await daily(day);
   assert.equal((await paymentsOf(member.id)).length, 1);
-  assert.ok((await resumePlan(member.id)).ok);
+  assert.ok((await resumePlan(member.id, 12099)).ok);
   await daily("2027-05-11T17:00:00Z");
   assert.equal((await paymentsOf(member.id)).length, 2);
 });
@@ -244,7 +244,7 @@ test("after four declined days a good card pays the month", async () => {
   stand.mode = "declined";
   for (const day of [10, 11, 12, 13]) await daily(`2027-02-${day}T17:00:00Z`);
   stand.mode = "ok"; // the member added a new card
-  assert.ok((await resumePlan(member.id)).ok);
+  assert.ok((await resumePlan(member.id, 12099)).ok);
   for (const day of [14, 15, 20]) await daily(`2027-02-${day}T17:00:00Z`);
   const row = await liveOf(member.id);
   assert.ok(row.currentPeriodEnd! > new Date("2027-02-20T17:00:00Z") || row.status !== "active", `${row.status}, paid until ${row.currentPeriodEnd?.toISOString()}`);
@@ -294,7 +294,7 @@ test("ten clicks on paying a late month: paid once, and orders work again", asyn
   for (const day of [10, 11, 12, 13]) await daily(`2027-02-${day}T17:00:00Z`);
   stand.mode = "ok";
   setClockForTests("2027-02-20T17:00:00Z");
-  await Promise.all(Array.from({ length: 10 }, (_, i) => (i % 2 ? payUnpaidMonth(member.id) : resumePlan(member.id))));
+  await Promise.all(Array.from({ length: 10 }, (_, i) => (i % 2 ? payUnpaidMonth(member.id) : resumePlan(member.id, 12099))));
   await daily("2027-02-21T17:00:00Z");
   assert.equal(stand.keptCents(), 4999);
   assert.equal((await liveOf(member.id)).currentPeriodEnd?.toISOString(), "2027-03-20T17:00:00.000Z");
@@ -376,7 +376,7 @@ test("FINDING: the job and the member finish the same open payment at once: the 
   // Both have read the row while it was open. Here one after the other, so it fails every time; the storm test finds it by chance.
   for (let i = 0; i < 2; i += 1) await finishPayment(row!).catch(() => null);
   assert.ok(stand.all()[0]!.refunded);
-  await assert.doesNotReject(resumePlan(member.id));
+  await assert.doesNotReject(resumePlan(member.id, 12099));
   await assert.doesNotReject(changePlan(member.id, "masterpiece"));
   assert.equal((await paymentsOf(member.id)).some((one) => one.status === "started"), false, "a refunded payment is still open");
 });

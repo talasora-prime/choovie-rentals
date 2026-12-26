@@ -54,7 +54,7 @@ test("two hundred days of everybody at once", { timeout: 90_000 }, async () => {
       }));
     }
     const someone = any(members)!;
-    work.push(run("change plan", () => changePlan(someone.id, any(["cinematic-gold", "masterpiece", "infinite"]))), run("pause", async () => { await pausePlan(someone.id); return resumePlan(someone.id); }));
+    work.push(run("change plan", () => changePlan(someone.id, any(["cinematic-gold", "masterpiece", "infinite"]))), run("pause", async () => { await pausePlan(someone.id); return resumePlan(someone.id, 12099); }));
     for (const box of live) {
       const mine = codes.filter((one) => one.boxId === box.id);
       if (box.status === "open") work.push(run("ask single", () => askForSingleOrder(box.memberId, box.id)), ...(random() < 0.3 ? [run("single", () => acceptSingleOrder(staff, { boxId: box.id, note: "asked" }))] : []));

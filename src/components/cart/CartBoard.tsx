@@ -82,8 +82,8 @@ export function CartBoard({ cart, order, waiting, status, shelf }: Props) {
   return (
     <>
       <div className="od-title">
-        <h1 className="ui-h1">Order {order.slot}</h1>
-        <p>{cart.length} of {order.size} discs</p>
+        <h1 className="ui-h1">Cart</h1>
+        <p>Order {order.slot}: {cart.length} of {order.size} discs</p>
       </div>
       {notice ? <Notice tone={notice.tone} title={notice.title} action={notice.action ? <ButtonLink href={notice.action.href} look="primary" size="sm">{notice.action.label}</ButtonLink> : null}>{notice.text}</Notice> : null}
       {stuck.length > 0 ? (

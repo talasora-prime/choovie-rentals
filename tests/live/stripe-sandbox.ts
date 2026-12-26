@@ -53,6 +53,10 @@ async function typedCards() {
   assert.ok(!asked.ok && asked.reason === "confirm" && asked.clientSecret, JSON.stringify({ ...asked, clientSecret: "hidden" }));
   assert.deepEqual([await listCards(dora), await plansOf(dora)], [[], []]);
   done("3155 typed at sign-up: the bank is asked, and nothing is kept before its yes");
+  assert.ok(!(await startPlan(dora, "cinematic-gold", null, "ctoken_doesnotexist")).ok);
+  const [waiting] = await paymentsOf(dora);
+  assert.deepEqual([waiting!.status, (await stripe().paymentIntents.retrieve(waiting!.reference!)).status], ["started", "requires_action"]);
+  done("a refused try next to an open bank window: that payment stays open here too");
 }
 
 async function main() {

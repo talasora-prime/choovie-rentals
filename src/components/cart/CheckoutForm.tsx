@@ -79,6 +79,7 @@ export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email
       key,
       discIds: cart.map((disc) => disc.discId),
       service,
+      shownCents: cents,
       shipping: addressFrom(typed, "shipping"),
       billing: sameBilling ? null : addressFrom(typed, "billing"),
       notes: String(typed.get("notes") ?? ""),

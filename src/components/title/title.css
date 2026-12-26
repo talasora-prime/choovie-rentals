@@ -14,7 +14,7 @@
   .title-zoom { position: relative; display: block; flex: none; height: 100%; cursor: zoom-in; }
   .title-zoom:focus-visible { outline-offset: 3px; }
   .ui-dialog:has(.title-large) { width: fit-content; max-width: calc(100vw - 24px); max-height: 96dvh; }
-  .title-large img { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(96dvh - 92px); margin-inline: auto; border-radius: 4px; }
+  .title-large img { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(96dvh - 102px); margin-inline: auto; border-radius: 4px; }
   .title-season { --spine: clamp(26px, 2.2vw, 34px); display: flex; gap: 4px; height: clamp(412px, 41.2vw, 632px); }
   .title-season a { position: relative; display: block; height: 100%; transition: transform var(--motion-base) var(--ease-out); }
   .title-season .ui-spine { border-radius: 3px; }
@@ -72,7 +72,10 @@
   .title-related { padding-top: clamp(64px, 7vw, 110px); }
   .title-related h2 { margin-bottom: 18px; }
   .title-related .ui-shelf-row { height: clamp(260px, 25vw, 390px); }
-  .title-video { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #000; }
+  /* The whole video fits in the window, also a low one: 100px is the title above it, and less high means less wide. */
+  .ui-dialog:has(.title-video) { width: min(1040px, 100vw - 24px, (100dvh - 24px - 100px) * 16 / 9 + 46px); min-width: min(320px, 100vw - 24px); max-height: calc(100dvh - 24px); }
+  .ui-dialog-content:has(.title-video) { display: flex; flex-direction: column; }
+  .title-video { display: block; flex: 0 1 auto; width: 100%; min-height: 0; aspect-ratio: 16 / 9; border: 0; background: #000; }
   .title-dock { display: none; }
 
   @media (max-width: 899px) {

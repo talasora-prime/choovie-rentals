@@ -46,7 +46,8 @@ export async function loginAction(_before: FormState, form: FormData): Promise<F
   if (Object.keys(fields).length > 0) return badFields(fields);
   const result = await logIn({ identifier, password, remember: text(form, "remember") === "1" });
   if (!result.ok) return bad(result.error);
-  redirect(safeNextPath(text(form, "next")));
+  const next = safeNextPath(text(form, "next"));
+  redirect(result.staff && next === "/my-account" ? "/staff" : next);
 }
 
 export async function registerAction(_before: FormState, form: FormData): Promise<FormState> {
@@ -114,8 +115,9 @@ const planAnswer = (result: PlanResult): FormState => (result.ok ? done(result.m
 export async function pausePlanAction(): Promise<FormState> {
   return forMember(async (memberId) => planAnswer(await pausePlan(memberId)));
 }
-export async function resumePlanAction(): Promise<FormState> {
-  return forMember(async (memberId) => planAnswer(await resumePlan(memberId)));
+/** The field "cents" holds what the dialog said it costs. */
+export async function resumePlanAction(_before: FormState, form: FormData): Promise<FormState> {
+  return forMember(async (memberId) => planAnswer(await resumePlan(memberId, Number(text(form, "cents")))));
 }
 export async function cancelPlanAction(): Promise<FormState> {
   return forMember(async (memberId) => planAnswer(await cancelPlan(memberId)));

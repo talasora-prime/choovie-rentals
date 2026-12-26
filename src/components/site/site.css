@@ -17,18 +17,19 @@
   .site-nav a { position: relative; display: flex; align-items: center; min-height: 44px; padding-inline: 12px; color: var(--color-soft); font-size: 17px; font-weight: 540; white-space: nowrap; transition: color var(--motion-fast); }
   .site-nav a[aria-current] { color: #fff; }
   .site-nav a[aria-current]::after { content: ""; position: absolute; inset: auto 12px 5px; height: 2px; background: var(--color-gold); }
-  .site-tools { display: flex; align-items: center; gap: 2px; margin-left: auto; margin-right: -10px; }
+  .site-tools { min-width: 0; display: flex; align-items: center; gap: 2px; margin-left: auto; margin-right: -10px; }
   .site-tool { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 46px; min-height: 46px; padding-inline: 10px; border-radius: 6px; color: #fff; font-size: 17px; font-weight: 540; white-space: nowrap; cursor: pointer; }
   .site-tool svg { flex: none; }
   .site-count { display: grid; place-items: center; min-width: 22px; height: 22px; padding-inline: 6px; border-radius: 11px; background: #fff; color: #14102c; font-size: 14px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-  .site-account span { max-width: 15ch; overflow: hidden; text-overflow: ellipsis; }
+  .site-account span { max-width: 10ch; overflow: hidden; text-overflow: ellipsis; }
   @media (hover: hover) {
     .site-nav a:hover { color: #fff; }
     .site-tool:hover { background: #ffffff14; }
   }
-  @media (max-width: 1119px) {
-    /* Only the icon is seen; the words still name the link. */
-    .site-tool > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* Only the icon is seen; the words still name the link. Staff have one link more, so their name waits for a wider window. */
+  @media (max-width: 1299px) { .site-tool > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+  @media (max-width: 1479px) { .site-head[data-staff] .site-account span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+  @media (max-width: 1299px) {
     .site-tool .site-count { position: absolute; top: 2px; right: 1px; min-width: 19px; height: 19px; padding-inline: 5px; font-size: 13px; }
   }
   @media (min-width: 900px) {
@@ -36,8 +37,9 @@
     .site-logo img { width: 164px; }
   }
   @media (max-width: 899px) { .site-nav, .site-account { display: none; } }
-  @media (min-width: 1120px) {
-    .site-search { width: clamp(150px, 15vw, 230px); margin-right: 8px; justify-content: flex-start; border: 1.5px solid var(--color-line); color: var(--color-soft); }
+  @media (min-width: 900px) and (max-width: 1023px) { .site-head[data-staff] .site-nav a { padding-inline: 7px; } .site-head[data-staff] .site-nav a[aria-current]::after { inset-inline: 7px; } .site-head[data-staff] .site-tool { min-width: 42px; padding-inline: 8px; } }
+  @media (min-width: 1300px) {
+    .site-search { flex: 0 1 230px; min-width: 116px; margin-right: 8px; justify-content: flex-start; border: 1.5px solid var(--color-line); color: var(--color-soft); }
     .site-search:hover { border-color: var(--color-edge); background: transparent; }
   }
 

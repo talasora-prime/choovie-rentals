@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { logoutAction } from "@/app/my-account/actions";
 import { FindField } from "@/components/staff/FindField";
 import { StaffNav } from "@/components/staff/StaffNav";
 import { requireStaff } from "@/lib/staff/access";
@@ -20,11 +21,11 @@ export default async function StaffLayout({ children }: { children: ReactNode })
         </Link>
         <FindField />
         <StaffNav />
-        <p className="st-me">
-          {staff.name}, {staff.role}
-          <br />
+        <div className="st-me">
+          <p>{staff.name}, {staff.role}</p>
           <Link href="/">Go to the shop</Link>
-        </p>
+          <form action={logoutAction}><button type="submit">Log out</button></form>
+        </div>
       </div>
       <div id="staff-page" tabIndex={-1} className="st-main">{children}</div>
     </div>
