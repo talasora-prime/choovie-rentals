@@ -1,3 +1,4 @@
+import { allowSearch } from "@/lib/auth/limits";
 import { searchTitles } from "@/lib/catalog/queries";
 
 // Live search: GET /api/search?s=words&limit=8 answers { items: TitleCard[], total }.
@@ -10,6 +11,11 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const wanted = Number.parseInt(searchParams.get("limit") ?? "", 10);
   const limit = Number.isFinite(wanted) ? Math.min(20, Math.max(1, wanted)) : 8;
+  // Search also works while the counting does not.
+  const tries = await allowSearch(request.headers).catch(() => null);
+  if (tries && !tries.allowed) {
+    return Response.json({ error: "Too many searches. Wait a minute, then try again." }, { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(tries.retryAfterSeconds) } });
+  }
   try {
     // The first team's header still asks with ?q= and wants another shape. These lines go when lane B's header is in.
     if (!searchParams.has("s") && searchParams.has("q")) {

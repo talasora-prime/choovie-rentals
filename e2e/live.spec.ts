@@ -35,6 +35,8 @@ test("a test member, and with a staff login one whole box", async ({ page, brows
       expect(new URL(baseURL!).hostname, "never on the client's own site").not.toMatch(/(^|\.)choovierentals\.com$/);
       await page.goto("/");
       await expect(page.getByRole("contentinfo")).toContainText("Preview: no real orders or payments");
+      const { payments } = await (await page.request.get("/api/health")).json();
+      expect(payments, "payments are off, the log of the app says why").not.toBe("off");
     });
 
     // Read before anything is made, so a wrong path costs nothing.

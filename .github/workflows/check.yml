@@ -103,6 +103,7 @@ jobs:
       TYPESENSE_HOST: 127.0.0.1
       AUTH_SECRET: ci-only-auth-secret-not-a-deployment-key
       MEDIA_DIR: ${{ github.workspace }}/media
+      PAYMENTS_MODE: preview # There is no Stripe key here
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }

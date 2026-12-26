@@ -15,8 +15,10 @@ Give SSH its key once: `export SSH_OPTS="-i ~/.ssh/id_ed25519_servers"`. `VM=tal
 | Backup, prove it, put it back | `sudo backup.sh`, `sudo restore-test.sh`, `sudo restore.sh <file in /opt/choovie/backups>` |
 | Try all of this without a server | `deploy/test/full-flow.sh` (a container that acts as the VM, about 4 minutes) |
 
-- **Stripe**: test keys only; live keys are refused in three places. The publishable key is part of the browser code: it is read from
+- **Stripe**: test keys only; live keys are refused in three places. The publishable key is a setting inside the image: it is read from
   `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` in the environment or `.env` of the workstation when the image is built.
+- **Payments**: `PAYMENTS_MODE` is `stripe` on the VM; an older `.env` without the line means the same. When the key is missing, mistyped or
+  live, payments are off: no plan starts, `status.sh` shows `"payments":"off"`, and `sudo compose.sh logs app | grep -i payments` says why.
 - **Migrations** are never undone. A deploy that fails goes back to the old image on the new schema, so every migration must also work with
   the release before it: add first, drop or rename one release later. A migration that fails changes nothing and the old release keeps running.
 - **Kept**: two releases, 14 daily dumps, 5 from before a deploy or restore. Posters are never deleted.

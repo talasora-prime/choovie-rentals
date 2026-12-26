@@ -14,6 +14,7 @@ before(migrateTestDatabase);
 beforeEach(async () => {
   await emptyEverything();
   await db().delete(stripeEvents);
+  process.env.PAYMENTS_MODE = "stripe";
   process.env.STRIPE_SECRET_KEY = FAKE_KEY;
   process.env.STRIPE_WEBHOOK_SECRET = "whsec_review_only";
 });

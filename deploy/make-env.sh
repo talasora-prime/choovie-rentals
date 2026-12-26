@@ -26,6 +26,8 @@ if [ "${1:-}" = set ]; then
   if [ -t 0 ]; then read -rsp "Value for $name (not shown): " value; echo; else IFS= read -r value || true; fi
   [[ $name != TMDB* ]] || die "the TMDB key stays on the workstation; the server never needs it"
   [[ $value != *_live_* ]] || die "live payment keys are not allowed here"
+  [[ $name != STRIPE_SECRET_KEY || -z $value || $value =~ ^(sk|rk|rkcs)_test_[A-Za-z0-9_]{12,}$ ]] || die "this is not a complete Stripe test key"
+  [[ $name != PAYMENTS_MODE || $value =~ ^(stripe|preview)$ ]] || die "PAYMENTS_MODE is stripe or preview"
   [[ $value != *[\'\"\$\`\\#]* ]] || die "the value may not contain quotes, \$, \\ or #"
   put "$name" "$value"
   echo "$name saved. Restart to use it: sudo /opt/choovie/current/deploy/compose.sh up -d app"
@@ -46,6 +48,7 @@ keep_or APP_URL "$SITE_URL"
 keep_or AUTH_URL "$SITE_URL"
 keep_or SITE_INDEXABLE 0           # 1 only when this is the real shop
 keep_or EMAIL_PROVIDER none        # the preview sends nothing
+keep_or PAYMENTS_MODE stripe       # without a good test key payments are off, never free
 keep_or STRIPE_SECRET_KEY ""       # test keys only
 keep_or STRIPE_WEBHOOK_SECRET ""
 echo "$FILE is ready ($(grep -c = "$FILE") values, mode $(stat -c %a "$FILE"))."

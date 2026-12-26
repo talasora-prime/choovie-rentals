@@ -31,7 +31,7 @@ loaded with `next/font/local`. Night `#03002b`, white text, and gold `#ce9143` a
 You need Node 24 (see `.nvmrc`) and Docker with Compose v2.
 
 ```bash
-cp .env.example .env                     # then fill in AUTH_SECRET and your Stripe TEST keys
+cp .env.example .env                     # then fill in AUTH_SECRET. Stripe: PAYMENTS_MODE=stripe and your TEST keys
 docker compose up -d                     # the database and search
 npm ci
 npm run db:migrate                       # create the tables

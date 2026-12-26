@@ -4,13 +4,13 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { startHref } from "@/components/plans/words";
 import { getSessionMember } from "@/lib/account/member";
-import { changePlan, startPlan, type PlanResult } from "@/lib/account/subscription";
+import { changePlan } from "@/lib/account/subscription";
 import { identifierError } from "@/lib/auth/identifiers";
 import { logIn } from "@/lib/auth/login";
 import { logOut } from "@/lib/auth/logout";
 import { EMAIL_TAKEN, registerMember } from "@/lib/auth/users";
 import { planBySlug } from "@/lib/plans";
-import { quotePlan, readPlanOf } from "./read";
+import { payFirstMonth, type PayAnswer } from "./pay";
 
 export type AccountState = { mode: "register" | "login"; email: string; error?: string; fields?: { email?: string; password?: string }; taken?: boolean };
 
@@ -51,21 +51,8 @@ export async function useAnotherAccount(form: FormData): Promise<void> {
   redirect(next(form));
 }
 
-export type PayAnswer = PlanResult & { /** The amount on the page is out of date. */ reload?: boolean };
-
-/** Pay the first month and start. Sending it twice pays once: startPlan answers "active" for a plan that runs. */
 export async function payAndStart(planSlug: string, code: string | null, shownCents: number): Promise<PayAnswer> {
-  const member = await getSessionMember();
-  if (!member) return { ok: false, error: "Log in to continue.", reload: true };
-  const plan = planBySlug(planSlug);
-  if (!plan) return { ok: false, error: "Choose one of the three plans." };
-  const { live } = await readPlanOf(member.id);
-  if (!live) {
-    const quote = await quotePlan(plan, code, member.id);
-    if (quote.codeError) return { ok: false, error: quote.codeError, reload: true };
-    if (quote.todayCents !== shownCents) return { ok: false, error: "The price changed while this page was open. Check the new amount, then pay.", reload: true };
-  }
-  return startPlan(member.id, plan.slug, code);
+  return payFirstMonth(await headers(), planSlug, code, shownCents);
 }
 
 /** Pay the full price of another plan. A new month starts at once. */

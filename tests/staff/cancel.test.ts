@@ -13,12 +13,14 @@ import { acceptSingleOrder, packScan, shipBox } from "../../src/lib/rentals/fulf
 import { readRentalState } from "../../src/lib/rentals/state";
 import { findBox, listBoxes, readBox as readDetail } from "../../src/lib/staff/boxes";
 import { audits, copyStatus, disc, deliveredBox, emptyEverything, finish, mailsOf, migrateTestDatabase, person, readBox, secondDatabase, subscribe, tracking, type TestDisc } from "./fixtures";
+import { usePreviewGateway } from "../support/fake-cards";
 
 const address = { fullName: "Ada Member", company: "", line1: "1 Main St", line2: "", city: "Milwaukee", region: "WI", postalCode: "53202", country: "US", phone: "" };
 const month = { currentPeriodStart: new Date("2027-01-20T16:00:00Z"), currentPeriodEnd: new Date("2027-02-20T16:00:00Z"), ordersCountedFrom: new Date("2027-01-20T16:00:00Z") };
 
 before(migrateTestDatabase);
 beforeEach(async () => {
+  usePreviewGateway();
   await emptyEverything();
   setClockForTests("2027-02-01T16:00:00Z");
 });
