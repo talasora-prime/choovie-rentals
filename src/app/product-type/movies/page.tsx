@@ -1,14 +1,14 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Catalog } from "@/components/catalog/Catalog";
 import { SEARCH } from "@/components/site/nav";
 import { catalogSearch, parseCatalogQuery, type RawSearchParams } from "@/lib/catalog/url";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = pageMeta({
   title: "Movies",
   description: "Rent movies on 4K UHD, Blu-ray and DVD by mail. Filter by format, sound, genre, label and decade.",
-  alternates: { canonical: "/product-type/movies" },
-};
+  path: "/product-type/movies",
+});
 
 export default async function Page({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const params = await searchParams;

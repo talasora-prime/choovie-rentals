@@ -4,15 +4,15 @@ import type { CatalogQuery } from "@/lib/catalog/types";
 import { plural } from "@/components/site/format";
 import { MOVIES } from "@/components/site/nav";
 import { PosterGrid } from "./Results";
-import { chipsOf, hrefOf, type View } from "./state";
+import { chipsOf, clearAll, hrefOf, type View } from "./state";
 
 /** Nothing matches: say which filter is in the way, and show what is closest. */
 export async function NoResults({ query, path, view }: { query: CatalogQuery; path: string; view: View }) {
   const chips = chipsOf(query);
-  const tries = await Promise.all(chips.slice(0, 6).map(async (chip) => ({ chip, page: await listTitles({ ...chip.without, pageSize: 6 }) })));
+  const tries = await Promise.all(chips.slice(0, 6).map(async (chip) => ({ chip, page: await listTitles({ ...chip.without, pageSize: 5 }) })));
   const open = tries.filter(({ page }) => page.total > 0).sort((a, b) => a.page.total - b.page.total);
   const best = open[0];
-  const items = best ? best.page.items : await shelf({ section: query.section, sort: "popular", limit: 6 });
+  const items = best ? best.page.items : await shelf({ section: query.section, sort: "popular", limit: 5 });
   const onlyWords = Boolean(query.q) && chips.length === 1;
   return (
     <div className="cat-none">
@@ -27,6 +27,8 @@ export async function NoResults({ query, path, view }: { query: CatalogQuery; pa
             ))}
           </ul>
         </>
+      ) : chips.length && !onlyWords ? (
+        <p>These choices don’t go together. <Link href={hrefOf(path, clearAll(query), view)} scroll={false} prefetch={false}>Clear them all</Link> and start with one.</p>
       ) : null}
       {items.length ? (
         <section>

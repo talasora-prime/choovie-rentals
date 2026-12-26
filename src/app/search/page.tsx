@@ -1,11 +1,12 @@
-import type { Metadata } from "next";
 import Form from "next/form";
 import { Catalog } from "@/components/catalog/Catalog";
 import { SEARCH } from "@/components/site/nav";
 import type { RawSearchParams } from "@/lib/catalog/url";
+import { pageMeta } from "@/lib/seo";
 import "@/components/search/search.css";
 
-export const metadata: Metadata = { title: "Search", robots: { index: false } };
+// A result list is not a page for search engines.
+export const metadata = { ...pageMeta({ title: "Search", path: SEARCH }), robots: { index: false } };
 
 export default async function Page({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const { s } = await searchParams;
