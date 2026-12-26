@@ -25,7 +25,9 @@ export function Dialog({ open, onClose, title, children, footer, look = "dialog"
       ref={ref}
       className={`ui-dialog ui-dialog-${look}`}
       aria-labelledby={heading}
-      onClose={onClose}
+      // The browser reports "close" a moment later. Somebody who presses Enter right after Escape has it open again by then.
+      onCancel={(event) => { if (event.target === ref.current) { event.preventDefault(); onClose(); } }}
+      onClose={() => { if (!ref.current?.open) onClose(); }}
       onClick={(event) => event.target === ref.current && onClose()}
     >
       {open ? (

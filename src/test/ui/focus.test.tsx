@@ -15,6 +15,25 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 const button = (name: string) => screen.getByRole("button", { name });
 const heading = () => screen.getByRole("heading", { level: 1 });
 
+describe("a dialog", () => {
+  it("opens again for somebody who presses Enter right after Escape", () => {
+    const Page = () => {
+      const [open, setOpen] = useState(false);
+      return <><Button onClick={() => setOpen(true)}>Cancel plan</Button><Dialog open={open} onClose={() => setOpen(false)} title="Cancel your plan?">Yes?</Dialog></>;
+    };
+    render(<Page />);
+    fireEvent.click(button("Cancel plan"));
+    const dialog = screen.getByRole("dialog") as HTMLDialogElement;
+    expect(fireEvent(dialog, new Event("cancel", { cancelable: true }))).toBe(false);
+    expect(dialog.open).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel plan" }));
+    // The browser tells about the first closing only now.
+    fireEvent(dialog, new Event("close"));
+    expect(dialog.open).toBe(true);
+    expect(screen.getByRole("heading", { name: "Cancel your plan?" })).toBeVisible();
+  });
+});
+
 describe("a busy button", () => {
   it("keeps the focus, says that it is busy, and does nothing", () => {
     const click = vi.fn();
