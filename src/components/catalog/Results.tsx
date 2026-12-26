@@ -1,5 +1,7 @@
 import Link from "next/link";
-import type { TitleCard } from "@/lib/catalog/types";
+import type { DiscFormat, TitleCard } from "@/lib/catalog/types";
+import { AddSeason } from "@/components/queue/AddSeason";
+import { AddToQueue } from "@/components/queue/AddToQueue";
 import { QueueSlot } from "@/components/site/QueueSlot";
 import { dayText, fullName, runtimeText, splitDiscLabel, stockNote } from "@/components/site/format";
 import { FormatMark } from "@/components/ui/FormatMark";
@@ -43,17 +45,19 @@ export function TitleList({ titles }: { titles: TitleCard[] }) {
 }
 
 /** A season as the box set it is: one front, a spine for every disc, and the discs to pick below. */
-export function Seasons({ titles }: { titles: TitleCard[] }) {
+export function Seasons({ titles, format }: { titles: TitleCard[]; /** The one the list is filtered on. */ format?: DiscFormat }) {
   return (
     <ul className="cat-seasons">
       {groupSeasons(titles).map(({ key, season, discs }, index) => (
-        <li key={key}><SeasonSet season={season} discs={discs} priority={index < 2} /></li>
+        <li key={key}><SeasonSet season={season} discs={discs} format={format} priority={index < 2} /></li>
       ))}
     </ul>
   );
 }
 
-export function SeasonSet({ season, discs, priority }: { season: string; discs: TitleCard[]; priority?: boolean }) {
+export function SeasonSet({ season, discs: all, format, priority }: { season: string; discs: TitleCard[]; format?: DiscFormat; priority?: boolean }) {
+  // The same objects for every button of the season: the page then carries them once.
+  const discs = all.map((disc) => ({ ...disc, synopsis: null }));
   const first = discs[0]!;
   return (
     <article className="season">
@@ -75,11 +79,12 @@ export function SeasonSet({ season, discs, priority }: { season: string; discs: 
                   {disc.discs.map((option) => <FormatMark key={option.format} format={option.format} />)}
                   {note ? <small>{note}</small> : null}
                 </Link>
-                <QueueSlot title={disc} />
+                <AddToQueue title={disc} />
               </li>
             );
           })}
         </ul>
+        {discs.length > 1 ? <AddSeason name={[first.name, season].filter(Boolean).join(", ")} discs={discs} format={format} /> : null}
       </div>
     </article>
   );

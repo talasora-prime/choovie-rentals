@@ -235,3 +235,57 @@ test.describe("without scripts", () => {
     await expect(page.getByRole("link", { name: "Movie Queue" }).first()).toBeVisible();
   });
 });
+
+/** A queue that lives in the test: the pages ask it as they ask the real one, and it needs no member. */
+async function memberQueue(page: Page, ids: string[] = []) {
+  const queue = { ids };
+  await page.route("**/api/queue", async (route) => {
+    const { discIds = [] } = (route.request().postDataJSON() ?? {}) as { discIds?: string[] };
+    const added = discIds.filter((id) => !queue.ids.includes(id));
+    if (route.request().method() === "POST") queue.ids = [...queue.ids, ...added];
+    if (route.request().method() === "DELETE") queue.ids = queue.ids.filter((id) => !discIds.includes(id));
+    await route.fulfill({ json: { signedIn: true, ids: queue.ids, added } });
+  });
+  return queue;
+}
+
+test("a title page adds the whole season in the chosen format, and one Undo takes it out", async ({ page }) => {
+  const queue = await memberQueue(page);
+  await page.goto("/product/fallout-s2-d2");
+  await page.getByRole("radio", { name: /Blu-ray/ }).check();
+  const all = page.getByRole("button", { name: /^Add all 3 discs/ });
+  await all.click();
+  await expect(page.locator(".ui-toast")).toContainText("Fallout, Season 2: 3 discs on Blu-ray are in your queue");
+  await expect(page.getByText("All 3 discs are in your queue", { exact: true })).toBeVisible();
+  expect(queue.ids).toHaveLength(3);
+  await expectAccessible(page);
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(all).toBeVisible();
+  expect(queue.ids).toEqual([]);
+});
+
+test("in Shows a season adds the discs that are not queued yet, and Undo leaves the first one", async ({ page }) => {
+  const queue = await memberQueue(page);
+  await page.goto("/product/fallout-s2-d1");
+  await page.getByRole("button", { name: /^Add all 3 discs/ }).click();
+  await expect.poll(() => queue.ids.length).toBe(3);
+  const [first] = queue.ids;
+  queue.ids = [first!];
+  await page.goto("/product-type/tv-shows");
+  const season = page.locator(".season").filter({ has: page.getByRole("heading", { name: "Fallout", exact: true }) });
+  await season.getByRole("button", { name: /^Add the other 2 discs/ }).click();
+  await expect(page.locator(".ui-toast")).toContainText(/2 discs on .+ are in your queue.*1 was there already/);
+  await expect(season.getByText("All 3 discs are in your queue", { exact: true })).toBeVisible();
+  expect(queue.ids).toHaveLength(3);
+  await expectAccessible(page);
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(season.getByRole("button", { name: /^Add the other 2 discs/ })).toBeVisible();
+  expect(queue.ids).toEqual([first]);
+});
+
+test("a film has no button for all discs", async ({ page }) => {
+  await page.goto("/product/interstellar");
+  await expect(page.getByRole("button", { name: /^Add (all|both)/ })).toHaveCount(0);
+});

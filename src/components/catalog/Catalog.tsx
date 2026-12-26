@@ -35,7 +35,7 @@ export async function Catalog({ section, searchParams }: { section: CatalogSecti
 
 function Results({ query, view, items }: { query: CatalogQuery; view: View; items: Awaited<ReturnType<typeof listTitles>>["items"] }) {
   if (view === "list") return <TitleList titles={items} />;
-  if (query.section === "shows") return <Seasons titles={items} />;
+  if (query.section === "shows") return <Seasons titles={items} format={query.formats[0]} />;
   if (query.section === "coming-soon" && query.sort === "release") return <ByMonth titles={items} />;
   return <PosterGrid titles={items} heading="h2" />;
 }

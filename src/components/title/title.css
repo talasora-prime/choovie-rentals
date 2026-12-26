@@ -83,6 +83,7 @@
     .title-facts, .title-synopsis { font-size: 17px; }
     /* The bar at the bottom has the action. */
     .title-actions > :first-child { display: none; }
+    .title-actions .ui-btn { flex: 0 1 auto; min-width: 0; }
     .title-more { padding-top: 34px; gap: 18px; }
     .title-others > div { grid-template-columns: 1fr; }
     .title-others li { flex: 1 1 116px; }
