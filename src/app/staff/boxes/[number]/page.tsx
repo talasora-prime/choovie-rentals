@@ -98,7 +98,7 @@ export default async function BoxPage({ params }: Props) {
 
 /** What the member wrote at checkout. */
 function Notes({ box }: { box: BoxDetail }) {
-  return box.orders.filter((order) => order.note).map((order) => <Notice key={order.id} title={`Note from the member, order ${order.slot}`}>{order.note}</Notice>);
+  return box.orders.filter((order) => order.note).map((order) => <div key={order.id} className="mb-4"><Notice title={`Note from the member, order ${order.slot}`}>{order.note}</Notice></div>);
 }
 
 const Panel = ({ title, children }: { title: string; children: ReactNode }) => <section className="st-panel st-stack"><h2 className="st-h2">{title}</h2>{children}</section>;
