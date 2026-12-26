@@ -1,216 +1,129 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TitleActions, TitleFormatProvider } from "@/components/title/TitleActions";
-import { findTitle, listedFormats, titles, type Title } from "@/lib/catalog";
+import { cache } from "react";
+import { JsonLd } from "@/components/JsonLd";
+import { dayText, fullName, runtimeText, splitDiscLabel } from "@/components/site/format";
+import { COMING_SOON, MOVIES, SHOWS } from "@/components/site/nav";
+import { ChosenAdd, ChosenBar, ChosenSpine, FormatChoice, FormatPicker } from "@/components/title/FormatChoice";
+import { AllDiscs, TitleFacts } from "@/components/title/TitleFacts";
+import { TrailerButton } from "@/components/title/TrailerButton";
+import { youtubeId } from "@/components/title/trailer";
+import { Poster } from "@/components/ui/Poster";
+import { Shelf, Spine } from "@/components/ui/Shelf";
+import { getTitle, relatedTitles } from "@/lib/catalog/queries";
+import type { TitleCard, TitleDetail } from "@/lib/catalog/types";
+import { backdropSrcSet, backdropUrl } from "@/lib/media";
+import { titleJsonLd, titleMeta } from "@/lib/seo";
+import "@/components/title/title.css";
 
-export function generateStaticParams() {
-  return titles.map((title) => ({ slug: title.slug }));
+type Props = { params: Promise<{ slug: string }> };
+const readTitle = cache(getTitle);
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const title = await readTitle((await params).slug);
+  return title ? titleMeta(title) : { title: "We don't have that disc" };
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+export default async function Page({ params }: Props) {
   const { slug } = await params;
-  return { title: findTitle(slug)?.name ?? "We don't have that disc" };
-}
-
-function catalogDateLabel(value: string) {
-  const [year, month, day] = value.split("-");
-  if (!year || !month || !day) return value;
-  return `${month}/${day}/${year}`;
-}
-
-function relatedTitles(title: Title) {
-  return (title.related ?? []).map((slug) => findTitle(slug)).filter((item): item is Title => Boolean(item));
-}
-
-const hairline = "border-[rgba(255,255,255,0.13)]";
-const mutedCopy = "text-[rgba(255,255,255,0.66)]";
-
-function Poster({ title, compact }: { title: Title; compact?: boolean }) {
-  const frame = compact
-    ? `relative h-[165px] w-[110px] shrink-0 overflow-hidden rounded-[5px] border bg-[#03002b] ${hairline}`
-    : `relative h-[555px] w-[370px] max-w-full shrink-0 overflow-hidden rounded-[5px] border bg-[#03002b] ${hairline}`;
-  const art = compact
-    ? "absolute left-0 top-0 h-[163px] w-[108px] rounded-[4px] object-cover"
-    : "absolute left-0 top-0 h-[553px] w-[368px] rounded-[4px] object-cover";
-  if (title.posterSrc) {
-    return (
-      <div className={frame}>
-        <img src={title.posterSrc} alt="" className={art} />
-      </div>
-    );
-  }
-  return <div className={frame} style={{ background: `linear-gradient(160deg, ${title.poster[0]}, ${title.poster[1]})` }} />;
-}
-
-function Genre({ title }: { title: Title }) {
-  if (title.genres.length === 0) return null;
+  const [title, related] = await Promise.all([readTitle(slug), relatedTitles(slug, 18)]);
+  if (!title) notFound();
+  const trailer = youtubeId(title.trailerUrl);
+  const { season } = splitDiscLabel(title.discLabel);
+  // Next to the case: the other discs of the season, or for a film the two titles most like it.
+  const sameSeason = title.siblings.filter((disc) => splitDiscLabel(disc.discLabel).season === season);
+  const beside = sameSeason.length ? sameSeason : related.slice(0, 2);
+  const shelf = related.filter((item) => !beside.includes(item));
   return (
-    <p className={`w-fit rounded-full border bg-[#03002b] px-3 py-1 text-[12px] font-normal leading-[18px] text-gold ${hairline}`}>
-      {title.genres.join(" / ")}
+    <FormatChoice key={title.slug} title={toCard(title)}>
+      <JsonLd data={titleJsonLd(title)} />
+      <article className="title">
+        {title.backdropKey ? <Backdrop id={title.backdropKey} /> : null}
+        <div className="ui-wrap">
+          <BackLink title={title} />
+          <div className="title-stand">
+            <div className="title-discs">
+              <span className="ui-case title-case">
+                <span aria-hidden="true" className="contents"><ChosenSpine /></span>
+                <Poster posterKey={title.posterKey} color={title.posterColor} alt={`Poster of ${title.name}`} sizes="(max-width: 899px) 250px, (max-width: 1500px) 30vw, 440px" priority />
+              </span>
+              {beside.length ? <Beside label={sameSeason.length ? `The other discs of ${season.toLowerCase()}` : `Next to ${title.name} on the shelf`} discs={beside} /> : null}
+            </div>
+            <div className="title-text">
+              <h1 data-long={title.name.length > 28 || undefined}>{title.name}</h1>
+              {title.discLabel ? <p className="title-disc">{title.discLabel}{title.episodes ? <small>{title.episodes}</small> : null}</p> : null}
+              <p className="title-facts">{[title.year, title.rating, runtimeText(title.runtimeMinutes)].filter(Boolean).map((fact) => <span key={fact}>{fact}</span>)}</p>
+              {title.comingSoon ? <ComingSoon day={title.releaseDate} /> : null}
+              {title.synopsis ? <p className="title-synopsis">{title.synopsis}</p> : null}
+              <FormatPicker />
+              <div className="title-actions"><ChosenAdd />{trailer ? <TrailerButton id={trailer} name={fullName(title)} /> : null}</div>
+            </div>
+          </div>
+        </div>
+        <div className="ui-ledge" aria-hidden="true" />
+        <TitleFacts title={title} />
+      </article>
+      {title.siblings.length ? <AllDiscs title={title} siblings={title.siblings} /> : null}
+      {shelf.length ? <Related title={title} related={shelf} /> : null}
+      <ChosenBar />
+    </FormatChoice>
+  );
+}
+
+/** Only what a button and a spine need goes to the browser. */
+function toCard(title: TitleDetail): TitleCard {
+  const { id, slug, name, kind, year, rating, runtimeMinutes, posterKey, posterColor, comingSoon, releaseDate, discLabel, discs } = title;
+  return { id, slug, name, kind, year, rating, runtimeMinutes, posterKey, posterColor, comingSoon, releaseDate, discLabel, discs, synopsis: null };
+}
+
+function BackLink({ title }: { title: TitleDetail }) {
+  const [href, label] = title.comingSoon ? [COMING_SOON, "Coming soon"] : title.kind === "show" ? [SHOWS, "Shows"] : [MOVIES, "Movies"];
+  return <p className="title-back"><Link href={href} prefetch={false}>{label}</Link></p>;
+}
+
+function ComingSoon({ day }: { day: string | null }) {
+  return (
+    <p className="title-soon">
+      <strong>{day ? `Coming ${dayText(day)}` : "Coming soon"}</strong>
+      {day ? "You can rent it from that day. Add it to your queue now." : "The release date is not set yet. You can already add it to your queue."}
     </p>
   );
 }
 
-function Fact({
-  label,
-  value,
-  tone,
-  width = "w-full",
-  valueClass = "text-[14px]",
-  preserve,
-}: {
-  label: string;
-  value: string;
-  tone?: "gold";
-  width?: string;
-  valueClass?: string;
-  preserve?: boolean;
-}) {
+function Beside({ label, discs }: { label: string; discs: TitleCard[] }) {
   return (
-    <div className={`flex flex-col gap-1 ${width}`}>
-      <dt className={`text-[12px] font-normal leading-[18px] ${mutedCopy}`}>{label}</dt>
-      <dd className={`${valueClass} font-medium leading-5 ${preserve ? "whitespace-pre-wrap" : ""} ${tone === "gold" ? "text-gold" : "text-white"}`}>{value}</dd>
-    </div>
-  );
-}
-
-function formatFact(formats: readonly string[]) {
-  if (formats.length === 0) return "Not in this sample";
-  return formats.map((item) => (item === "4K UHD" ? "4k UHD" : item)).join(", ");
-}
-
-function runtimeRatingLabel(runtime: string, rating: string) {
-  const left = runtime.trim();
-  const right = rating.trim();
-  if (left && right) return `${left}  ·  ${right}`;
-  return left || right || "Not in this sample";
-}
-
-function seasonDiscLabel(name: string) {
-  const season = /Season\s+(\d+)/i.exec(name);
-  const disc = /Disc\s+(\d+)/i.exec(name);
-  const bonus = /bonus/i.test(name);
-  return [season ? `Season ${season[1]}` : "", disc ? `Disc ${disc[1]}` : "", bonus ? "Bonus Features" : ""].filter(Boolean).join(" · ");
-}
-
-function Credits({ title, layout }: { title: Title; layout: "mobile" | "desktop" }) {
-  return (
-    <>
-      {title.director ? <p className={layout === "mobile" ? "font-semibold text-white" : "font-medium text-white"}>Director: {title.director}</p> : null}
-      {title.cast && title.cast.length > 0 ? <p className={`font-medium ${mutedCopy}`}>Cast: {title.cast.join(", ")}</p> : null}
-    </>
-  );
-}
-
-function RelatedPoster({ title }: { title: Title }) {
-  const className = `aspect-[184/276] w-full rounded-[4px] border object-cover ${hairline}`;
-  if (title.posterSrc) return <img src={title.posterSrc} alt="" className={className} />;
-  return <div className={className} style={{ background: `linear-gradient(160deg, ${title.poster[0]}, ${title.poster[1]})` }} />;
-}
-
-export default async function TitleDetail({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const title = findTitle(slug);
-  if (!title) notFound();
-  const related = relatedTitles(title);
-  const catalogDate = title.catalogDate ? catalogDateLabel(title.catalogDate) : "Not in this sample";
-  const formats = formatFact(listedFormats(title));
-  const sound = title.sound ?? "Not in this sample";
-  const show = title.kind === "show";
-  const runtime = runtimeRatingLabel(title.runtime, title.rating);
-  const ratingFact = show ? title.rating.trim() || "Not in this sample" : runtime;
-  const seasonDisc = show ? seasonDiscLabel(title.name) : "";
-  const catalogHref = show ? "/product-type/tv-shows" : "/product-type/movies";
-  const catalogLabel = show ? "← Back to Shows" : "← Back to Movies";
-
-  return (
-    <TitleFormatProvider key={title.slug} slug={title.slug} formats={title.formats}>
-      <article className="w-full px-6 py-6 sm:py-10 xl:px-12">
-        <p className="mb-8 sm:mb-10">
-          <Link href={catalogHref} className="btn-outline">
-            {catalogLabel}
+    <ul className="title-season" aria-label={label}>
+      {discs.map((disc) => (
+        <li key={disc.slug}>
+          <Link href={`/product/${disc.slug}`} prefetch={false}>
+            <Spine name={splitDiscLabel(disc.discLabel).disc || disc.name} format={disc.discs[0]?.format ?? "Blu-Ray"} color={disc.posterColor} />
+            {disc.discLabel ? <span className="sr-only">, {disc.name}, {splitDiscLabel(disc.discLabel).season}</span> : null}
           </Link>
-        </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-        <div className="grid">
-          <div className="flex flex-col gap-4 lg:hidden">
-            <div className="flex flex-col gap-2">
-              <Genre title={title} />
-              <h1 className="break-words text-[22px] font-semibold leading-[30px]">
-                {title.name} ({title.year})
-              </h1>
-            </div>
-            <div className="flex items-start gap-4">
-              <Poster title={title} compact />
-              <dl className="flex min-w-0 flex-1 flex-col gap-3">
-                <Fact label="Release date" value={catalogDate} valueClass="text-[13px]" />
-                <Fact label={show ? "TV rating" : "Runtime / rating"} value={ratingFact} valueClass="text-[13px]" preserve />
-                <Fact label="Formats" value={formats} tone="gold" />
-                {seasonDisc ? <Fact label="Season / disc" value={seasonDisc} valueClass="text-[13px]" /> : null}
-              </dl>
-            </div>
-            <div className="flex flex-col gap-6">
-              <p className={`text-[16px] font-normal leading-[26px] ${mutedCopy}`}>{title.synopsis}</p>
-              <p className={`flex items-center gap-2 whitespace-nowrap text-[12px] font-normal leading-[18px] ${mutedCopy}`}>
-                <span>Sound Technology & Dynamic Range:</span>
-                <span className="text-gold">{sound}</span>
-              </p>
-              <TitleActions slug={title.slug} formats={title.formats} trailerUrl={title.trailerUrl} layout="mobile" kind={title.kind} />
-              <div className={`flex flex-col gap-2 border-t pt-4 text-[14px] leading-5 ${hairline}`}>
-                <Credits title={title} layout="mobile" />
-              </div>
-            </div>
-          </div>
+/** Dimmed behind the text: on a phone the small file is enough. */
+const BACKDROP_SIZES = "(max-width: 899px) 210px, 100vw";
 
-          <div className="hidden lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-12">
-            <Poster title={title} />
-            <div className="flex min-w-0 flex-col gap-6">
-              <div className="flex flex-col gap-4">
-                <Genre title={title} />
-                <h1 className="break-words text-[42px] font-bold leading-[49px]">
-                  {title.name} ({title.year})
-                </h1>
-              </div>
-              <p className={`text-[16px] font-normal leading-[26px] ${mutedCopy}`}>{title.synopsis}</p>
-              <dl className="flex w-full flex-wrap gap-x-8 gap-y-4">
-                <Fact label="Release date" value={catalogDate} width="w-[120px]" />
-                <Fact label={show ? "TV rating" : "Runtime / rating"} value={ratingFact} width="w-[140px]" preserve />
-                <Fact label="Available formats" value={formats} tone="gold" width="w-[180px]" />
-                <Fact label="Sound Technology & Dynamic Range" value={sound} tone="gold" width="w-[200px] whitespace-nowrap" />
-                {seasonDisc ? <Fact label="Season / disc" value={seasonDisc} width="w-[210px]" /> : null}
-              </dl>
-              <TitleActions slug={title.slug} formats={title.formats} trailerUrl={title.trailerUrl} layout="desktop" kind={title.kind} />
-              <div className={`flex flex-col gap-2 border-t pt-4 text-[14px] font-medium leading-5 ${hairline}`}>
-                <Credits title={title} layout="desktop" />
-              </div>
-            </div>
-          </div>
+function Backdrop({ id }: { id: string }) {
+  return (
+    <picture className="title-backdrop" aria-hidden="true">
+      <source type="image/avif" srcSet={backdropSrcSet(id, "avif")} sizes={BACKDROP_SIZES} />
+      <img src={backdropUrl(id, 1280)} srcSet={backdropSrcSet(id, "webp")} sizes={BACKDROP_SIZES} alt="" width={1280} height={720} fetchPriority="low" decoding="async" />
+    </picture>
+  );
+}
 
-          {related.length > 0 ? (
-            <section className={`flex flex-col gap-4 border-t pt-6 lg:gap-3 lg:pt-8 ${hairline}`}>
-              <div className="flex flex-col gap-4 lg:gap-2">
-                <h2 className="text-[22px] font-semibold leading-[30px]">{title.kind === "show" ? "Related TV shows" : "Related Movies"}</h2>
-                <p className={`text-[16px] font-normal leading-[26px] lg:text-[12px] lg:leading-[18px] ${mutedCopy}`}>
-                  {title.kind === "show" ? "Explore more discs from the catalog." : "Explore more movies from the catalog."}
-                </p>
-              </div>
-              <ul className="grid grid-cols-3 gap-x-3 gap-y-4 lg:grid-cols-6 lg:gap-3">
-                {related.map((item) => (
-                  <li key={item.slug} className="min-w-0">
-                    <Link href={`/product/${item.slug}`} className="flex flex-col gap-2">
-                      <RelatedPoster title={item} />
-                      <span className="line-clamp-2 min-h-[42px] overflow-hidden text-[14px] font-semibold leading-[21px]">
-                        {item.name} ({item.year})
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </div>
-      </article>
-    </TitleFormatProvider>
+function Related({ title, related }: { title: TitleDetail; related: TitleCard[] }) {
+  const faceOut = new Set(related.filter((_, index) => index % 4 === 0).map((item) => item.slug));
+  return (
+    <section className="title-related" aria-labelledby="related">
+      <h2 id="related" className="ui-wrap ui-h2">{title.kind === "show" ? "More shows like this" : "More like this"}</h2>
+      <Shelf titles={related} faceOut={faceOut} label={`Titles like ${title.name}`} />
+    </section>
   );
 }

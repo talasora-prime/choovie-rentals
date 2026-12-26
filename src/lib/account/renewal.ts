@@ -39,6 +39,7 @@ export async function readUnpaidMonth(memberId: string, reader: DbOrTx = db()): 
 export async function applyRenewal(tx: Tx, memberId: string, idempotencyKey: string): Promise<boolean> {
   const live = await readLiveSubscription(memberId, tx);
   if (!live?.periodEnd || live.status !== "active" || live.cancelAtPeriodEnd || !idempotencyKey.startsWith(keyOf(live))) return false;
-  await tx.update(subscriptions).set(renewedPeriod({ periodEnd: live.periodEnd })).where(eq(subscriptions.id, live.id));
+  const [row] = await tx.select({ signedUp: subscriptions.createdAt }).from(subscriptions).where(eq(subscriptions.id, live.id));
+  await tx.update(subscriptions).set(renewedPeriod({ periodEnd: live.periodEnd, signedUp: row!.signedUp })).where(eq(subscriptions.id, live.id));
   return true;
 }
