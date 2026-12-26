@@ -1,0 +1,65 @@
+"use client";
+
+import Link from "next/link";
+import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { Button, type ButtonLook } from "@/components/ui/Button";
+import type { FormAnswer } from "@/lib/staff/form";
+
+type Action = (state: FormAnswer, form: FormData) => Promise<FormAnswer>;
+
+/**
+ * A form for one staff action: button, waiting state and the answer below it. `values` are hidden fields.
+ * `confirm` asks a second time inside the page before something that cannot be undone.
+ */
+export function ActionForm({ action, values = {}, button, look = "secondary", size = "sm", row = false, confirm, clear = true, children }: {
+  action: Action; values?: Record<string, string>; button: string; look?: ButtonLook; size?: "md" | "sm"; row?: boolean; confirm?: string;
+  /** Empty the fields after a success. */ clear?: boolean; children?: ReactNode;
+}) {
+  const [answer, run, busy] = useActionState(action, null);
+  const [asking, setAsking] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const shown = useRef(answer);
+  useEffect(() => {
+    if (shown.current === answer) return;
+    shown.current = answer;
+    setAsking(false);
+    if (answer?.ok && clear) form.current?.reset();
+  }, [answer, clear]);
+  return (
+    <form
+      ref={form}
+      className="st-stack"
+      action={run}
+      onSubmit={(event) => {
+        // Sent by hand, because a form action empties the fields also when the answer is no.
+        event.preventDefault();
+        if (confirm && !asking) return setAsking(true);
+        const data = new FormData(event.currentTarget);
+        startTransition(() => run(data));
+      }}
+    >
+      {Object.entries(values).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+      <div className={row ? "st-row" : "st-stack"}>
+        {children}
+        {asking ? (
+          <div className="st-stack">
+            <p role="alert">{confirm}</p>
+            <div className="st-row">
+              <Button type="submit" look="danger" size={size} busy={busy} autoFocus>Yes, {button.charAt(0).toLowerCase() + button.slice(1)}</Button>
+              <Button look="quiet" size={size} onClick={() => setAsking(false)}>No</Button>
+            </div>
+          </div>
+        ) : (
+          <div><Button type="submit" look={look} size={size} busy={busy}>{button}</Button></div>
+        )}
+      </div>
+      <div role="status">
+        {answer && !busy ? (
+          <p className="st-answer" data-ok={answer.ok}>
+            {answer.message} {answer.link ? <Link className="st-link" href={answer.link.href}>{answer.link.label}</Link> : null}
+          </p>
+        ) : null}
+      </div>
+    </form>
+  );
+}
