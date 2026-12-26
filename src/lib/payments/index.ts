@@ -148,12 +148,12 @@ async function openPayment(charge: Charge): Promise<Opened> {
   const { details: _details, ...values } = charge;
   await db()
     .insert(payments)
-    .values({ ...values, gateway: "stripe", status: started, createdAt: now() })
+    .values({ ...values, gateway: "stripe", status: "started", createdAt: now() })
     .onConflictDoNothing({ target: payments.idempotencyKey });
   const [row] = await db().select().from(payments).where(eq(payments.idempotencyKey, charge.idempotencyKey)).limit(1);
   if (!row || row.memberId !== charge.memberId || row.amountCents !== charge.amountCents) throw new Error(`Payment key ${charge.idempotencyKey} belongs to another payment.`);
   if (row.status === "succeeded") return { id: row.id, reference: row.reference, paid: true };
-  if (row.status === "failed") await db().update(payments).set({ status: started }).where(and(eq(payments.id, row.id), eq(payments.status, "failed")));
+  if (row.status === "failed") await db().update(payments).set({ status: "started" }).where(and(eq(payments.id, row.id), eq(payments.status, "failed")));
 
   let reference = row.reference;
   let cancelled: string | null = null;
@@ -201,7 +201,7 @@ export async function ask<T>(question: (cards: CardGateway) => Promise<T>): Prom
 }
 
 export async function markFailed(id: string): Promise<void> {
-  await db().update(payments).set({ status: "failed" }).where(and(eq(payments.id, id), eq(payments.status, started)));
+  await db().update(payments).set({ status: "failed" }).where(and(eq(payments.id, id), eq(payments.status, "started")));
 }
 
 function checkAmount(paidCents: number, charge: Charge): void {
@@ -211,7 +211,3 @@ function checkAmount(paidCents: number, charge: Charge): void {
 function refuse(paymentId: string | null, reason: Refused["reason"], error: string): Refused {
   return { ok: false, paymentId, reason, error };
 }
-
-/** The column is plain text. Its type learns the words "started" and "refunded" with Lane D's schema change. */
-export const started = "started" as string as "failed";
-export const refunded = "refunded" as string as "failed";

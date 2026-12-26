@@ -1,93 +1,59 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { emailError, normalizeEmail, normalizeUsername, passwordError, usernameError } from "@/lib/auth/identifiers";
+import { emailError, normalizeEmail, passwordError } from "@/lib/auth/identifiers";
+import { allowPasswordCheck, TOO_MANY } from "@/lib/auth/limits";
+import { logIn } from "@/lib/auth/login";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
-import { sensitiveAccountChange } from "@/lib/account/credential-change";
+import { brokenUniqueRule } from "@/lib/auth/unique";
+import { NAME_LIMIT } from "@/lib/auth/users";
+import { readSession } from "./member";
 
-const DUPLICATE = "An account with that email or username already exists.";
+type Field = "displayName" | "email" | "currentPassword" | "newPassword";
+export type DetailsResult = { ok: true } | { ok: false; field?: Field; error: string };
 
-function text(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
+const no = (error: string, field?: Field): DetailsResult => ({ ok: false, error, ...(field ? { field } : {}) });
+
+export async function saveName(memberId: string, name: string): Promise<DetailsResult> {
+  const clean = name.trim();
+  if (clean.length > NAME_LIMIT) return no(`Use at most ${NAME_LIMIT} characters for your name.`, "displayName");
+  await db().update(users).set({ name: clean || null }).where(eq(users.id, memberId));
+  return { ok: true };
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  const seen = new Set<unknown>();
-  let current: unknown = error;
-  while (current && typeof current === "object" && !seen.has(current)) {
-    seen.add(current);
-    if ("code" in current && (current as { code?: string }).code === "23505") return true;
-    current = "cause" in current ? (current as { cause?: unknown }).cause : undefined;
-  }
-  return false;
-}
-
-export async function updateAccountDetails(
-  memberId: string,
-  body: unknown,
-): Promise<{ ok: true; message: string } | { ok: false; error: string; field?: "email" | "username" | "currentPassword" | "newPassword" | "confirmPassword" }> {
-  if (!body || typeof body !== "object") return { ok: false, error: "Enter the account details." };
-  const record = body as Record<string, unknown>;
-  if ("userId" in record || "memberId" in record) return { ok: false, error: "The member is taken from the session." };
-
-  const [member] = await db().select().from(users).where(eq(users.id, memberId)).limit(1);
-  if (!member?.passwordHash) return { ok: false, error: "Sign in to continue." };
-
-  const email = text(record.email) || member.email;
-  const username = text(record.username) || member.username;
-  const displayName = text(record.displayName);
-  const newPassword = typeof record.newPassword === "string" ? record.newPassword : "";
-  const confirmPassword = typeof record.confirmPassword === "string" ? record.confirmPassword : "";
-  const currentPassword = typeof record.currentPassword === "string" ? record.currentPassword : "";
-
-  const emailProblem = emailError(email);
-  if (emailProblem) return { ok: false, error: emailProblem, field: "email" };
-  const usernameProblem = usernameError(username);
-  if (usernameProblem) return { ok: false, error: usernameProblem, field: "username" };
-  if (displayName.length > 80) return { ok: false, error: "Use a shorter display name." };
-
-  const passwordChange = newPassword.length > 0 || confirmPassword.length > 0;
-  if (passwordChange) {
-    if (newPassword !== confirmPassword) {
-      return { ok: false, error: "Enter the same new password in both fields.", field: "confirmPassword" };
-    }
-    const passwordProblem = passwordError(newPassword);
-    if (passwordProblem) return { ok: false, error: passwordProblem, field: "newPassword" };
-  }
-
-  const needsCurrentPassword = sensitiveAccountChange({
-    email,
-    storedEmail: member.email,
-    newPassword,
-    confirmPassword,
-  });
-  if (needsCurrentPassword || currentPassword.length > 0) {
-    if (!currentPassword) return { ok: false, error: "Enter your current password.", field: "currentPassword" };
-    if (!(await verifyPassword(currentPassword, member.passwordHash))) {
-      return { ok: false, error: "The current password does not match.", field: "currentPassword" };
-    }
-  }
-
-  const [taken] = await db()
-    .select({ id: users.id })
-    .from(users)
-    .where(sql`${users.id} <> ${memberId} and (lower(${users.email}) = ${normalizeEmail(email)} or lower(${users.username}) = ${normalizeUsername(username).toLowerCase()})`)
-    .limit(1);
-  if (taken) return { ok: false, error: DUPLICATE };
-
+export async function changeEmail(memberId: string, input: { email: string; currentPassword: string }): Promise<DetailsResult> {
+  const problem = emailError(input.email);
+  if (problem) return no(problem, "email");
+  const refused = await checkPassword(memberId, input.currentPassword);
+  if (refused) return refused;
   try {
-    await db()
-      .update(users)
-      .set({
-        email: normalizeEmail(email),
-        username: normalizeUsername(username),
-        name: displayName || null,
-        ...(passwordChange ? { passwordHash: await hashPassword(newPassword) } : {}),
-      })
-      .where(eq(users.id, memberId));
+    await db().update(users).set({ email: normalizeEmail(input.email) }).where(eq(users.id, memberId));
   } catch (error) {
-    if (isUniqueViolation(error)) return { ok: false, error: DUPLICATE };
-    throw error;
+    if (brokenUniqueRule(error) === null) throw error;
+    return no("Another account uses that email address.", "email");
   }
-  return { ok: true, message: "Account details saved." };
+  return { ok: true };
+}
+
+/** Logs out every other device. This one gets a new session. */
+export async function changePassword(memberId: string, input: { currentPassword: string; newPassword: string }): Promise<DetailsResult> {
+  const problem = passwordError(input.newPassword);
+  if (problem) return no(problem, "newPassword");
+  const refused = await checkPassword(memberId, input.currentPassword);
+  if (refused) return refused;
+  const session = await readSession();
+  const [member] = await db()
+    .update(users)
+    .set({ passwordHash: await hashPassword(input.newPassword), sessionVersion: sql`${users.sessionVersion} + 1` })
+    .where(eq(users.id, memberId))
+    .returning({ email: users.email });
+  if (session) await logIn({ identifier: member!.email, password: input.newPassword, remember: session.user.remember });
+  return { ok: true };
+}
+
+async function checkPassword(memberId: string, password: string): Promise<DetailsResult | null> {
+  if (!password) return no("Enter your current password.", "currentPassword");
+  if (!(await allowPasswordCheck(memberId))) return no(TOO_MANY, "currentPassword");
+  const [member] = await db().select({ hash: users.passwordHash }).from(users).where(eq(users.id, memberId)).limit(1);
+  return member?.hash && (await verifyPassword(password.slice(0, 1000), member.hash)) ? null : no("That isn't your current password. Try again.", "currentPassword");
 }

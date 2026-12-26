@@ -5,7 +5,7 @@ import { payments } from "@/db/schema";
 import { applyPaidPlan, PlanError } from "@/lib/account/subscription";
 import { audit } from "@/lib/audit";
 import { now } from "@/lib/clock";
-import { ask, markFailed, payFor, refunded, started } from "./index";
+import { ask, markFailed, payFor } from "./index";
 
 type PaymentRow = typeof payments.$inferSelect;
 export type Finished = "applied" | "refunded" | "dropped";
@@ -32,7 +32,7 @@ export async function finishPayment(row: PaymentRow): Promise<Finished> {
   }
   await ask((cards) => cards.refund(row.reference!));
   // The key becomes free again, and the refund stays in the member's records.
-  await db().update(payments).set({ status: refunded, idempotencyKey: `${row.idempotencyKey}:refunded:${row.reference}` }).where(and(eq(payments.id, row.id), eq(payments.status, started)));
+  await db().update(payments).set({ status: "refunded", idempotencyKey: `${row.idempotencyKey}:refunded:${row.reference}` }).where(and(eq(payments.id, row.id), eq(payments.status, "started")));
   await audit(db(), { actorId: null, action: "payment.refunded", entity: "payment", entityId: row.id, data: { amountCents: row.amountCents, why: "Paid, but the change could not be made" } });
   return "refunded";
 }
@@ -45,7 +45,7 @@ export async function finishOpenPayments(at: Date = now()): Promise<Record<Finis
   const rows = await db()
     .select()
     .from(payments)
-    .where(and(eq(payments.status, started), lt(payments.createdAt, new Date(at.getTime() - HOUR)), or(like(payments.idempotencyKey, "plan:%"), like(payments.idempotencyKey, "shipping:%"))));
+    .where(and(eq(payments.status, "started"), lt(payments.createdAt, new Date(at.getTime() - HOUR)), or(like(payments.idempotencyKey, "plan:%"), like(payments.idempotencyKey, "shipping:%"))));
   for (const row of rows) counts[await finishPayment(row).catch(() => "waiting" as const)] += 1;
   return counts;
 }
@@ -55,7 +55,7 @@ export async function finishOtherPlanPayments(memberId: string, idempotencyKey: 
   const rows = await db()
     .select()
     .from(payments)
-    .where(and(eq(payments.memberId, memberId), eq(payments.status, started), like(payments.idempotencyKey, "plan:%"), ne(payments.idempotencyKey, idempotencyKey)));
+    .where(and(eq(payments.memberId, memberId), eq(payments.status, "started"), like(payments.idempotencyKey, "plan:%"), ne(payments.idempotencyKey, idempotencyKey)));
   let applied = false;
   for (const row of rows) applied = (await finishPayment(row)) === "applied" || applied;
   return applied;
