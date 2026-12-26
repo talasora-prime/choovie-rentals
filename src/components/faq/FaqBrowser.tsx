@@ -56,7 +56,7 @@ export function FaqBrowser({ initialQuery = "" }: { initialQuery?: string }) {
 
   return (
     <div ref={list}>
-      <form className="faq-search" action="/faq" role="search" onSubmit={(event) => event.preventDefault()}>
+      <form className="faq-search" action="/faq" role="search" aria-label="Questions" onSubmit={(event) => event.preventDefault()}>
         <TextField label="Search the questions" type="search" name="q" autoComplete="off" enterKeyHint="search" value={query} onChange={(event) => setQuery(event.target.value)} />
         <noscript><button className="ui-btn ui-btn-secondary ui-btn-md">Search</button></noscript>
       </form>

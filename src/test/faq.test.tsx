@@ -89,6 +89,7 @@ describe("finding an answer", () => {
     expect(document.querySelectorAll(".faq-item")).toHaveLength(1);
     expect(screen.getByRole("searchbox")).toHaveAttribute("name", "q");
     expect(screen.getByRole("searchbox").closest("form")).toHaveAttribute("action", "/faq");
+    expect(screen.getByRole("search", { name: "Questions" })).toBeInTheDocument();
   });
 
   it("opens the question named in the address, also when a search hides it", async () => {
