@@ -5,6 +5,7 @@ import { rentalOrders } from "@/db/schema";
 import { parseAddress, saveAddress, type AddressErrors, type AddressInput } from "@/lib/account/addresses";
 import type { SessionMember } from "@/lib/account/member";
 import { readCart } from "@/lib/cart/service";
+import { clearCatalogCache } from "@/lib/catalog/cache";
 import { payFor, type Refused } from "@/lib/payments";
 import { refuseTypedCard, tryToKeepCard } from "@/lib/payments/cards";
 import { isUuid } from "@/lib/queue/discs";
@@ -91,6 +92,9 @@ export async function placeOrder(member: Pick<SessionMember, "id" | "email">, in
     if (error instanceof PlacementError) return { ok: false, error: error.message, code: error.code, discIds: error.discIds };
     if (error instanceof CartChanged) return { ok: false, error: error.message, code: "cart_changed" };
     throw error;
+  } finally {
+    // The order may have taken the last copy of a disc.
+    clearCatalogCache();
   }
 }
 

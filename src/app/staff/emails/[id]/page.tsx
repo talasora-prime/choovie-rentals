@@ -24,8 +24,7 @@ export default async function EmailPage({ params, searchParams }: { params: Prom
   const state = EMAIL_STATE[email.status];
   return (
     <>
-      <Link className="st-link" href="/staff/emails">All emails</Link>
-      <StaffHead title={email.subject} action={email.status === "failed" ? <QuickAction action={sendAgainAction} values={{ emailId: email.id }} button="Send again" /> : null} />
+      <StaffHead title={email.subject} trail={[{ href: "/staff/emails", label: "Emails" }]} action={email.status === "failed" ? <QuickAction action={sendAgainAction} values={{ emailId: email.id }} button="Send again" /> : null} />
       <PreviewLine />
       <Facts
         rows={[

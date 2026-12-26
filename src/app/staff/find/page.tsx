@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { FindField } from "@/components/staff/FindField";
 import { StaffHead } from "@/components/staff/parts";
 import { requireStaff } from "@/lib/staff/access";
 import { findBox } from "@/lib/staff/boxes";
@@ -19,8 +20,9 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
       <StaffHead title={found ? `${found.code} is in no box` : typed ? `No box for "${typed}"` : "Find a box"}>
         {found ? "This copy is not packed, promised or out right now." : "Scan a disc code or a tracking number, or type a box number."}
       </StaffHead>
+      <FindField id="staff-find-again" large />
       {typed ? (
-        <ul className="st-stack">
+        <ul className="st-row mt-4">
           <li><Link className="st-link" href={`/staff/titles?q=${q}`}>Look in titles and stock</Link></li>
           <li><Link className="st-link" href={`/staff/members?q=${q}`}>Look in members</Link></li>
         </ul>

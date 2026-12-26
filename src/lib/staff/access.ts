@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -36,6 +36,9 @@ async function staffById(id: string): Promise<StaffMember | null> {
   if (row?.role !== "staff" && row?.role !== "admin") return null;
   return { id: row.id, email: row.email, name: row.name?.trim() || row.username, role: row.role };
 }
+
+/** What this browser remembers about the staff area. */
+export const staffCookie = async (name: string): Promise<string | undefined> => (testSession === undefined ? (await cookies()).get(name)?.value : undefined);
 
 /** The login page, and from there back to this staff page. src/proxy.ts notes the address; an action is sent to the address of its page. */
 async function loginHref(): Promise<string> {

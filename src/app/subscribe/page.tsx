@@ -26,7 +26,7 @@ export default async function PlansPage() {
         <h1 className="ui-h1">How many discs a month?</h1>
         <div>
           <p>Every plan works the same way. Two orders fill one box, and shipping is included both ways.</p>
-          {offer?.ok ? <p><Link href="/20off">{offer.discount.percentOff}% off your first month with code {offer.discount.code}</Link></p> : null}
+          {offer?.ok ? <p><Link prefetch={false} href="/20off">{offer.discount.percentOff}% off your first month with code {offer.discount.code}</Link></p> : null}
         </div>
       </div>
       <MemberNotice live={live} unpaid={unpaid} ended={ended} />

@@ -3,6 +3,7 @@
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
 import { boxes, discCopies, discIssues, discs, rentalOrderLines, rentalOrders, users } from "@/db/schema";
+import { clearCatalogCache } from "@/lib/catalog/cache";
 import type { DiscFormat } from "@/lib/catalog/types";
 import { queueEmail } from "@/lib/outbox";
 import type { BoxStatus, CopyStatus, DiscCondition } from "@/lib/rentals/types";
@@ -24,10 +25,12 @@ export type No = { ok: false; message: string };
 /** A rule says no. The message is shown to staff, and the transaction is rolled back. */
 export class Refused extends Error {}
 
-/** Run a change in one transaction. A Refused becomes a plain answer, everything else is a real error. */
+/** Run a change in one transaction. A Refused becomes a plain answer, everything else is a real error. Visitors see titles and stock as they are now. */
 export async function change<T extends Done>(database: Database, work: (tx: Tx) => Promise<T>): Promise<T | No> {
   try {
-    return await database.transaction(work);
+    const done = await database.transaction(work);
+    clearCatalogCache();
+    return done;
   } catch (error) {
     if (error instanceof Refused) return { ok: false, message: error.message };
     throw error;

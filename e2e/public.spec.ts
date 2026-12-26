@@ -1,6 +1,6 @@
 // The shop window: home, catalog, search and title pages, by mouse, by keyboard, by touch and without scripts.
 import type { Page } from "@playwright/test";
-import { expect, expectAccessible, expectNoSidewaysScroll, expectOneScrollbar, test } from "./helpers";
+import { expect, expectAccessible, expectHeaderWhole, expectNoSidewaysScroll, expectOneScrollbar, test } from "./helpers";
 
 const MOVIES = "/product-type/movies";
 const count = (page: Page) => page.getByRole("status").filter({ hasText: /^\d[\d,]* (movie|disc|title)s?$/ }).first();
@@ -39,13 +39,15 @@ test.describe("every state is whole", () => {
 
 test("the header names every link at every width, with discs in the queue", async ({ page }) => {
   await page.route("**/api/queue", (route) => route.fulfill({ json: { signedIn: true, ids: ["a", "b"] } }));
-  for (const width of [390, 1024, 1300, 1440]) {
+  for (const width of [320, 390, 900, 1024, 1299, 1300, 1320, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(MOVIES);
     await expect(page.getByRole("link", { name: "Movie Queue 2 discs", exact: true })).toBeVisible();
     if (width >= 900) await expect(page.getByRole("banner").getByRole("link", { name: "Log in", exact: true })).toBeVisible();
     await expectAccessible(page, ".site-head");
     await expectNoSidewaysScroll(page);
+    if (width >= 900) await page.addStyleTag({ content: "body { width: calc(100% - 15px); }" }); // The scrollbar that headless browsers don't draw.
+    await expectHeaderWhole(page);
   }
 });
 

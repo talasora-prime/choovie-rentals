@@ -28,7 +28,7 @@ export function AuthCase({ open, query = "", title, lede, children }: { open: Do
           <>
             <nav aria-label="Log in or create an account" className="acc-doors">
               {DOORS.map((door) => (
-                <Link key={door.id} href={`${door.path}${query}`} aria-current={door.id === open ? "page" : undefined} className={`acc-door acc-door-${door.id}`}>
+                <Link prefetch={false} key={door.id} href={`${door.path}${query}`} aria-current={door.id === open ? "page" : undefined} className={`acc-door acc-door-${door.id}`}>
                   <span>{door.label}</span>
                 </Link>
               ))}

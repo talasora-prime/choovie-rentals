@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
   if (member && next !== "/my-account" && !next.startsWith("/my-account?")) redirect(next);
   if (member) return <Suspense fallback={<AccountSkeleton box />}><OverviewPage memberId={member.id} /></Suspense>;
   return (
-    <AuthCase open="login" query={nextQuery(next)} title="Log in" lede={<><WhyHere plan={chosenPlan(next)} next={next} /><p>New here? <Link href={`/my-account/register${nextQuery(next)}`} className="acc-link">Create an account</Link></p></>}>
+    <AuthCase open="login" query={nextQuery(next)} title="Log in" lede={<><WhyHere plan={chosenPlan(next)} next={next} /><p>New here? <Link prefetch={false} href={`/my-account/register${nextQuery(next)}`} className="acc-link">Create an account</Link></p></>}>
       <LoginForm action={loginAction} next={next} resetHref={`/my-account/lost-password${nextQuery(next)}`} />
     </AuthCase>
   );

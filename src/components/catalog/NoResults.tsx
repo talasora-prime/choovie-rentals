@@ -18,7 +18,7 @@ export async function NoResults({ query, path, view }: { query: CatalogQuery; pa
   return (
     <div className="cat-none">
       <h2>{onlyWords ? `No titles match “${query.q}”` : chips.length ? "No disc has all of that" : "Nothing here yet"}</h2>
-      {onlyWords ? <p>Check the spelling, or <Link href={MOVIES}>browse all movies</Link>.</p> : null}
+      {onlyWords ? <p>Check the spelling, or <Link prefetch={false} href={MOVIES}>browse all movies</Link>.</p> : null}
       {open.length && !onlyWords ? (
         <>
           <p>Take one filter away:</p>

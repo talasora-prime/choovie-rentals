@@ -35,8 +35,7 @@ export default async function LabelsPage({ params, searchParams }: { params: Pro
   return (
     <>
       <div className="st-noprint">
-        <Link className="st-link" href={`/staff/titles/${slug}`}>Back to {title.name}</Link>
-        <StaffHead title={labels.length === 1 ? "1 code label" : `${labels.length} code labels`} action={labels.length ? <PrintButton>{sheets.length === 1 ? "Print 1 sheet" : `Print ${sheets.length} sheets`}</PrintButton> : null}>
+        <StaffHead trail={[{ href: "/staff/titles", label: "Titles and stock" }, { href: `/staff/titles/${slug}`, label: title.name }]} title={labels.length === 1 ? "1 code label" : `${labels.length} code labels`} action={labels.length ? <PrintButton>{sheets.length === 1 ? "Print 1 sheet" : `Print ${sheets.length} sheets`}</PrintButton> : null}>
           For label sheets with 30 labels of 1 x 2 5/8 inch, such as Avery 5160. Print at 100% on Letter paper, without margins. Scan one label before you stick the rest.
         </StaffHead>
         {labels.length ? (

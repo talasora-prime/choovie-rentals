@@ -23,10 +23,9 @@ export default async function SlipsPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <div className="st-noprint">
-        <StaffHead title="Packing slips" action={slips.length ? <PrintButton>{slips.length === 1 ? "Print 1 slip" : `Print ${slips.length} slips`}</PrintButton> : null}>
-          One page for each box to pack. Scan the barcode of a slip in &quot;Find a box&quot; to open its box.
+        <StaffHead title="Packing slips" trail={[{ href: "/staff/orders", label: "Orders" }]} action={slips.length ? <PrintButton>{slips.length === 1 ? "Print 1 slip" : `Print ${slips.length} slips`}</PrintButton> : null}>
+          One page for each box to pack. Scan the barcode of a slip in the search field to open its box.
         </StaffHead>
-        <p><Link className="st-link" href="/staff/orders">Back to orders</Link></p>
         {page < list.pages ? <p><Link className="st-link" href={`/staff/orders/slips?page=${page + 1}`}>Next {Math.min(50, list.total - page * 50)} slips</Link></p> : null}
       </div>
       {slips.length ? slips.map((box) => <Slip key={box.id} box={box} />) : <EmptyState title="No box to pack">Slips appear when both orders of a box are in.</EmptyState>}

@@ -4,7 +4,7 @@ import { StaffHead, Status, Table } from "@/components/staff/parts";
 import { DialogAction } from "@/components/staff/titles/StaffAction";
 import "@/components/staff/titles/titles.css";
 import { EmptyState, Notice } from "@/components/ui/Notice";
-import { now } from "@/lib/clock";
+import { now, shopDay } from "@/lib/clock";
 import { dailyIsLate } from "@/lib/rentals/jobs";
 import { requireStaff } from "@/lib/staff/access";
 import { dailyPreview, type DailyPreview } from "@/lib/staff/daily-preview";
@@ -34,9 +34,9 @@ export default async function JobsPage() {
         The daily job runs by itself at 10:00 a.m. Milwaukee time. It renews plans, sends return reminders and charges fees that are due.
       </StaffHead>
       <div className="cat-notes">
-        {!daily.last ? <Notice tone="warn" title="The daily job has not run yet">Reminders, renewals and fees wait until it does.</Notice>
-          : daily.late ? <Notice tone="bad" title="The daily job is late">It last finished on {timeText(daily.last)}. Reminders, renewals and fees wait until it runs. Tell whoever looks after the server.</Notice>
-          : <Notice tone="good" title="Running on time">The daily job last finished on {timeText(daily.last)}.</Notice>}
+        {daily.late ? <Notice tone="bad" title="The daily job is late">{daily.last ? `It last finished on ${timeText(daily.last)}.` : `Its first run was due${daily.due ? ` on ${timeText(daily.due)}` : ""}.`} Reminders, renewals and fees wait until it runs. Tell whoever looks after the server.</Notice>
+          : daily.last ? <Notice tone="good" title="Running on time">The daily job last finished on {timeText(daily.last)}.</Notice>
+          : <Notice title={daily.due ? `First run: ${shopDay(daily.due) === shopDay(at) ? "today" : "tomorrow"} at 10:00 a.m.` : "The daily job has not run yet"}>Reminders, renewals and fees start with it.</Notice>}
       </div>
       {runs.length === 0 ? <EmptyState title="No runs yet">Each run and what it did appears here.</EmptyState> : (
         <Table label="Last runs" head={["Started", "Job", "Result", "What it did"]}>

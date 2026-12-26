@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSyn
 import { join } from "node:path";
 import type { Cookie, Locator, Page } from "@playwright/test";
 import { E2E, ENTRIES, JOURNEY, STAFF_CATALOG } from "./accessibility-pages";
-import { expect, expectAccessible, expectOneScrollbar, test as base } from "./helpers";
+import { expect, expectAccessible, expectHeaderWhole, expectOneScrollbar, test as base } from "./helpers";
 import { makeMembers, PASSWORD } from "./members";
 
 const loginFile = (member: string) => join(process.env.E2E_LOGINS!, `${member}.json`);
@@ -27,7 +27,7 @@ const test = base.extend<{ login: (member: string) => Promise<void>; as: (state:
         await page.getByLabel("Email or username").fill(`${member}@example.com`);
         await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
         await page.getByRole("main").getByRole("button", { name: "Log in" }).click();
-        const inside = member === "e2e-staff" ? page.getByRole("heading", { level: 1, name: "Today" }) : page.getByRole("main").getByRole("button", { name: "Log out" });
+        const inside = member.endsWith("staff") ? page.getByRole("heading", { level: 1, name: "Today" }) : page.getByRole("main").getByRole("button", { name: "Log out" });
         await expect(inside, `${member} can't log in`).toBeVisible();
         const own = `${file}.${info.workerIndex}`;
         writeFileSync(own, JSON.stringify(await other.cookies()));
@@ -389,17 +389,100 @@ test.describe("staff with keyboard and scanner", () => {
   });
 });
 
-test("backwards through the staff menu on a phone, the link with the focus is on the screen", async ({ page, as, isMobile }) => {
-  test.skip(!isMobile);
-  await as("staff");
-  await page.goto("/staff/orders");
-  const link = (name: string) => page.locator(".st-nav").getByRole("link", { name, exact: true });
-  await link("Activity").focus();
-  for (const name of ["Jobs", "Emails", "Discount codes", "Members", "Titles and stock", "Fees", "Check in", "Orders", "Today"]) {
-    await page.keyboard.press("Shift+Tab");
-    await expect(link(name)).toBeFocused();
-    await expect(link(name)).toBeInViewport({ ratio: 0.75 });
-  }
+test.describe("the staff menu", () => {
+  const side = (page: Page) => page.locator(".st-side");
+  const width = (page: Page) => side(page).evaluate((menu) => menu.getBoundingClientRect().width);
+
+  test("folds with the button and with Ctrl+B, says each name on focus, and stays folded on the next page", async ({ page, as, isMobile }) => {
+    test.skip(isMobile);
+    await as("staff");
+    await page.goto("/staff", { waitUntil: "networkidle" });
+    expect(await width(page)).toBe(232);
+    const fold = side(page).getByRole("button", { name: "Fold the menu" });
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+    await fold.press("Enter");
+    const open = side(page).getByRole("button", { name: "Open the menu" });
+    await expect(open).toBeFocused();
+    await expect(open).toHaveAttribute("aria-expanded", "false");
+    await expect.poll(() => width(page)).toBe(64);
+
+    // The words are gone for the eye only. The name comes back beside the icon, and Escape takes it away.
+    await expect(side(page).getByRole("link", { name: "Titles and stock" })).toBeAttached();
+    await side(page).getByRole("link", { name: "Go to the shop" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".st-tip")).toHaveText(/^Log out /);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".st-tip")).toHaveCount(0);
+
+    // The server draws it folded at once, so nothing jumps on the next page.
+    expect(await (await page.request.get("/staff/orders")).text()).toContain('class="st-app" data-side="folded"');
+    await page.goto("/staff/check-in", { waitUntil: "networkidle" });
+    await expect(page.getByLabel("Scan a disc code")).toBeFocused();
+    await page.keyboard.press("Control+b"); // Some scanners send this before a code.
+    await expect(page.getByLabel("Scan a disc code")).toBeFocused();
+    expect(await width(page)).toBe(64);
+    await side(page).getByRole("link", { name: "Emails" }).focus();
+    await page.keyboard.press("Control+b");
+    await expect.poll(() => width(page)).toBe(232);
+    await expect(side(page).getByRole("button", { name: "Fold the menu" })).toBeVisible();
+  });
+
+  test("starts folded on a narrow window, until somebody opens it", async ({ page, as, isMobile }) => {
+    test.skip(isMobile);
+    await as("staff");
+    await page.setViewportSize({ width: 1000, height: 640 });
+    await page.goto("/staff", { waitUntil: "networkidle" });
+    expect(await width(page)).toBe(64);
+    // Every page and the way out are in sight without scrolling the menu.
+    expect(await side(page).evaluate((menu) => menu.scrollHeight - menu.clientHeight)).toBeLessThanOrEqual(0);
+    await side(page).getByRole("link", { name: "Find a box" }).press("Enter");
+    const field = page.getByRole("dialog", { name: "Find a box" }).getByLabel("Box number, disc code or tracking number");
+    await expect(field).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(side(page).getByRole("link", { name: "Find a box" })).toBeFocused();
+    await side(page).getByRole("button", { name: "Open the menu" }).click();
+    await page.reload();
+    expect(await width(page)).toBe(232);
+  });
+
+  test("on a phone: the four daily pages under the thumb, the rest in the menu, and no bar hides the focus", async ({ page, as, isMobile }) => {
+    test.skip(!isMobile);
+    await as("staff");
+    await page.goto("/staff", { waitUntil: "networkidle" });
+    const bar = page.getByRole("navigation", { name: "Daily work" });
+    for (const link of await bar.getByRole("link").all()) {
+      const box = (await link.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    }
+    await bar.getByRole("link", { name: /^Fees/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Fees" })).toBeVisible();
+    await expect(bar.getByRole("link", { name: /^Fees/ })).toHaveAttribute("aria-current", "page");
+    await page.getByRole("button", { name: "Menu" }).click();
+    const menu = page.getByRole("dialog", { name: "Menu" });
+    await expect(menu.getByRole("link")).toHaveText([/^Today/, /^Orders/, /^Check in/, /^Fees/, "Titles and stock", "Discount codes", "Members", "Emails", "Jobs", "Activity", "Go to the shop"]);
+    await menu.getByRole("link", { name: "Members" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Members" })).toBeVisible();
+    await expect(menu).toHaveCount(0);
+    for (const size of [{ width: 390, height: 844 }, { width: 320, height: 480 }]) {
+      await page.setViewportSize(size);
+      for (const path of ["/staff", "/staff/orders"]) {
+        await page.goto(path, { waitUntil: "networkidle" });
+        await expectFocusInSight(page, 40);
+        await expectFocusInSight(page, 25, "Shift+Tab");
+      }
+    }
+  });
+
+  test("log out ends the login", async ({ page, fresh, isMobile }) => {
+    await fresh("staff");
+    await page.goto("/staff", { waitUntil: "networkidle" });
+    if (isMobile) await page.getByRole("button", { name: "Menu" }).click();
+    await (isMobile ? page.getByRole("dialog") : side(page)).getByRole("button", { name: "Log out" }).click();
+    await expect(page.getByLabel("Email or username")).toBeVisible();
+    await page.goto("/staff");
+    await expect(page).toHaveURL(/\/my-account\?next=%2Fstaff$/);
+  });
 });
 
 test("staff find the staff area in the header, and everything fits beside it", async ({ page, as }) => {
@@ -407,14 +490,8 @@ test("staff find the staff area in the header, and everything fits beside it", a
   for (const width of [390, 900, 1299, 1300, 1479, 1480]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/product-type/movies", { waitUntil: "networkidle" });
-    const outside = await page.getByRole("banner").getByRole("link").evaluateAll((links) => links.filter((link) => {
-      const box = link.getBoundingClientRect();
-      return box.width > 0 && (box.left < 0 || box.right > document.documentElement.clientWidth);
-    }).map((link) => link.textContent));
-    expect(outside, `cut off at ${width} px`).toEqual([]);
-    const tools = page.locator(".site-tools");
-    const nav = page.locator(".site-nav");
-    if (width >= 900) expect((await nav.boundingBox())!.x + (await nav.boundingBox())!.width, `the menu touches the buttons at ${width} px`).toBeLessThan((await tools.boundingBox())!.x);
+    if (width >= 900) await page.addStyleTag({ content: "body { width: calc(100% - 15px); }" }); // The scrollbar that headless browsers don't draw.
+    await expectHeaderWhole(page);
   }
   await page.getByRole("banner").getByRole("link", { name: "Staff area" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today");

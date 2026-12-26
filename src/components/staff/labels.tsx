@@ -2,19 +2,22 @@
 import type { FeeStatus } from "@/lib/rentals/types";
 import type { ReturnView } from "@/lib/rentals/rules";
 import { dayText } from "@/lib/staff/format";
+import { AlertIcon, HomeIcon, MissingIcon, PackageIcon, PackedIcon, ReturnIcon, TruckIcon, WaitingIcon, type StaffIcon } from "./icons";
 import { Status, type Tone } from "./parts";
 
-const BOX: Record<string, [Tone, string]> = {
-  open: ["plain", "Waiting for order 2"], ready: ["warn", "To pack"], packed: ["warn", "To ship"], shipped: ["good", "Shipped"], delivered: ["good", "Delivered"],
-  returning: ["warn", "Coming back"], closed: ["plain", "Closed"], cancelled: ["plain", "Cancelled"],
+/** The sign of each state, the same on Today, in the lists and on the box page. */
+export const BOX_ICON = { open: WaitingIcon, ready: PackageIcon, packed: PackedIcon, shipped: TruckIcon, delivered: HomeIcon, returning: ReturnIcon, missing: MissingIcon, overdue: AlertIcon };
+const BOX: Record<string, [Tone, string, StaffIcon?]> = {
+  open: ["plain", "Waiting for order 2", BOX_ICON.open], ready: ["warn", "To pack", BOX_ICON.ready], packed: ["warn", "To ship", BOX_ICON.packed], shipped: ["good", "Shipped", BOX_ICON.shipped], delivered: ["good", "Delivered", BOX_ICON.delivered],
+  returning: ["warn", "Coming back", BOX_ICON.returning], closed: ["plain", "Closed"], cancelled: ["plain", "Cancelled"],
 };
 
 /** Where a box is. A box past its return date says that instead of "Delivered". */
 export function BoxStatus({ status, returns }: { status: string; returns?: ReturnView }) {
-  if (returns?.partlyBack) return <Status tone={returns.pausesShipping ? "bad" : "warn"}>{returns.pausesShipping ? `Day ${returns.daysOut}, discs missing` : "Discs missing"}</Status>;
-  if (status === "delivered" && returns?.pausesShipping) return <Status tone="bad">{`Day ${returns.daysOut}, overdue`}</Status>;
-  const [tone, words] = BOX[status] ?? ["plain", status];
-  return <Status tone={tone}>{words}</Status>;
+  if (returns?.partlyBack) return <Status tone={returns.pausesShipping ? "bad" : "warn"} icon={BOX_ICON.missing}>{returns.pausesShipping ? `Day ${returns.daysOut}, discs missing` : "Discs missing"}</Status>;
+  if (status === "delivered" && returns?.pausesShipping) return <Status tone="bad" icon={BOX_ICON.overdue}>{`Day ${returns.daysOut}, overdue`}</Status>;
+  const [tone, words, icon] = BOX[status] ?? ["plain", status];
+  return <Status tone={tone} icon={icon}>{words}</Status>;
 }
 
 export function returnText({ hasWindow, dueDay, daysOut }: ReturnView): string {

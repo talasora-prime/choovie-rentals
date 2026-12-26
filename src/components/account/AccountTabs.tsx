@@ -22,7 +22,7 @@ export function AccountTabs() {
       <ul className="acc-tabs">
         {TABS.map((tab) => (
           <li key={tab.href}>
-            <Link href={tab.href} aria-current={isOpen(path, tab.href) ? "page" : undefined}>{tab.label}</Link>
+            <Link prefetch={false} href={tab.href} aria-current={isOpen(path, tab.href) ? "page" : undefined}>{tab.label}</Link>
           </li>
         ))}
       </ul>

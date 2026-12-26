@@ -17,11 +17,12 @@
   .site-nav a { position: relative; display: flex; align-items: center; min-height: 44px; padding-inline: 12px; color: var(--color-soft); font-size: 17px; font-weight: 540; white-space: nowrap; transition: color var(--motion-fast); }
   .site-nav a[aria-current] { color: #fff; }
   .site-nav a[aria-current]::after { content: ""; position: absolute; inset: auto 12px 5px; height: 2px; background: var(--color-gold); }
-  .site-tools { min-width: 0; display: flex; align-items: center; gap: 2px; margin-left: auto; margin-right: -10px; }
-  .site-tool { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 46px; min-height: 46px; padding-inline: 10px; border-radius: 6px; color: #fff; font-size: 17px; font-weight: 540; white-space: nowrap; cursor: pointer; }
+  /* Takes all the room beside the menu. Only the search field gets narrower, the links never do. */
+  .site-tools { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin-right: -10px; }
+  .site-tool { flex: none; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 46px; min-height: 46px; padding-inline: 10px; border-radius: 6px; color: #fff; font-size: 17px; font-weight: 540; white-space: nowrap; cursor: pointer; }
   .site-tool svg { flex: none; }
   .site-count { display: grid; place-items: center; min-width: 22px; height: 22px; padding-inline: 6px; border-radius: 11px; background: #fff; color: #14102c; font-size: 14px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-  .site-account span { max-width: 10ch; overflow: hidden; text-overflow: ellipsis; }
+  .site-account span { max-width: 13ch; overflow: hidden; text-overflow: ellipsis; }
   @media (hover: hover) {
     .site-nav a:hover { color: #fff; }
     .site-tool:hover { background: #ffffff14; }
@@ -46,7 +47,7 @@
   /* Room for four buttons beside the logo, which keeps its size. */
   @media (max-width: 359px) {
     .site-tools { gap: 0; margin-right: -14px; }
-    .site-tool { min-width: 42px; padding-inline: 8px; }
+    .site-tool { flex: 0 1 42px; min-width: 36px; padding-inline: 4px; }
   }
   /* A low window, or a page at 400 %: bars that stick would take most of it. */
   @media (max-height: 559px) {
@@ -58,11 +59,16 @@
   .site-sheet li:first-child a { border-top: 0; }
   .site-sheet a[aria-current] { color: var(--color-gold-soft); }
 
-  .site-progress { position: fixed; z-index: 80; inset: 0 0 auto; height: 2px; background: var(--color-gold); transform-origin: left; animation: site-progress 6s 140ms cubic-bezier(0.1, 0.8, 0.2, 1) both; }
+  .site-progress { position: fixed; z-index: 80; inset: 0 0 auto; height: 2px; background: var(--color-gold); transform-origin: left; animation: site-progress 6s 150ms cubic-bezier(0.1, 0.8, 0.2, 1) both; }
   @keyframes site-progress { from { transform: scaleX(0); } to { transform: scaleX(0.94); } }
+  @media (prefers-reduced-motion: reduce) { .site-progress { animation: site-wait 1ms 150ms both; } }
+  @keyframes site-wait { from { opacity: 0; } }
+
+  /* The poster on its way to the title page: over the content, under the header. */
+  .site-travel { position: fixed; z-index: 39; border-radius: 4px; object-fit: cover; transform-origin: 0 0; pointer-events: none; }
 
   .site-foot { margin-top: clamp(72px, 9vw, 140px); padding-block: clamp(36px, 4vw, 60px) 30px; background: #05021d; border-top: 1px solid var(--color-line); }
-  .site-foot-top { display: grid; grid-template-columns: minmax(240px, 2fr) repeat(4, minmax(130px, 1fr)); gap: 36px 28px; outline: none; }
+  .site-foot-top { display: grid; grid-template-columns: minmax(210px, 2fr) repeat(4, minmax(120px, 1fr)); gap: 36px 28px; outline: none; }
   .site-foot-brand img { width: 164px; height: auto; }
   .site-foot-brand p { max-width: 30ch; margin-top: 18px; color: var(--color-muted); }
   .site-foot h2 { margin-bottom: 6px; font: 660 21px/1.2 var(--ff-title), sans-serif; }

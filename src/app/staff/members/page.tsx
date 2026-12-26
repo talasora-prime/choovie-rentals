@@ -25,7 +25,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
   const list = await listMembers(q, show, pageOf(search), [...late.keys()]);
   return (
     <>
-      <StaffHead title="Members" />
+      <StaffHead title="Members">Everyone with an account: plan, boxes and what needs attention.</StaffHead>
       <SearchForm path={PATH} search={search} label="Name, username or email" keep={["show"]} />
       <FocusSearch />
       <Tabs path={PATH} search={search} name="show" current={show} tabs={MEMBER_FILTERS.map((value) => ({ value, label: TABS[value], count: value === "late" ? late.size : undefined }))} />
