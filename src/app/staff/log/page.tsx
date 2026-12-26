@@ -42,14 +42,14 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
       {list.rows.length === 0 ? (
         <EmptyState title="Nothing here">{filtered ? "No activity fits these filters. Check the number or the code." : "Every change staff and jobs make appears here."}</EmptyState>
       ) : (
-        <Table label="Activity" head={["When", "Who", "What"]}>
+        <Table cards label="Activity" head={["When", "Who", "What"]}>
           {list.rows.map((row) => (
             <tr key={row.id}>
               <td className="st-dim st-num">{timeText(row.at)}</td>
               <td>{row.who ?? <span className="st-dim">Scheduled job</span>}</td>
               <td>
                 <div>{logSentence(row.action, row.data)}</div>
-                {row.link ? <Link className="st-link" href={row.link.href} prefetch={false}>{row.link.label}</Link> : null}
+                {row.link ? <Link className="st-link" href={row.link.href} prefetch={false}>{row.link.label}</Link> : row.box ? <span className="st-dim">Box {row.box}</span> : null}
                 {row.link && row.member ? ", " : null}
                 {row.member ? <Link className="st-link" href={`/staff/members/${row.member.id}`} prefetch={false}>{row.member.name}</Link> : null}
               </td>

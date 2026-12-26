@@ -52,7 +52,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             <ButtonLink look="primary" href={`/staff/boxes/${first.number}`}>{view === "ready" ? "Start packing" : "Start shipping"}</ButtonLink>
           </div>
         ) : null}
-      />
+      >
+        Every box from the first order to the last disc back.
+      </StaffHead>
       <Tabs path="/staff/orders" search={{ q }} name="view" current={view} tabs={BOX_VIEWS.map((value) => ({ value, label: VIEWS[value].tab, count: counts[value] }))} />
       <SearchForm path="/staff/orders" search={search} label="Box number, name or email" keep={["view"]} />
       {list.rows.length ? (

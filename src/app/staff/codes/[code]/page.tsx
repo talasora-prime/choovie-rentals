@@ -26,9 +26,9 @@ export default async function CodePage({ params, searchParams }: { params: Promi
   const last = lastDay(code);
   return (
     <>
-      <Link className="st-link" href="/staff/codes">All codes</Link>
       <StaffHead
         title={code.code}
+        trail={[{ href: "/staff/codes", label: "Discount codes" }]}
         action={
           <div className="st-row">
             <DialogAction action={updateCodeAction} values={{ codeId: code.id, seen: codeStamp(code) }} button="Change days and limit" title={`Change ${code.code}`} submit="Save"><LimitFields code={code} /></DialogAction>

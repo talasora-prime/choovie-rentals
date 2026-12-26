@@ -17,8 +17,7 @@ export default async function EditTitlePage({ params }: { params: Promise<{ slug
   if (!title) notFound();
   return (
     <>
-      <Link className="st-link" href={`/staff/titles/${title.slug}`}>Back to {title.name}</Link>
-      <StaffHead title="Edit facts">Members see these on the title page. Sound, picture and replacement cost belong to each format: change them on the page before.</StaffHead>
+      <StaffHead title="Edit facts" trail={[{ href: "/staff/titles", label: "Titles and stock" }, { href: `/staff/titles/${title.slug}`, label: title.name }]}>Members see these on the title page. Sound, picture and replacement cost belong to each format: change them on the page before.</StaffHead>
       <ActionForm action={updateTitleAction} values={{ titleId: title.id, seen: title.updatedAt.toISOString() }} button="Save" look="primary" clear={false}>
         <div className="cat-form">
           <TextField label="Name" name="name" defaultValue={title.name} maxLength={200} required />

@@ -7,7 +7,7 @@ import { applyRenewal } from "@/lib/account/renewal";
 import { audit } from "@/lib/audit";
 import { forgetEndedLogins } from "@/lib/auth/ended-logins";
 import { repairSearchIndex } from "@/lib/catalog/search-index";
-import { now, shopDay, shopDayAfter } from "@/lib/clock";
+import { now, SHOP_TIME_ZONE, shopDay, shopDayAfter } from "@/lib/clock";
 import { sendQueuedEmails, type MailCounts } from "@/lib/mail/send";
 import { payFor, type PaidResult } from "@/lib/payments";
 import { finishOpenPayments } from "@/lib/payments/open";
@@ -224,12 +224,21 @@ async function finishRun(id: string, result: object, database: Database): Promis
   await database.update(jobRuns).set({ finishedAt: now(), result }).where(eq(jobRuns.id, id));
 }
 
-/** When the daily job last finished, for the warning on the Today page. */
-export async function dailyIsLate(at: Date, database: Database = db()): Promise<{ last: Date | null; late: boolean }> {
-  const [row] = await database
-    .select({ last: sql<Date | null>`max(${jobRuns.finishedAt})`.mapWith(jobRuns.finishedAt) })
-    .from(jobRuns)
-    .where(eq(jobRuns.job, "daily"));
-  const last = row?.last ?? null;
-  return { last, late: !last || at.getTime() - last.getTime() > 26 * HOUR };
+/** `due` is the first run of a shop where none has finished yet: the first 10:00 a.m. in Milwaukee after its first account was made. */
+export type DailyState = { last: Date | null; due: Date | null; late: boolean };
+
+/** Has the daily job run in time? Two hours are left for a slow start, so a new shop is not late before its first run could come. */
+export async function dailyIsLate(at: Date, database: Database = db()): Promise<DailyState> {
+  const [[run], [shop]] = await Promise.all([
+    database.select({ last: sql<Date | null>`max(${jobRuns.finishedAt})`.mapWith(jobRuns.finishedAt) }).from(jobRuns).where(eq(jobRuns.job, "daily")),
+    database
+      .select({
+        due: sql<Date | null>`(((min(${users.createdAt}) at time zone 'UTC' at time zone ${SHOP_TIME_ZONE}) - interval '10 hours')::date + 1 + time '10:00') at time zone ${SHOP_TIME_ZONE}`.mapWith(jobRuns.startedAt),
+      })
+      .from(users),
+  ]);
+  const last = run?.last ?? null;
+  const due = last ? null : (shop?.due ?? null);
+  const expected = last ? last.getTime() + 24 * HOUR : due?.getTime();
+  return { last, due, late: expected !== undefined && at.getTime() > expected + 2 * HOUR };
 }

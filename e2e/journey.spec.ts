@@ -98,6 +98,7 @@ test("one box, from the first search to the check-in", async ({ page, person, si
   await test.step("staff pack it by scanning, a wrong code is refused", async () => {
     const { email, password } = await site.makeStaff(address("staff"));
     await logIn(staff, email, password, "/staff");
+    await expect(staff.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
     await look(staff);
     await staff.goto("/staff/orders");
     await expect(staff.getByRole("table")).toBeVisible();
@@ -351,7 +352,8 @@ test.describe("the staff area", () => {
     await expect(page, "logged out").toHaveURL("/my-account?next=%2Fstaff%2Forders");
     const staff = await site.makeStaff(address("staff"));
     await logIn(page, staff.email, staff.password, "/staff/orders");
-    await expect(page.getByRole("navigation", { name: "Staff" })).toBeVisible();
+    // The menu at the side, or the bar at the bottom of a phone.
+    await expect(page.getByRole("navigation", { name: /^(Staff|Daily work)$/ }).filter({ visible: true })).toHaveCount(1);
   });
 });
 

@@ -19,7 +19,7 @@ export default async function CheckInPage() {
       <ScanForm scan={checkInAction} conditions={[{ value: "ok", label: "Good" }, { value: "damaged", label: "Damaged" }]} />
       {missing.length ? (
         <>
-          <h2 className="st-h2">Not complete yet</h2>
+          <h2 className="st-h2" id="missing">Not complete yet</h2>
           <p className="st-dim">Some discs of these boxes are checked in. These are still out.</p>
           <MissingDiscs rows={missing} />
         </>

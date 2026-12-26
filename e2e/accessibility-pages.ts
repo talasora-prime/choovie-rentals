@@ -132,6 +132,13 @@ export const ENTRIES: Entry[] = [
   { route: "/my-account/log-out", path: "/my-account/log-out", as: "waiting" },
   // Staff
   { route: "/staff", path: "/staff", as: "staff" },
+  { route: "/staff", path: "/staff", as: "staff", state: "days with orders open", act: (page) => main(page).locator("summary").first().click() },
+  { route: "/staff", path: "/staff", as: "staff", state: "menu folded", only: "desktop", act: steps(press("Fold the menu"), async (page) => {
+    await main(page).getByRole("link", { name: /^Orders/ }).first().hover();
+    await page.getByText(/^Orders, \d+ open$/).waitFor();
+  }) },
+  { route: "/staff", path: "/staff", as: "staff", state: "menu open", only: "phone", act: steps(press("Menu"), async (page) => { await page.getByRole("dialog", { name: "Menu" }).waitFor(); }) },
+  { route: "/staff", path: "/staff", as: "staff", state: "find a box open", only: "phone", act: steps(async (page) => { await main(page).getByRole("link", { name: "Find a box" }).click(); }, async (page) => { await page.getByRole("dialog", { name: "Find a box" }).waitFor(); }) },
   { route: "/staff/orders", path: "/staff/orders", as: "staff" },
   { route: "/staff/orders", path: "/staff/orders?view=overdue", as: "staff", state: "overdue" },
   { route: "/staff/orders", path: "/staff/orders?q=qqqqzzzz", as: "staff", state: "nothing found" },

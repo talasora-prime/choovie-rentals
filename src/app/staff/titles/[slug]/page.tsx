@@ -33,9 +33,9 @@ export default async function TitlePage({ params, searchParams }: { params: Prom
   const day = releaseDay(title.releaseDate);
   return (
     <>
-      <Link className="st-link" href="/staff/titles">All titles</Link>
       <StaffHead
         title={title.name}
+        trail={[{ href: "/staff/titles", label: "Titles and stock" }]}
         action={
           <div className="st-row">
             <ButtonLink size="sm" href={`/staff/titles/${title.slug}/edit`}>Edit facts</ButtonLink>
