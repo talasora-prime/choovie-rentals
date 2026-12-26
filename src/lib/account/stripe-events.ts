@@ -3,7 +3,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { paymentMethods, payments, stripeEvents, users } from "@/db/schema";
-import { saveCard } from "@/lib/payments/cards";
+import { keepUsedCard, saveCard } from "@/lib/payments/cards";
 import { finishPayment } from "@/lib/payments/open";
 
 export type StripeEvent = { id: string; type: string; data: { object: { id?: string; customer?: string | { id: string } | null } } };
@@ -24,7 +24,7 @@ export async function receiveStripeEvent(event: StripeEvent): Promise<EventResul
 async function handle(event: StripeEvent): Promise<EventResult> {
   const { id, customer } = event.data.object;
   if (!id) return "ignored";
-  if (event.type === "payment_intent.succeeded") return finishPlanPayment(id);
+  if (event.type === "payment_intent.succeeded") return finishPaidPayment(id);
   if (event.type === "setup_intent.succeeded") {
     const customerId = typeof customer === "string" ? customer : customer?.id;
     const [member] = customerId ? await db().select({ id: users.id }).from(users).where(eq(users.stripeCustomerId, customerId)).limit(1) : [];
@@ -39,11 +39,15 @@ async function handle(event: StripeEvent): Promise<EventResult> {
 
 /**
  * The member paid for a plan and closed the page at the bank. The plan starts now. A Priority Mail payment waits for
- * the checkout page to come back, and the daily job refunds it if it never does.
+ * the checkout page to come back, and the daily job refunds it if it never does. A card that was typed in for a payment
+ * is kept here when the page could not do it.
  */
-async function finishPlanPayment(reference: string): Promise<EventResult> {
-  const [row] = await db().select().from(payments).where(and(eq(payments.reference, reference), eq(payments.gateway, "stripe"))).limit(1);
-  if (!row || row.status !== "started" || !row.idempotencyKey.startsWith("plan:")) return "ignored";
-  await finishPayment(row);
+async function finishPaidPayment(reference: string): Promise<EventResult> {
+  const read = async () => (await db().select().from(payments).where(and(eq(payments.reference, reference), eq(payments.gateway, "stripe"))).limit(1))[0];
+  const row = await read();
+  const open = row?.status === "started" && row.idempotencyKey.startsWith("plan:");
+  if (open) await finishPayment(row);
+  if ((await read())?.status !== "succeeded") return open ? "done" : "ignored";
+  await keepUsedCard(row!.memberId, reference);
   return "done";
 }

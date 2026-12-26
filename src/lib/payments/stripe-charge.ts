@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { db, type DbOrTx } from "@/db";
 import { paymentMethods, users } from "@/db/schema";
 import { stripe } from "@/lib/stripe";
+import { cardFrom, ENTER_AGAIN, ensureStripeCustomer } from "./cards";
 import type { CardAnswer, CardGateway } from "./index";
 
 /** The member's default card, or their newest one. */
@@ -46,14 +47,14 @@ export function declineMessage(code: string | null | undefined): string {
 }
 
 export const stripeCards: CardGateway = {
-  async open(charge, closed) {
-    const card = await cardOf(charge.memberId, db());
-    if (!card) return null;
+  async open(charge, closed, newCard) {
+    const customer = newCard ? await ensureStripeCustomer(charge.memberId) : (await cardOf(charge.memberId, db()))?.customer;
+    if (!customer) return null;
     const intent = await stripe().paymentIntents.create(
       {
         amount: charge.amountCents,
         currency: "usd",
-        customer: card.customer,
+        customer,
         allowed_payment_method_types: ["card"],
         description: charge.description,
         metadata: { ...charge.details, memberId: charge.memberId, purpose: charge.purpose, key: charge.idempotencyKey },
@@ -69,19 +70,28 @@ export const stripeCards: CardGateway = {
     return answer.state === "confirm" ? { state: "unpaid" } : answer;
   },
 
-  async pay(reference, charge, { present, reader }) {
-    const card = await cardOf(charge.memberId, reader);
-    if (!card) return { state: "declined", error: "There is no card on your account. Add one under Payment methods." };
+  async pay(reference, charge, { present, token, reader }) {
+    const card = token ? null : await cardOf(charge.memberId, reader);
+    if (!token && !card) return { state: "declined", error: "There is no card on your account. Add one under Payment methods." };
     try {
-      return answerOf(await stripe().paymentIntents.confirm(reference, { payment_method: card.method, ...(present ? { use_stripe_sdk: true } : { off_session: true }) }));
+      // Paying with a typed card also asks the bank to allow the next months, so it is confirmed once.
+      const how = token ? ({ confirmation_token: token, setup_future_usage: "off_session" } as const) : { payment_method: card!.method };
+      return answerOf(await stripe().paymentIntents.confirm(reference, { ...how, ...(present ? { use_stripe_sdk: true } : { off_session: true }) }));
     } catch (error) {
       if (error instanceof Stripe.errors.StripeCardError) return { state: "declined", error: declineMessage(error.decline_code ?? error.code) };
       if (error instanceof Stripe.errors.StripeInvalidRequestError) {
         if (error.code === "payment_intent_unexpected_state") return answerOf(await stripe().paymentIntents.retrieve(reference, { expand: ["latest_charge"] }));
+        if (error.param === "confirmation_token" || error.code === "payment_intent_confirmation_token_invalid") return { state: "declined", error: ENTER_AGAIN };
         if (error.param === "payment_method") return { state: "declined", error: "This card can't be used anymore. Add it again, or use another one." };
       }
       throw error;
     }
+  },
+
+  async usedCard(reference) {
+    const intent = await stripe().paymentIntents.retrieve(reference, { expand: ["payment_method"] });
+    const paid = !intent.livemode && intent.status === "succeeded" && intent.setup_future_usage === "off_session";
+    return paid && intent.payment_method && typeof intent.payment_method === "object" ? cardFrom(intent.payment_method) : null;
   },
 
   async cancel(reference) {

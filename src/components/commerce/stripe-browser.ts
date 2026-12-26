@@ -28,10 +28,13 @@ export async function confirmWithBank(clientSecret: string): Promise<Outcome> {
 
 type MaybeConfirm = { ok: true } | { ok: false; error: string; clientSecret?: string };
 
-/** Send a request that may cost money. When the bank asks, the member confirms and the request goes out once more. */
-export async function payWithBank<T extends MaybeConfirm>(send: () => Promise<T>): Promise<T | { ok: false; error: string }> {
-  const first = await send();
+/**
+ * Send a request that may cost money. When the bank asks, the member confirms and the request goes out once more.
+ * A typed card goes along the first time only: Stripe takes its token once, and after the bank's yes it has paid.
+ */
+export async function payWithBank<T extends MaybeConfirm>(send: (token: string | null) => Promise<T>, token: string | null = null): Promise<T | { ok: false; error: string }> {
+  const first = await send(token);
   if (first.ok || !first.clientSecret) return first;
   const confirmed = await confirmWithBank(first.clientSecret);
-  return confirmed.ok ? send() : confirmed;
+  return confirmed.ok ? send(null) : confirmed;
 }

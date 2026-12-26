@@ -24,6 +24,37 @@ async function putCard(member: string, card: string) {
   return { id, status: intent.status, saved: await saveCard(member, id) };
 }
 
+/** What the card form sends for a payment: a token of a typed card. */
+async function typed(card: string): Promise<string> {
+  const token = await stripe().testHelpers.confirmationTokens.create({ payment_method: card, setup_future_usage: "off_session" });
+  return token.id;
+}
+
+async function typedCards() {
+  const cleo = await addMember("cleo");
+  const wrong = await startPlan(cleo, "cinematic-gold", null, "ctoken_doesnotexist");
+  assert.ok(!wrong.ok && wrong.reason === "declined", JSON.stringify(wrong));
+  done(`a token Stripe doesn't know: "${wrong.error}"`);
+  const no = await startPlan(cleo, "cinematic-gold", null, await typed("pm_card_visa_chargeDeclinedInsufficientFunds"));
+  assert.ok(!no.ok && no.reason === "declined");
+  assert.deepEqual([await listCards(cleo), await plansOf(cleo)], [[], []]);
+  done(`a typed card without money: "${no.error}", nothing kept`);
+  const token = await typed("pm_card_visa");
+  assert.ok((await startPlan(cleo, "cinematic-gold", null, token)).ok);
+  assert.deepEqual((await listCards(cleo)).map((card) => [card.last4, card.isDefault]), [["4242", true]]);
+  const reused = await changePlan(cleo, "masterpiece", token);
+  assert.ok(!reused.ok && reused.reason === "declined", JSON.stringify(reused));
+  done(`a typed card pays and is kept in one step; its token works once: "${reused.error}"`);
+  assert.ok((await chargeMember({ memberId: cleo, purpose: "subscription", amountCents: 4999, description: "Cinematic Gold, monthly plan", idempotencyKey: `renewal:${cleo}` })).ok);
+  done("the next month is charged to that card without the member");
+
+  const dora = await addMember("dora");
+  const asked = await startPlan(dora, "cinematic-gold", null, await typed("pm_card_authenticationRequiredOnSetup"));
+  assert.ok(!asked.ok && asked.reason === "confirm" && asked.clientSecret, JSON.stringify({ ...asked, clientSecret: "hidden" }));
+  assert.deepEqual([await listCards(dora), await plansOf(dora)], [[], []]);
+  done("3155 typed at sign-up: the bank is asked, and nothing is kept before its yes");
+}
+
 async function main() {
   assert.ok(stripeTestConfigured(), "needs Stripe test keys");
   await migrateLoginDatabase();
@@ -92,7 +123,7 @@ async function main() {
 
   const shipping = { ...renewal, purpose: "shipping", amountCents: 499, idempotencyKey: `shipping:${first.id}` } as const;
   assert.equal((await stripe().paymentIntents.retrieve(lost!.reference!)).status, "succeeded");
-  assert.equal(await stripeCards.open(shipping, null), lost!.reference);
+  assert.equal(await stripeCards.open(shipping, null, false), lost!.reference);
   assert.equal((await stripeCards.read(lost!.reference!)).state, "refunded");
   done("Stripe still calls the refunded payment succeeded and gives it back for the same key. We read it as refunded");
   assert.ok((await chargeMember(shipping)).ok);
@@ -123,6 +154,8 @@ async function main() {
   const cancelled = (await paymentsOf(bey)).find((row) => row.idempotencyKey.includes("masterpiece"))!;
   assert.equal((await stripe().paymentIntents.retrieve(cancelled.reference!)).status, "canceled");
   done("choosing another plan cancels the unfinished payment");
+
+  await typedCards();
 
   const spare = (await listCards(ada)).at(-1)!;
   assert.ok((await removeCard(ada, spare.id)).ok);

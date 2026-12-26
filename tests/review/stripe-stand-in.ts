@@ -1,8 +1,9 @@
 // A Stripe that behaves like Stripe: a payment intent is paid at most once, and it remembers. Only the line to it is bad.
+import { makeCustomer, typedCard } from "../support/fake-cards";
 import { setCardGateway, type CardAnswer, type CardGateway } from "../../src/lib/payments";
 
 export const FAKE_KEY = `sk_test_${"x".repeat(24)}`; // not a real key
-type Intent = { id: string; key: string; memberId: string; cents: number; details: Record<string, string>; state: "unpaid" | "paid" | "cancelled" | "confirm"; refunded: boolean };
+type Intent = { id: string; key: string; memberId: string; cents: number; details: Record<string, string>; state: "unpaid" | "paid" | "cancelled" | "confirm"; refunded: boolean; token?: string };
 
 export function stripeStandIn() {
   process.env.PAYMENTS_MODE = "stripe";
@@ -24,8 +25,9 @@ export function stripeStandIn() {
   const answer = (one: Intent): CardAnswer =>
     one.state === "paid" ? { state: "paid", amountCents: one.cents, details: one.details } : one.state === "confirm" ? { state: "confirm", clientSecret: `${one.id}_secret` } : { state: one.state };
   const gateway: CardGateway = {
-    async open(charge, cancelled) {
+    async open(charge, cancelled, newCard) {
       wire();
+      if (newCard) await makeCustomer(charge.memberId);
       const key = [charge.idempotencyKey, cancelled].join("|");
       const id = byKey.get(key) ?? `pi_${intents.size + 1}`;
       byKey.set(key, id);
@@ -33,9 +35,10 @@ export function stripeStandIn() {
       return id;
     },
     async read(id) { wire(); const seen = answer(intents.get(id)!); return seen.state === "confirm" ? { state: "unpaid" } : seen; },
-    async pay(id) {
+    async pay(id, _charge, { token }) {
       wire();
       const one = intents.get(id)!;
+      if (token && (one.state === "unpaid" || one.state === "confirm")) one.token = token;
       if (stand.during) await stand.during(one);
       if (one.state === "paid" || one.state === "cancelled") return answer(one);
       if (stand.mode === "declined") return { state: "declined", error: "Your card was declined." };
@@ -43,6 +46,7 @@ export function stripeStandIn() {
       if (stand.mode === "answer lost") throw new Error("socket hang up");
       return answer(one);
     },
+    async usedCard(id) { wire(); const one = intents.get(id)!; return one.state === "paid" && one.token ? typedCard(one.memberId, one.token) : null; },
     async cancel(id) { wire(); const one = intents.get(id)!; if (one.state === "paid") throw new Error("payment_intent_unexpected_state"); one.state = "cancelled"; },
     async refund(id) { wire(); intents.get(id)!.refunded = true; },
   };

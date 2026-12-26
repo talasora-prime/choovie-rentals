@@ -16,8 +16,10 @@ const month = (card: SavedCard) => `${String(card.expMonth).padStart(2, "0")}/${
 type Props = {
   gateway: PaymentsMode;
   card: SavedCard | null;
-  /** Server action that takes the money and makes the change. Safe to send twice. */
-  pay: () => Promise<PayAnswer>;
+  /** 0 is a free first month: then the card is only saved. */
+  amountCents: number;
+  /** Server action that takes the money and makes the change, with a card typed here or the saved one. Safe to send twice. */
+  pay: (token: string | null) => Promise<PayAnswer>;
   label: string;
   busyLabel: string;
   doneHref: string;
@@ -25,7 +27,7 @@ type Props = {
 };
 
 /** Card and payment behind one button. The card goes from this page straight to Stripe. */
-export function PayForm({ gateway, card, pay, label, busyLabel, doneHref, children }: Props) {
+export function PayForm({ gateway, card, amountCents, pay, label, busyLabel, doneHref, children }: Props) {
   const router = useRouter();
   const fields = useRef<CardFieldsHandle>(null);
   const running = useRef(false);
@@ -34,25 +36,23 @@ export function PayForm({ gateway, card, pay, label, busyLabel, doneHref, childr
   const [another, setAnother] = useState(false);
   const [ready, setReady] = useState(false);
   const [refusedCard, setRefusedCard] = useState(false);
-  /** A new number gives empty card fields. */
-  const [round, setRound] = useState(0);
   const cards = gateway === "stripe";
   const typing = cards && (!card || another);
 
   async function run(): Promise<PayAnswer> {
+    if (typing && amountCents > 0) {
+      // One confirmation at the bank pays and keeps the card. What was typed stays, so a refused card can be corrected.
+      const typed = await fields.current!.token();
+      return typed.ok ? payWithBank(pay, typed.token) : typed;
+    }
     if (typing) {
       const saved = await fields.current!.save();
       if (!saved.ok) return saved;
     }
     const answer = await payWithBank(pay);
-    // The card is on the account now. Unless it was refused, a second try uses it instead of saving it again.
-    if (typing && !answer.ok) {
-      const refused = "reason" in answer && (answer.reason === "declined" || answer.reason === "no_card");
-      setAnother(refused);
-      if (refused) { setReady(false); setRound((n) => n + 1); }
-      router.refresh();
-    }
-    if (!answer.ok && "reason" in answer && answer.reason === "declined") { setRefusedCard(true); setAnother(true); }
+    // The card is on the account now, so a second try doesn't save it again.
+    if (typing && !answer.ok) { setAnother(false); router.refresh(); }
+    if (!typing && !answer.ok && "reason" in answer && answer.reason === "declined") { setRefusedCard(true); setAnother(true); }
     return answer;
   }
 
@@ -77,7 +77,7 @@ export function PayForm({ gateway, card, pay, label, busyLabel, doneHref, childr
     <form className="su-form" onSubmit={submit}>
       {!cards ? null : typing ? (
         <div className="su-card">
-          <CardFields key={round} ref={fields} onReady={setReady} />
+          <CardFields ref={fields} amountCents={amountCents} onReady={setReady} />
           {card && !refusedCard ? <Button look="quiet" size="sm" disabled={busy} onClick={() => setAnother(false)}>Use {cardName(card.brand)} ending in {card.last4}</Button> : null}
         </div>
       ) : (

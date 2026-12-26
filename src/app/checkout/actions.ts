@@ -15,5 +15,6 @@ export async function placeOrderAction(input: CheckoutInput): Promise<CheckoutRe
     billing: seen?.billing ?? null,
     notes: String(seen?.notes ?? ""),
     termsAccepted: seen?.termsAccepted === true,
+    cardToken: seen?.cardToken ? String(seen.cardToken) : null,
   });
 }

@@ -6,6 +6,7 @@ import { parseAddress, saveAddress, type AddressErrors, type AddressInput } from
 import type { SessionMember } from "@/lib/account/member";
 import { readCart } from "@/lib/cart/service";
 import { payFor, type Refused } from "@/lib/payments";
+import { refuseTypedCard, tryToKeepCard } from "@/lib/payments/cards";
 import { isUuid } from "@/lib/queue/discs";
 import { lockMember } from "@/lib/rentals/lock";
 import { placeOrderInBox, PlacementError, type PlacementCode } from "@/lib/rentals/placement";
@@ -24,6 +25,8 @@ export type CheckoutInput = {
   billing: unknown;
   notes: string;
   termsAccepted: boolean;
+  /** A card typed in for Priority Mail. */
+  cardToken?: string | null;
 };
 
 export type CheckoutErrors = { shipping?: AddressErrors; billing?: AddressErrors; notes?: string; terms?: string };
@@ -68,12 +71,16 @@ export async function placeOrder(member: Pick<SessionMember, "id" | "email">, in
   try {
     const cents = service === "priority" ? priorityCents(await readRentalState(member.id)) : 0;
     if (cents === 0) return { ok: true, orderId: await db().transaction((tx) => place(tx, 0)) };
+    const token = input.cardToken ?? null;
+    const refused = token === null ? null : await refuseTypedCard(member.id, token);
+    if (refused) return { ok: false, error: refused, code: "declined" };
     const paid = await payFor(
       { memberId: member.id, purpose: "shipping", amountCents: cents, description: `${SHIPPING.priority.name} for your box`, idempotencyKey: `shipping:${member.id}:${input.key}` },
       (tx) => place(tx, cents),
-      { present: true },
+      { present: true, token },
     );
     if (!paid.ok) return { ok: false, error: paid.error, code: paid.reason, ...(paid.clientSecret ? { clientSecret: paid.clientSecret } : {}) };
+    await tryToKeepCard(member.id, paid.reference);
     const orderId = paid.value ?? (await findOrder(member.id, input.key));
     // Staff cancelled the order this key paid for. A new one needs a new key.
     return orderId ? { ok: true, orderId } : { ok: false, error: "Reload this page and try again." };

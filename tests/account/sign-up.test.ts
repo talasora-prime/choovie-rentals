@@ -15,7 +15,7 @@ import { useFakeCards, usePreviewGateway } from "../support/fake-cards";
 import { addCode, addMember, emptyShop, paymentsOf, plansOf } from "../support/shop";
 
 const quotePlan = (one: Parameters<typeof quoteFor>[0], code: string | null, memberId: string | null) => quoteFor(one, code, memberId, new Headers());
-const payAndStart = (slug: string, code: string | null, cents: number) => payFirstMonth(new Headers(), slug, code, cents);
+const payAndStart = (slug: string, code: string | null, cents: number) => payFirstMonth(new Headers(), slug, code, cents, null);
 const plan = (slug: string) => planBySlug(slug)!;
 const price = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const paid = async (memberId: string) => (await paymentsOf(memberId)).filter((row) => row.status === "succeeded").map((row) => row.amountCents);
@@ -123,13 +123,13 @@ test("a refused card starts nothing, and the next try pays once", async () => {
 
 test("changing the plan charges the full new price once; without a login nothing happens", async () => {
   assert.ok(!(await payAndStart("masterpiece", null, 6299)).ok);
-  assert.ok(!(await payAndChange("masterpiece")).ok);
+  assert.ok(!(await payAndChange("masterpiece", null)).ok);
   const ada = await signedIn();
-  assert.ok(!(await payAndChange("masterpiece")).ok, "no plan to change");
+  assert.ok(!(await payAndChange("masterpiece", null)).ok, "no plan to change");
   await payAndStart("cinematic-gold", null, 4999);
   setClockForTests("2027-02-03T18:00:00Z");
-  assert.ok((await payAndChange("masterpiece")).ok);
-  assert.ok((await payAndChange("masterpiece")).ok, "twice changes nothing");
+  assert.ok((await payAndChange("masterpiece", null)).ok);
+  assert.ok((await payAndChange("masterpiece", null)).ok, "twice changes nothing");
   assert.deepEqual(await paid(ada), [4999, 6299]);
 });
 

@@ -51,13 +51,13 @@ export async function useAnotherAccount(form: FormData): Promise<void> {
   redirect(next(form));
 }
 
-export async function payAndStart(planSlug: string, code: string | null, shownCents: number): Promise<PayAnswer> {
-  return payFirstMonth(await headers(), planSlug, code, shownCents);
+export async function payAndStart(planSlug: string, code: string | null, shownCents: number, token: string | null): Promise<PayAnswer> {
+  return payFirstMonth(await headers(), planSlug, code, shownCents, token);
 }
 
 /** Pay the full price of another plan. A new month starts at once. */
-export async function payAndChange(planSlug: string): Promise<PayAnswer> {
+export async function payAndChange(planSlug: string, token: string | null): Promise<PayAnswer> {
   const member = await getSessionMember();
   if (!member) return { ok: false, error: "Log in to continue.", reload: true };
-  return changePlan(member.id, planSlug);
+  return changePlan(member.id, planSlug, token);
 }

@@ -64,6 +64,7 @@ export default async function StartPage({ searchParams }: { searchParams: Query 
               key={`${plan.slug}:${good}`}
               gateway={gateway}
               card={cards[0] ?? null}
+              amountCents={quote.todayCents}
               pay={payAndStart.bind(null, plan.slug, good, quote.todayCents)}
               label={`Pay ${today} and start`}
               busyLabel="Starting your plan"
