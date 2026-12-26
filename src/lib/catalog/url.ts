@@ -4,7 +4,8 @@ import { FORMAT_SLUG } from "./format-slug";
 import { FORMATS, SORTS, type CatalogQuery, type CatalogSection, type CatalogSort } from "./types";
 
 export type RawSearchParams = Record<string, string | string[] | undefined>;
-export const PAGE_SIZE = 36;
+/** Full rows in 2, 4 and 5 columns. */
+export const PAGE_SIZE = 40;
 
 export { FORMAT_SLUG };
 
