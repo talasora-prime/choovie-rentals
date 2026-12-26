@@ -73,6 +73,7 @@ Dedupe keys: `<kind>:<box or order id>`; for fees `<kind>:<fee id>`.
 | `welcome` | `name` |
 | `password_reset` | `outboxId` only. Never the link |
 | `subscription_started`, `subscription_changed`, `subscription_ending` | `planName`, `amountCents`, `periodEnd` |
+| `payment_failed` | `planName`, `amountCents`, `due`, `reason`, `nextTry` (a day, null after the last try). Dedupe key `payment_failed:<payment id>`: one for each refused try of the daily job |
 | `order_waiting`, `order_preparing` | `boxNumber`, `orderId`, `discs: [{name, format}]` |
 | `box_shipped` | `boxNumber`, `trackingNumber`, `service`, `discs`, `hasWindow` |
 | `return_reminder`, `return_overdue` | `boxNumber`, `dueDay` |

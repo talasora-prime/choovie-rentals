@@ -1,16 +1,17 @@
 // The daily job: end plans, renew plans, apply the return rules, charge fees that are due, hand emails to the sender.
 // Every step can run again at any time and finds nothing left to do. One failing row never stops the others.
 import { and, asc, countDistinct, eq, isNull, like, lte, ne, sql } from "drizzle-orm";
-import { db } from "@/db";
-import { auditLog, jobRuns, payments, plans, subscriptions } from "@/db/schema";
+import { db, type DbOrTx } from "@/db";
+import { auditLog, jobRuns, payments, plans, subscriptions, users } from "@/db/schema";
 import { applyRenewal } from "@/lib/account/renewal";
 import { audit } from "@/lib/audit";
 import { forgetEndedLogins } from "@/lib/auth/ended-logins";
 import { repairSearchIndex } from "@/lib/catalog/search-index";
-import { now, shopDay } from "@/lib/clock";
+import { now, shopDay, shopDayAfter } from "@/lib/clock";
 import { sendQueuedEmails, type MailCounts } from "@/lib/mail/send";
 import { payFor, type PaidResult } from "@/lib/payments";
 import { finishOpenPayments } from "@/lib/payments/open";
+import { queueEmail } from "@/lib/outbox";
 import type { Actor, Database } from "@/lib/staff/box-tx";
 import { oneAtATime } from "@/lib/staff/one-at-a-time";
 import { chargeFee, closeFeePayments, dueFees } from "./fees";
@@ -42,7 +43,7 @@ export async function endPlans(at: Date, database: Database = db()): Promise<num
 
 type Renewal = "renewed" | "failed" | "unanswered" | "none";
 
-async function refusals(id: string, since: Date, database: Database): Promise<number> {
+async function refusals(id: string, since: Date, database: DbOrTx): Promise<number> {
   const [row] = await database.select({ n: countDistinct(sql`${auditLog.data} ->> 'paymentId'`) }).from(auditLog).where(and(eq(auditLog.entityId, id), eq(auditLog.action, "plan.renewal_failed"), sql`${auditLog.data} ->> 'month' = ${since.toISOString()}`));
   return row?.n ?? 0;
 }
@@ -56,9 +57,10 @@ class NotDue extends Error {}
  */
 export async function renewPlan(id: string, at: Date, database: Database = db()): Promise<Renewal> {
   const [row] = await database
-    .select({ sub: subscriptions, planName: plans.name, priceCents: plans.priceCents })
+    .select({ sub: subscriptions, planName: plans.name, priceCents: plans.priceCents, email: users.email })
     .from(subscriptions)
     .innerJoin(plans, eq(plans.id, subscriptions.planId))
+    .innerJoin(users, eq(users.id, subscriptions.userId))
     .where(and(eq(subscriptions.id, id), due(at)));
   const end = row?.sub.currentPeriodEnd;
   if (!row || !end) return "none";
@@ -83,7 +85,19 @@ export async function renewPlan(id: string, at: Date, database: Database = db())
   }
   if (charge.ok) return charge.replayed ? "none" : "renewed";
   if (charge.paymentId === null) return "unanswered";
-  await audit(database, { actorId: null, action: "plan.renewal_failed", entity: "subscription", entityId: id, data: { month: end.toISOString(), paymentId: charge.paymentId, error: charge.error.slice(0, 200) } });
+  const { paymentId, error } = charge;
+  await database.transaction(async (tx) => {
+    await audit(tx, { actorId: null, action: "plan.renewal_failed", entity: "subscription", entityId: id, data: { month: end.toISOString(), paymentId, error: error.slice(0, 200) } });
+    const more = (await refusals(id, end, tx)) < RENEWAL_TRIES;
+    await queueEmail(tx, {
+      kind: "payment_failed",
+      to: row.email,
+      memberId: row.sub.userId,
+      dedupeKey: `payment_failed:${paymentId}`,
+      data: { planName: row.planName, amountCents: row.priceCents, due: end.toISOString(), reason: error, nextTry: more ? shopDayAfter(at, 1) : null },
+      at,
+    });
+  });
   return "failed";
 }
 

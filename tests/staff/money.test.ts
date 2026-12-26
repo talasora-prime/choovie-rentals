@@ -4,10 +4,11 @@ import { randomUUID } from "node:crypto";
 import { after, afterEach, before, beforeEach, test } from "node:test";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/db";
-import { endedLogins, payments, plans, subscriptions } from "../../src/db/schema";
+import { emailOutbox, endedLogins, payments, plans, subscriptions } from "../../src/db/schema";
 import { cancelPlan, changePlan, pausePlan } from "../../src/lib/account/subscription";
 import { setClockForTests, shopDayAfter } from "../../src/lib/clock";
 import { endLogin } from "../../src/lib/auth/ended-logins";
+import { renderEmail, type RenderedEmail } from "../../src/lib/mail/render";
 import { payFor } from "../../src/lib/payments";
 import { retryFee, waiveFee } from "../../src/lib/rentals/fees";
 import { chargeMissingDiscs, checkInDisc, returnScanned } from "../../src/lib/rentals/fulfilment";
@@ -280,6 +281,29 @@ test("refused renewals are on the Today page with their tries", async () => {
   assert.deepEqual((await failedRenewals()).map((row) => [row.memberId, row.tries, row.givenUp]), [[member.id, 3, false]]);
   await run("2027-02-04T16:00:00Z");
   assert.equal((await failedRenewals())[0]!.givenUp, true);
+});
+
+test("the member gets one email for each refused try: why, how much, and when we try again", async () => {
+  const { member } = await duePlan();
+  const mails = async () => (await db().select().from(emailOutbox).where(eq(emailOutbox.memberId, member.id)).orderBy(emailOutbox.createdAt)).filter((mail) => mail.kind === "payment_failed");
+  cards.mood = "silence";
+  await run("2027-02-01T16:00:00Z");
+  assert.deepEqual(await mails(), [], "no answer is not a refusal");
+  cards.mood = "declined";
+  for (const day of [2, 2, 2, 3, 4, 5, 6, 7]) await run(`2027-02-0${day}T16:00:00Z`);
+  const sent = await mails();
+  assert.deepEqual(sent.map((mail) => (mail.data as { nextTry: string | null }).nextTry), ["2027-02-03", "2027-02-04", "2027-02-05", null]);
+  assert.equal(new Set(sent.map((mail) => mail.dedupeKey)).size, 4);
+  const [first, last] = [sent[0]!, sent[3]!].map((mail) => renderEmail("payment_failed", mail.data as Record<string, unknown>)) as [RenderedEmail, RenderedEmail];
+  assert.match(first.text, /Your card was declined\.[\s\S]*\$49\.99[\s\S]*Next try: February 3, 2027/);
+  assert.match(last.text, /This was our last try/);
+  assert.doesNotMatch(last.text, /try the card on your account again/);
+});
+
+test("a renewal that is paid sends no failed-payment email", async () => {
+  await duePlan();
+  assert.equal((await run()).plansRenewed, 1);
+  assert.deepEqual((await db().select().from(emailOutbox)).filter((mail) => mail.kind === "payment_failed"), []);
 });
 
 test("a job that was off for three months takes one month, which starts now", async () => {

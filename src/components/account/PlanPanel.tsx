@@ -2,10 +2,12 @@ import { ButtonLink, EmptyState, Notice } from "@/components/ui";
 import { dollars } from "@/lib/plans";
 import type { RentalState } from "@/lib/rentals/state";
 import { ActionDialog } from "./ActionDialog";
+import { waitsForOrder2 } from "./BoxActions";
 import type { FormAction } from "./form-state";
 import { longDay } from "./format";
+import { WaitingOrder } from "./WaitingOrder";
 
-export type PlanActions = { pause: FormAction; resume: FormAction; cancel: FormAction; keep: FormAction };
+export type PlanActions = { pause: FormAction; resume: FormAction; cancel: FormAction; keep: FormAction; shipSingle: FormAction };
 
 /** The running plan. `monthOver`: the paid month ended during a pause, so going on costs a new month. */
 export function PlanPanel({ state, monthOver, preview, today, actions }: { state: RentalState; monthOver: boolean; /** No card is charged on this site. */ preview: boolean; today: Date; actions: PlanActions }) {
@@ -22,6 +24,13 @@ export function PlanPanel({ state, monthOver, preview, today, actions }: { state
   const end = live.periodEnd ? longDay(live.periodEnd) : null;
   const paused = live.status === "paused";
   const ending = live.cancelAtPeriodEnd;
+  const box = state.live.find(waitsForOrder2);
+  const waiting = (words: string) => box && <WaitingOrder box={{ id: box.id, number: box.number }} asked={Boolean(box.singleRequestedAt)} action={actions.shipSingle}><p>{words}</p></WaitingOrder>;
+  const lastOrder = monthOver
+    ? "Its box waits for order 2. Your plan ends today, so you can't place order 2 anymore."
+    : state.ordersLeft === 0
+      ? "Its box waits for order 2, and you have no orders left this month."
+      : `Its box waits for order 2. ${paused ? "Resume your plan and place" : "Place"} order 2 before ${end}. After that you can't.`;
   const discsOut = state.live.some((box) => box.shippedAt && !box.closedAt);
 
   const payment = paused ? { name: "Next payment", value: "None while paused" } : ending ? { name: "Plan ends", value: end ?? "This month" } : monthOver ? { name: "Payment due", value: `${price} since ${end}` } : { name: "Next payment", value: `${price} on ${end ?? "your next month"}` };
@@ -83,7 +92,7 @@ export function PlanPanel({ state, monthOver, preview, today, actions }: { state
           {!paused && !ending ? (
             <li>
               <div><h3>Take a break</h3><p>No payments and no new orders until you resume. You keep your queue.</p></div>
-              <ActionDialog label="Pause plan" title={`Pause ${plan.name}?`} action={actions.pause} confirm="Pause plan" close="Don't pause">
+              <ActionDialog label="Pause plan" title={`Pause ${plan.name}?`} action={actions.pause} confirm="Pause plan" close="Don't pause" before={waiting("Its box waits for order 2. You can't place order 2 while your plan is paused, so order 1 waits here until you resume.")}>
                 <p>Your plan pauses today. You won&apos;t be charged while it&apos;s paused, and you can&apos;t place orders.</p>
                 {end ? <p>Resume before {end} and it costs nothing. Resume later and you pay {price} that day for a new month.</p> : null}
                 <p>You keep your queue. {discsOut ? "The discs you have now still go back by their return date." : ""}</p>
@@ -93,7 +102,7 @@ export function PlanPanel({ state, monthOver, preview, today, actions }: { state
           {!ending ? (
             <li>
               <div><h3>End your plan</h3><p>{monthOver ? "It ends today." : `It ends ${end}, with the month you paid for. You can change your mind until then.`}</p></div>
-              <ActionDialog label="Cancel plan" look="danger" title={`Cancel ${plan.name}?`} action={actions.cancel} confirm="Cancel plan" confirmLook="danger" close="Keep my plan">
+              <ActionDialog label="Cancel plan" look="danger" title={`Cancel ${plan.name}?`} action={actions.cancel} confirm="Cancel plan" confirmLook="danger" close="Keep my plan" before={waiting(lastOrder)}>
                 {monthOver ? <p>Your plan ends today. You won&apos;t be charged again.</p> : <p>Your plan ends {end}. You can use it until then, and you won&apos;t be charged again. There is no refund for this month.</p>}
                 <p>The same return dates apply after you cancel.</p>
               </ActionDialog>

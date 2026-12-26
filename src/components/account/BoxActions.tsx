@@ -8,7 +8,9 @@ import { trackingUrl } from "./format";
 
 export type BoxActionSet = { report: FormAction; shipSingle: FormAction };
 
-const canShipSingle = (box: BoxView) => box.status === "open" && box.orders.length === 1 && box.ordersNeeded > 1 && !box.singleRequestedAt;
+/** Order 1 is in, order 2 is not. */
+export const waitsForOrder2 = (box: BoxView) => box.status === "open" && box.orders.length === 1 && box.ordersNeeded > 1;
+const canShipSingle = (box: BoxView) => waitsForOrder2(box) && !box.singleRequestedAt;
 
 /** What the member can do with this box now. Nothing to do: nothing shown. */
 export function BoxActions({ box, reported, actions, report = true }: { box: BoxView; reported: ReadonlySet<string>; actions: BoxActionSet; /** Off where only the next step counts. */ report?: boolean }) {
