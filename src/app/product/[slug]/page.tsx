@@ -113,7 +113,7 @@ function Backdrop({ id }: { id: string }) {
   return (
     <picture className="title-backdrop" aria-hidden="true">
       <source type="image/avif" srcSet={backdropSrcSet(id, "avif")} sizes={BACKDROP_SIZES} />
-      <img src={backdropUrl(id, 1280)} srcSet={backdropSrcSet(id, "webp")} sizes={BACKDROP_SIZES} alt="" width={1280} height={720} fetchPriority="low" decoding="async" />
+      <img src={backdropUrl(id, 1280)} srcSet={backdropSrcSet(id, "webp")} sizes={BACKDROP_SIZES} alt="" width={1280} height={720} decoding="async" />
     </picture>
   );
 }
