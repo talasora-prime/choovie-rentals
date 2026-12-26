@@ -64,6 +64,13 @@
       "when": 1798268453924,
       "tag": "0008_rental_operations",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798274037282,
+      "tag": "0009_ended_logins",
+      "breakpoints": true
     }
   ]
 }

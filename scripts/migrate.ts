@@ -15,6 +15,8 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err);
+  // Not the whole error: Postgres puts the values of a refused row in its `detail`.
+  const { message, code } = (err?.cause ?? err) as { message?: string; code?: string };
+  console.error(`Migrations failed: ${message ?? "unknown error"}${code ? ` (${code})` : ""}`);
   process.exit(1);
 });

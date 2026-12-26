@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { auditLog, jobRuns, payments, plans, subscriptions } from "@/db/schema";
 import { applyRenewal } from "@/lib/account/renewal";
 import { audit } from "@/lib/audit";
+import { forgetEndedLogins } from "@/lib/auth/ended-logins";
 import { repairSearchIndex } from "@/lib/catalog/search-index";
 import { now, shopDay } from "@/lib/clock";
 import { sendQueuedEmails, type MailCounts } from "@/lib/mail/send";
@@ -165,6 +166,7 @@ export async function runDaily(actor: Actor = { id: null }, database: Database =
     await step("emails", async () => {
       n.emails = await sendQueuedEmails(database);
     });
+    await step("ended logins", () => forgetEndedLogins(at, database));
     await finishRun(runId, n, database);
     return n;
   });

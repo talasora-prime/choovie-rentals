@@ -12,6 +12,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { Poster } from "@/components/ui/Poster";
+import { isComingSoon, releaseDay } from "@/lib/catalog/release";
 import { FORMAT_LABEL, FORMATS } from "@/lib/catalog/types";
 import { normalizeDiscCode } from "@/lib/rentals/codes";
 import { requireStaff } from "@/lib/staff/access";
@@ -29,7 +30,7 @@ export default async function TitlePage({ params, searchParams }: { params: Prom
   const copy = found ? title.discs.flatMap((disc) => disc.copies).find((item) => item.code === found) : undefined;
   const missing = FORMATS.filter((format) => !title.discs.some((disc) => disc.format === format));
   const inShop = !title.hidden && Boolean(title.posterKey);
-  const day = title.releaseDate?.toISOString().slice(0, 10);
+  const day = releaseDay(title.releaseDate);
   return (
     <>
       <Link className="st-link" href="/staff/titles">All titles</Link>
@@ -67,7 +68,7 @@ export default async function TitlePage({ params, searchParams }: { params: Prom
           <Poster posterKey={title.posterKey} color={title.posterColor} alt={title.posterKey ? `Poster of ${title.name}` : title.name} sizes="150px" />
           <Facts
             rows={[
-              ["Kind", title.kind === "show" ? "TV disc" : "Movie"], ["Label", title.label], ["Release day", day ? dayText(day) : null], ["Coming soon", title.comingSoon ? "Yes, not rentable yet" : null],
+              ["Kind", title.kind === "show" ? "TV disc" : "Movie"], ["Label", title.label], ["Release day", day ? dayText(day) : null], ["Coming soon", isComingSoon(title) ? "Yes, not rentable yet" : null],
               ["Director", title.director], ["Cast", title.cast.join(", ")], ["Genres", title.genres.join(", ")], ["Episodes", title.episodes], ["Facts from", title.source],
             ]}
           />

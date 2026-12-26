@@ -11,7 +11,7 @@ Run it again: `npm run test:security` (part of `npm test` and CI). The attack on
 | 1 | A setup message from Stripe that came late put a removed card back, as the default card | `cards.test.ts` | Fixed: a removed card is remembered in `stripe_events` and refused |
 | 2 | The login limit could be avoided: hidden characters in the name found the same account but started a new count | `login.test.ts` | Fixed: the name is cleaned before counting |
 | 3 | About 100 wrong tries an hour, from 10 or more addresses, kept the real member out everywhere | `login.test.ts` | Fixed for an address where the member logged in during the last 60 days, and for the address that used a reset link |
-| 4 | A cookie copied before log out still works after it, up to 12 hours, or 30 days with "remember me" | `running-app.mts`, last line | **Open** |
+| 4 | A cookie copied before log out still works after it, up to 12 hours, or 30 days with "remember me" | `auth.test.ts`, `running-app.mts` | Fixed after the review: every login has an id, log out writes it to `ended_logins`, and each page, action and API refuses it. "Log out on all devices" ends them all |
 | 5 | One search cut in the middle of an emoji switched Typesense off for everybody for 30 seconds. Postgres answered | `public.test.ts` | Fixed |
 | 6 | `/_next/image` resized pictures for anyone and had no noindex. The site does not use it | `public.test.ts` | Fixed: it answers 404 |
 | 7 | `?genre=%00` and three other catalog filters gave a 500 | `public.test.ts` | Fixed |
@@ -23,7 +23,6 @@ The tests for 1 to 3 and 5 to 8 failed before the fix and pass now.
 
 For the owner or lane G (account):
 
-- **Fault 4.** A session is a signed cookie, so the server cannot end only one. A password change does end them all. Choice: let log out raise `users.session_version` (this logs out every device), or keep a list of ended sessions (a schema change).
 - **Lockout, what is left.** During an attack a member on a new address must use a reset link.
 - **Email addresses are not verified.** Anyone can register, or change to, an address of somebody else. Settle this before `EMAIL_DELIVERY=live`: that person would get our mail, with a name the sender chose. Registering also tells whether an address has an account (10 tries an hour for each visitor address).
 - Anyone can ask for reset links for a member (5 an hour), and each new link ends the one before.
@@ -35,7 +34,7 @@ For the lane that does payments, before going live:
 
 Small:
 
-- When the database fails, Next.js logs the failed query with its values. Seen: a visitor's address. It could be an email address.
+- Fixed after the review: when the database failed, Next.js logged the failed query with its values. Now the log has the kind of statement and the error code (`src/db/errors.ts`, `db-errors.test.ts`).
 - `/api/search` and trying discount codes at `/subscribe/start?code=` have no limit. Codes that must stay secret should be long.
 - `next build` copies `.env` into `.next/standalone`. The images are built from `git archive`, so it does not get into them. Don't ship a build made by hand.
 
@@ -60,7 +59,7 @@ Small:
 
 | Subject | Result |
 | --- | --- |
-| Sessions | A password change ends copied cookies and keeps the member in. A lost role closes `/staff` at once |
+| Sessions | A password change ends copied cookies and keeps the member in. A lost role closes `/staff` at once. Log out ends the login, also in a copied cookie, and only that one. Without the database nobody is logged in |
 | Cookies behind Caddy | `__Secure-`, `HttpOnly`, `Secure`, `SameSite=Lax` |
 | Reset links | Stored as a hash, one use, 60 minutes. Read, plus the tests of the first reviewer |
 | Going to another site | `next=`, `callbackUrl`, `X-Forwarded-Host` and 22 old addresses with `//`, `\` and encoded forms: all stay on the site |

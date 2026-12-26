@@ -602,6 +602,14 @@ export const jobRuns = pgTable(
   (t) => [index("job_runs_job_idx").on(t.job, t.startedAt)],
 );
 
+/** Logins that were logged out before their cookie expired. A copied cookie with this id is refused. The daily job drops old rows. */
+export const endedLogins = pgTable("ended_logins", {
+  /** The id src/auth.ts gives every login. It is only in the signed cookie. */
+  id: uuid("id").primaryKey(),
+  /** When the cookie expires by itself. */
+  endsAt: moment("ends_at").notNull(),
+});
+
 /** Shared counters for rate limits, so they survive a restart. */
 export const rateLimits = pgTable("rate_limits", {
   key: text("key").primaryKey(),

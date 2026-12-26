@@ -1,8 +1,8 @@
 import { cache } from "react";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { endedLogins, users } from "@/db/schema";
 
 export type SessionMember = {
   id: string;
@@ -19,11 +19,11 @@ export function setSessionMemberForTests(memberId: string | null | undefined): v
   testMember = memberId;
 }
 
-/** The signed-in member, read from the database each time. A password change ends every older session. */
+/** The signed-in member, read from the database each time. Log out ends one login, a password change ends them all. */
 export const getSessionMember = cache(async (): Promise<SessionMember | null> => {
   if (testMember !== undefined) return testMember ? memberOfSession(testMember) : null;
   const session = await readSession();
-  return session?.user?.id ? memberOfSession(session.user.id, session.user.version) : null;
+  return session?.user?.id ? memberOfSession(session.user.id, session.user) : null;
 });
 
 export async function readSession() {
@@ -36,16 +36,19 @@ export async function readSession() {
   }
 }
 
-/** Null when the password changed since this session began. */
-export async function memberOfSession(id: string, version?: number): Promise<SessionMember | null> {
+/**
+ * Null when this login was logged out, or every login since it began. A cookie from before logins had an id must log in again.
+ * Everything is one query, so without the database there is an error and never a member.
+ */
+export async function memberOfSession(id: string, login?: { version: number; loginId: string }): Promise<SessionMember | null> {
+  if (login && !login.loginId) return null;
   const [row] = await db()
-    .select({ id: users.id, email: users.email, name: users.name, username: users.username, sessionVersion: users.sessionVersion })
+    .select({ id: users.id, email: users.email, name: users.name, username: users.username, sessionVersion: users.sessionVersion, ended: login ? sql<boolean>`exists (select 1 from ${endedLogins} where ${endedLogins.id} = ${login.loginId})` : sql<boolean>`false` })
     .from(users)
     .where(eq(users.id, id))
     .limit(1);
-  if (!row || (version !== undefined && version !== row.sessionVersion)) return null;
-  const { sessionVersion: _version, ...member } = row;
-  return member;
+  if (!row || row.ended || (login && login.version !== row.sessionVersion)) return null;
+  return { id: row.id, email: row.email, name: row.name, username: row.username };
 }
 
 export async function requireMember(): Promise<SessionMember> {
