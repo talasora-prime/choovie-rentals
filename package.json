@@ -14,7 +14,7 @@
     "test": "npm run test:disposable && npm run test:framework && npm run test:legal && npm run test:account",
     "test:disposable": "node --import tsx --test --test-concurrency=1 tests/disposable-target.test.ts",
     "test:framework": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 tests/framework-sample.test.tsx",
-    "test:account": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 tests/auth/*.test.ts tests/account/*.test.ts tests/cart/*.test.ts tests/queue/*.test.ts tests/rentals/*.test.ts tests/platform/*.test.ts",
+    "test:account": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 tests/auth/*.test.ts tests/account/*.test.ts tests/cart/*.test.ts tests/queue/*.test.ts tests/rentals/*.test.ts tests/platform/*.test.ts tests/staff/*.test.ts",
     "test:legal": "vitest run",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
@@ -22,6 +22,8 @@
     "db:seed": "node --env-file-if-exists=.env --import tsx scripts/import-catalog.ts",
     "search:index": "node --env-file-if-exists=.env --import tsx scripts/index-search.ts",
     "search:upgrade": "node --env-file-if-exists=.env --import tsx scripts/upgrade-search-fields.ts",
+    "jobs": "node --env-file-if-exists=.env --import tsx scripts/jobs.ts",
+    "make-staff": "node --env-file-if-exists=.env --import tsx scripts/make-staff.ts",
     "posters": "node --import tsx scripts/build-posters.ts"
   },
   "dependencies": {

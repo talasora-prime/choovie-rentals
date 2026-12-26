@@ -16,7 +16,7 @@ import { requireDisposableTarget } from "../disposable-target";
 
 const { boxes, discCopies, discs, plans, rentalOrderLines, rentalOrders, subscriptions, titles, users } = schema;
 
-export const migrateTestDatabase = migrateLoginDatabase;
+export const migrateTestDatabase = () => migrateLoginDatabase();
 
 export async function emptyEverything() {
   requireDisposableTarget(process.env.DATABASE_URL);
