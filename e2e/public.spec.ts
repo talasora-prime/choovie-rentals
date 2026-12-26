@@ -70,6 +70,48 @@ test("on small phones no box picture covers the words of a plan, on both pages",
   }
 });
 
+test("the poster opens large by keyboard and gives the focus back", async ({ page }) => {
+  await page.goto("/product/interstellar");
+  const poster = page.getByRole("button", { name: /^Poster of Interstellar/ });
+  await poster.press("Enter");
+  const large = page.getByRole("dialog", { name: "Interstellar" });
+  await expect(large.getByRole("img", { name: "Poster of Interstellar" })).toBeInViewport({ ratio: 1 });
+  await expectAccessible(page, "dialog[open]");
+  await page.keyboard.press("Escape");
+  await expect(large).toBeHidden();
+  await expect(poster).toBeFocused();
+});
+
+test("an empty search shows where to look, and the phone menu has the Movie Queue", async ({ page }) => {
+  await page.goto(MOVIES);
+  await page.getByRole("link", { name: "Search", exact: true }).click();
+  const search = page.getByRole("dialog", { name: "Search" });
+  await expect(search.getByRole("link", { name: "1980s" })).toBeVisible();
+  await expectAccessible(page, "dialog[open]");
+  await search.getByRole("link", { name: "1980s" }).click();
+  await expect(page).toHaveURL(/decade=1980$/);
+  await expect(search).toBeHidden();
+  if (!isPhone(page)) return;
+  await page.getByRole("link", { name: "Menu", exact: true }).click();
+  await page.getByRole("dialog", { name: "Menu" }).getByRole("link", { name: "Movie Queue" }).click();
+  await expect(page).toHaveURL(/movie-que/);
+});
+
+test("the format marks of a disc stand beside its name, and the page keeps its height while it scrolls", async ({ page }) => {
+  test.skip(!isPhone(page), "narrow columns only");
+  await page.goto("/product-type/tv-shows");
+  for (const width of [360, 390, 700, 768, 820]) {
+    await page.setViewportSize({ width, height: 900 });
+    const below = await page.locator(".season-text li a").evaluateAll((discs) => discs.filter((disc) => [...disc.querySelectorAll(".ui-format")].some((mark) => mark.getBoundingClientRect().top > disc.querySelector("b")!.getBoundingClientRect().bottom)).length);
+    expect(below, `${width} px`).toBe(0);
+  }
+  await page.goto(MOVIES);
+  const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+  const before = await height();
+  await page.getByRole("link", { name: "Next" }).scrollIntoViewIfNeeded();
+  expect(await height()).toBe(before);
+});
+
 test("a filter changes the address, keeps the place, and Back undoes it", async ({ page }) => {
   test.skip(isPhone(page), "phones have the sheet");
   await page.goto(MOVIES);
