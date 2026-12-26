@@ -124,6 +124,7 @@ test("changing the plan charges the full new price once; without a login nothing
   const ada = await signedIn();
   assert.ok(!(await payAndChange("masterpiece")).ok, "no plan to change");
   await payAndStart("cinematic-gold", null, 4999);
+  setClockForTests("2027-02-03T18:00:00Z");
   assert.ok((await payAndChange("masterpiece")).ok);
   assert.ok((await payAndChange("masterpiece")).ok, "twice changes nothing");
   assert.deepEqual(await paid(ada), [4999, 6299]);
