@@ -14,6 +14,7 @@ test("every old address needs at most one redirect, with and without the last sl
   for (const [from, to] of [["/shop/", "/product-type/movies"], ["/shop", "/product-type/movies"], ["/product-type/regular/", "/product-type/movies"],
     ["/shop/page/3/", "/product-type/movies?page=3"], ["/product-type/tv-shows/page/2/?orderby=name", "/product-type/tv-shows?orderby=name&page=2"],
     ["/my-account/edit-address/billing/", "/my-account/addresses/billing"], ["/my-account/view-order/123/", "/my-account/orders"],
+    ["/my-account/customer-logout/?_wpnonce=1f", "/my-account/log-out?_wpnonce=1f"],
     ["/product-category/4k/", "/product-type/movies"], ["/?s=dune&post_type=product", "/product-type/movies?s=dune"]] as const) {
     assert.equal(move(from), to, from);
     assert.equal(move(to), null, to);

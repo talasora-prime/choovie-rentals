@@ -5,11 +5,18 @@ import ErrorPage from "@/app/error";
 import NotFound from "@/app/not-found";
 import TitleNotFound from "@/app/product/[slug]/not-found";
 
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-old-title": encodeURIComponent("wall·e") }) }));
+
+it("fills the search with the title an old link asked for", async () => {
+  render(await TitleNotFound());
+  expect(screen.getByRole("searchbox", { name: "Search movies and shows" })).toHaveValue("wall·e");
+});
+
 it.each([
   ["a wrong address", NotFound, "This page isn't here"],
   ["a missing disc", TitleNotFound, "We don't have that disc"],
-])("offers search and links for %s", (_, Page, heading) => {
-  render(<Page />);
+])("offers search and links for %s", async (_, Page, heading) => {
+  render(await Page());
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(heading);
   const box = screen.getByRole("searchbox", { name: "Search movies and shows" });
   expect(box).toHaveAttribute("name", "s");

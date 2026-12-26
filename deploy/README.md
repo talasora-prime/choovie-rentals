@@ -10,7 +10,7 @@ Give SSH its key once: `export SSH_OPTS="-i ~/.ssh/id_ed25519_servers"`. `VM=tal
 | Back to the release before | `sudo rollback.sh` (again to come forward) |
 | How is it going? | `sudo status.sh` |
 | Logs, one-off commands | `sudo compose.sh logs -f app`, `sudo compose.sh run --rm tools scripts/<name>.mjs` |
-| Catalog files changed | `sudo catalog.sh` |
+| Load the catalog again (a deploy does it when `data/catalog` changed) | `sudo catalog.sh` |
 | Change a setting | `sudo make-env.sh set STRIPE_WEBHOOK_SECRET` asks for the value without showing it, then `sudo compose.sh up -d --wait app` |
 | Backup, prove it, put it back | `sudo backup.sh`, `sudo restore-test.sh`, `sudo restore.sh <file in /opt/choovie/backups>` |
 | Try all of this without a server | `deploy/test/full-flow.sh` (a container that acts as the VM, about 4 minutes) |

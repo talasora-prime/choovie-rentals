@@ -27,15 +27,12 @@ export function useForm(action: FormAction, onDone?: (state: FormState) => void)
   const [sent, setSent] = useState<FormState | null>(null);
   const [busy, start] = useTransition();
   const state = sent ?? posted;
-  const finished = useRef(onDone);
-  useEffect(() => { finished.current = onDone; });
 
   useEffect(() => {
     if (state.status === "error") {
       const first = ref.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? ref.current?.querySelector<HTMLElement>("[data-form-message]");
       first?.focus();
     }
-    if (state.status === "done") finished.current?.(state);
   }, [state]);
 
   const form = {
@@ -48,11 +45,15 @@ export function useForm(action: FormAction, onDone?: (state: FormState) => void)
       const data = new FormData(event.currentTarget);
       start(async () => {
         const answer = await send(action, state, data).catch((error: unknown) => {
-          if (isRedirect(error)) throw error;
-          return failed;
+          if (!isRedirect(error)) return failed;
+          onDone?.({ status: "done" });
+          throw error;
         });
         // A redirect answers nothing: the next page is on its way.
-        if (answer) start(() => setSent(answer));
+        if (!answer) return onDone?.({ status: "done" });
+        start(() => setSent(answer));
+        // Not in an effect: the fresh page can arrive in the same moment and take this form away.
+        if (answer.status === "done") onDone?.(answer);
       });
     },
   };

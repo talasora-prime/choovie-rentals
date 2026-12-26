@@ -10,7 +10,7 @@ const MOVED: Record<string, string> = {
   "/my-account/edit-address/billing": "/my-account/addresses/billing",
   "/my-account/edit-address/shipping": "/my-account/addresses/shipping",
   "/my-account/add-payment-method": "/my-account/payment-methods/add",
-  "/my-account/customer-logout": "/my-account",
+  "/my-account/customer-logout": "/my-account/log-out",
 };
 const MOVIES = "/product-type/movies";
 const WOO_PARAMS = ["add-to-cart", "quantity", "variation_id", "product_id", "added-to-cart"];

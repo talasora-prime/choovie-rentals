@@ -24,7 +24,7 @@ export function PlanPanel({ state, monthOver, preview, today, actions }: { state
   const ending = live.cancelAtPeriodEnd;
   const discsOut = state.live.some((box) => box.shippedAt && !box.closedAt);
 
-  const payment = paused ? { name: "Next payment", value: "None while paused" } : ending ? { name: "Plan ends", value: end ?? "This month" } : { name: "Next payment", value: `${price} on ${end ?? "your next month"}` };
+  const payment = paused ? { name: "Next payment", value: "None while paused" } : ending ? { name: "Plan ends", value: end ?? "This month" } : monthOver ? { name: "Payment due", value: `${price} since ${end}` } : { name: "Next payment", value: `${price} on ${end ?? "your next month"}` };
   return (
     <>
       <section className="acc-plan" aria-labelledby="plan-name">

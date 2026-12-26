@@ -3,10 +3,7 @@ import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./helper
 
 // Pages the first team built, with faults these tests found. The lane that replaces a page removes its line here.
 const WAITING: Record<string, string> = {
-  "/my-account": "lane C: no h1 on a phone, and the small button in the password field is under 24 px",
-  "/movie-que": "lane C: a signed-out visitor lands on the login page above",
   "/faq": "lane E: two landmarks of the same kind without a name",
-  "/cart": "lane C: a signed-out visitor lands on the login page above",
   "missing page": "lane E: no way back in the page itself",
 };
 
