@@ -30,7 +30,7 @@ function DamageForm({ discs, action, onClose }: { discs: ReportableDisc[]; actio
   });
   const error = errorOf("lineId");
   return (
-    <form {...form} className="acc-form">
+    <form {...form} className="acc-form acc-damage">
       <FormMessage state={state} />
       <p className="acc-prose">A replacement comes in your next box, free. Send the damaged disc back with the others.</p>
       <fieldset className="acc-choices" aria-describedby={error ? "damage-disc-error" : undefined}>

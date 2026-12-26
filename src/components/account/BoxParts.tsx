@@ -29,6 +29,9 @@ export function ReturnSteps({ box }: { box: BoxView }) {
   );
 }
 
+/** Keeps "disc 2" on one line, so the number never stands alone. */
+const discName = (name: string) => name.replace(/ (\d+)$/, "\u00a0$1");
+
 /** The discs of a box by name, order by order. */
 export function DiscList({ box, reported }: { box: BoxView; reported: ReadonlySet<string> }) {
   const back = box.status === "closed";
@@ -44,7 +47,7 @@ export function DiscList({ box, reported }: { box: BoxView; reported: ReadonlySe
                 <li key={disc.lineId}>
                   <Poster posterKey={disc.posterKey} color={disc.posterColor} alt="" sizes="48px" />
                   <div>
-                    <p>{disc.name}</p>
+                    <p>{discName(disc.name)}</p>
                     <p className="acc-disc-facts"><FormatMark format={disc.format} />{note ? <span>{note}</span> : null}</p>
                   </div>
                 </li>
