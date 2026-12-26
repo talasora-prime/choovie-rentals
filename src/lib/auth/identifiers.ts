@@ -21,23 +21,23 @@ export function isEmailIdentifier(value: string): boolean {
 export function emailError(value: string): string | null {
   const email = normalizeEmail(value);
   if (!email) return "Enter your email address.";
-  if (email.length > 254) return "That email address doesn't look right. Check the spelling.";
+  if (email.length > 254) return "Enter an email address like name@example.com.";
   const at = email.indexOf("@");
-  if (at <= 0 || at !== email.lastIndexOf("@")) return "That email address doesn't look right. Check the spelling.";
+  if (at <= 0 || at !== email.lastIndexOf("@")) return "Enter an email address like name@example.com.";
   const local = email.slice(0, at);
   const domain = email.slice(at + 1);
-  if (local.length > 64 || domain.length > 253) return "That email address doesn't look right. Check the spelling.";
+  if (local.length > 64 || domain.length > 253) return "Enter an email address like name@example.com.";
   if (!LOCAL_PART.test(local) || local.startsWith(".") || local.endsWith(".") || local.includes("..")) {
-    return "That email address doesn't look right. Check the spelling.";
+    return "Enter an email address like name@example.com.";
   }
   const labels = domain.split(".");
-  if (labels.length < 2) return "That email address doesn't look right. Check the spelling.";
+  if (labels.length < 2) return "Enter an email address like name@example.com.";
   for (const label of labels) {
     if (!label || label.length > 63 || !DOMAIN_LABEL.test(label) || label.startsWith("-") || label.endsWith("-")) {
-      return "That email address doesn't look right. Check the spelling.";
+      return "Enter an email address like name@example.com.";
     }
   }
-  if (!/^[a-z]{2,63}$/i.test(labels[labels.length - 1] ?? "")) return "That email address doesn't look right. Check the spelling.";
+  if (!/^[a-z]{2,63}$/i.test(labels[labels.length - 1] ?? "")) return "Enter an email address like name@example.com.";
   return null;
 }
 
@@ -47,9 +47,9 @@ export function identifierError(value: string): string | null {
   if (!identifier) return "Enter your email address or username.";
   if (isEmailIdentifier(identifier)) {
     const problem = emailError(identifier);
-    return problem === "Enter your email address." ? "That email address doesn't look right. Check the spelling." : problem;
+    return problem === "Enter your email address." ? "Enter an email address like name@example.com." : problem;
   }
-  if (usernameError(identifier)) return "That doesn't look like an email address or username. Check the spelling.";
+  if (usernameError(identifier)) return "Enter an email address like name@example.com, or your username.";
   return null;
 }
 
