@@ -47,13 +47,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <SearchForm path="/staff/orders" search={search} label="Box number, name or email" keep={["view"]} />
       {list.rows.length ? (
         <>
-          <Table label={VIEWS[view].tab} head={["Box", "Member", { text: "Discs", className: "st-right" }, when, "State"]}>
+          <Table label={VIEWS[view].tab} head={["Box", "Member", { text: "Discs", className: "st-right" }, { text: when, className: "st-wide" }, "State"]}>
             {list.rows.map((row) => (
               <tr key={row.id}>
                 <td><Link className="st-link st-num" href={`/staff/boxes/${row.number}`} prefetch={false}>{row.number}</Link></td>
-                <td>{row.member}<span className="st-dim st-wide"> {row.plan}</span></td>
+                <td>{row.member}</td>
                 <td className="st-right st-num">{packing ? `${row.packed} of ${row.discs}` : row.settled && view !== "closed" ? `${row.discs - row.settled} of ${row.discs} out` : row.discs}</td>
-                <td className="st-num">{view === "ready" || view === "packed" ? timeText(WHEN(row, view) ?? row.openedAt) : dayText(WHEN(row, view) ?? row.openedAt)}</td>
+                <td className="st-num st-wide">{view === "ready" || view === "packed" ? timeText(WHEN(row, view) ?? row.openedAt) : dayText(WHEN(row, view) ?? row.openedAt)}</td>
                 <td><Note row={row} view={view} /></td>
               </tr>
             ))}

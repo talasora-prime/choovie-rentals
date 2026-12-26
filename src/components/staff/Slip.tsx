@@ -1,11 +1,14 @@
 import type { BoxDetail } from "@/lib/staff/boxes";
 import { FORMAT_LABEL } from "@/lib/catalog/types";
+import { now, shopDay } from "@/lib/clock";
+import { RETURN_DAY, RETURN_WINDOW_STARTS } from "@/lib/rentals/rules";
 import { SERVICE } from "./labels";
 import { Barcode } from "./parts";
 
 /** The packing slip that goes in the box: what to pick from the shelf, and for the member how to send it back. */
 export function Slip({ box }: { box: BoxDetail }) {
   const { address } = box;
+  const hasReturnDate = shopDay(box.shippedAt ?? now()) >= RETURN_WINDOW_STARTS;
   return (
     <section className="st-paper" aria-label={`Packing slip for box ${box.number}`}>
       <div className="st-slip-top">
@@ -39,7 +42,7 @@ export function Slip({ box }: { box: BoxDetail }) {
       <ol>
         <li>Put every disc back in its sleeve and in this box.</li>
         <li>Stick the return label over the shipping label and tape the box shut.</li>
-        <li>Drop it in any blue USPS mailbox within 21 days of delivery.</li>
+        <li>Drop it in any blue USPS mailbox{hasReturnDate ? ` within ${RETURN_DAY} days of delivery` : ""}.</li>
       </ol>
       <p>Did a disc arrive damaged? Email customersupport@choovierentals.com before you send it back. The replacement is free.</p>
     </section>

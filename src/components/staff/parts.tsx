@@ -61,9 +61,10 @@ export function Pager({ path, search, list, what }: { path: string; search: Sear
   );
 }
 
-export function Table({ label, head, children }: { label: string; head: (string | { text: string; className?: string })[]; children: ReactNode }) {
+/** `cards`: on a phone every row becomes a block, for tables with forms in them. */
+export function Table({ label, head, cards = false, children }: { label: string; cards?: boolean; head: (string | { text: string; className?: string })[]; children: ReactNode }) {
   return (
-    <div className="st-table-wrap" role="region" aria-label={label} tabIndex={0}>
+    <div className={cards ? "st-table-wrap st-cards" : "st-table-wrap"} role="region" aria-label={label} tabIndex={0}>
       <table className="st-table">
         <thead>
           <tr>{head.map((cell) => (typeof cell === "string" ? <th key={cell} scope="col">{cell}</th> : <th key={cell.text} scope="col" className={cell.className}>{cell.text}</th>))}</tr>
