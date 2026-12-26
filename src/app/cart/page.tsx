@@ -7,6 +7,7 @@ import { getSessionMember } from "@/lib/account/member";
 import { readUnpaidMonth } from "@/lib/account/renewal";
 import { orderBeingBuilt, readCart } from "@/lib/cart/service";
 import { readQueue } from "@/lib/queue/queue";
+import { discsOnShelf } from "@/lib/queue/suggest";
 import { orderStatus } from "@/lib/queue/status";
 import { readRentalState } from "@/lib/rentals/state";
 import { pageMeta } from "@/lib/seo";
@@ -23,5 +24,8 @@ async function Cart({ memberId }: { memberId: string }) {
   const [state, cart, queue, unpaid] = await Promise.all([readRentalState(memberId), readCart(memberId), readQueue(memberId), readUnpaidMonth(memberId)]);
   const picked = new Set(cart.map((disc) => disc.discId));
   const waiting = queue.filter((disc) => disc.state === "ready" && !picked.has(disc.discId)).length;
-  return <CartBoard cart={cart} order={orderBeingBuilt(state)} waiting={waiting} status={orderStatus(state, unpaid)} />;
+  const order = orderBeingBuilt(state);
+  // Only when the queue can't complete the order.
+  const shelf = cart.length + waiting < order.size ? await discsOnShelf(memberId, 8) : [];
+  return <CartBoard shelf={shelf} cart={cart} order={order} waiting={waiting} status={orderStatus(state, unpaid)} />;
 }

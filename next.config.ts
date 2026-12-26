@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   // A self-contained server in .next/standalone, so the Docker image ships without node_modules.
   output: "standalone",
   poweredByHeader: false,
-  // gzip here; Cloudflare turns it into Brotli for visitors.
+  // HTML reaches the visitor with this gzip (src/lib/no-transform.ts). Cloudflare turns the rest into Brotli.
   compress: true,
   // The site makes its own picture sizes. This closes /_next/image, where anyone could make the server resize pictures.
   images: { unoptimized: true },

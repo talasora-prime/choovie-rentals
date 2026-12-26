@@ -7,6 +7,8 @@ import { CardFields, type CardFieldsHandle } from "@/components/commerce/CardFie
 import { payWithBank } from "@/components/commerce/stripe-browser";
 import { BoxMeter, Button, ButtonLink, Choice, FormatMark, Notice, Poster, TextArea } from "@/components/ui";
 import type { AddressRecord } from "@/lib/account/addresses";
+import { plural } from "@/components/account/format";
+import type { OrderSize } from "@/lib/cart/service";
 import type { CheckoutErrors, CheckoutInput, CheckoutResult } from "@/lib/checkout/service";
 import { NOTES_LIMIT, SHIPPING, type ShippingService } from "@/lib/checkout/types";
 import { dollars } from "@/lib/plans";
@@ -19,7 +21,7 @@ type Props = {
   /** The same key never places a second order, so it stays the same while this page is open. */
   orderKey: string;
   cart: DiscView[];
-  order: { slot: 1 | 2; size: number };
+  order: OrderSize;
   priorityCents: number;
   name: string;
   email: string;
@@ -84,11 +86,11 @@ export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email
     refuse({ text: answer.error, code: answer.code }, answer.errors);
   }
 
-  const cartProblem = problem?.code === "out_of_stock" || problem?.code === "not_available" || problem?.code === "cart_changed";
+  const cartProblem = problem?.code === "out_of_stock" || problem?.code === "not_available" || problem?.code === "cart_changed" || problem?.code === "order_not_full";
   const cardProblem = payment !== null && (problem?.code === "declined" || problem?.code === "confirm" || problem?.code === "card");
   return (
     <>
-      <div className="od-title"><h1 className="ui-h1">Checkout</h1><p>Order {order.slot}, {order.size} discs</p></div>
+      <div className="od-title"><h1 className="ui-h1">Checkout</h1><p>Order {order.slot}, {plural(cart.length, "disc")}</p></div>
       <form ref={form} className="ck" noValidate onSubmit={(event) => void submit(event)}>
         <div className="ck-main">
           <fieldset disabled={busy}>
@@ -141,7 +143,7 @@ export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email
             ))}
           </ul>
           <dl className="ck-sum">
-            <div><dt>{order.size} discs</dt><dd>$0.00</dd></div>
+            <div><dt>{plural(cart.length, "disc")}</dt><dd>$0.00</dd></div>
             <div><dt>{SHIPPING[service].name}</dt><dd>{cents > 0 ? dollars(cents) : "Free"}</dd></div>
           </dl>
           <p className="ck-total"><strong>{dollars(cents)} today</strong><span>{cents > 0 ? "Discs are included in your plan" : "Included in your plan"}</span></p>

@@ -3,8 +3,6 @@ import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./helper
 
 // Pages the first team built, with faults these tests found. The lane that replaces a page removes its line here.
 const WAITING: Record<string, string> = {
-  "/faq": "lane E: two landmarks of the same kind without a name",
-  "missing page": "lane E: no way back in the page itself",
 };
 
 const PAGES = [
@@ -16,6 +14,9 @@ const PAGES = [
 for (const [path, title] of PAGES) {
   test(`${path} works`, async ({ page }) => {
     test.fixme(path in WAITING, WAITING[path]);
+    // Cloudflare adds scripts and beacons of its own when it may change our HTML. See src/lib/no-transform.ts.
+    const added: string[] = [];
+    page.on("request", (request) => { if (request.url().includes("/cdn-cgi/")) added.push(request.url()); });
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
     await expect(page).toHaveTitle(title);
@@ -25,6 +26,7 @@ for (const [path, title] of PAGES) {
     await expect(page.getByRole("contentinfo")).toBeAttached();
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);
+    expect(added, "requests that Cloudflare added").toEqual([]);
   });
 }
 
