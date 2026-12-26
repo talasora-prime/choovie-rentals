@@ -22,7 +22,7 @@ const readTitle = cache(getTitle);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = await readTitle((await params).slug);
-  return title ? titleMeta(title) : {};
+  return title ? titleMeta(title) : { title: "We don't have that disc" };
 }
 
 export default async function Page({ params }: Props) {

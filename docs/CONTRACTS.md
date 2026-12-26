@@ -87,3 +87,17 @@ Dedupe keys: `<kind>:<box or order id>`; for fees `<kind>:<fee id>`.
 ## Time
 
 Use `now()` from `src/lib/clock.ts`, never `new Date()`, in anything a rule depends on. Days are Milwaukee calendar days.
+
+## Platform (F gives)
+
+- **Visitor and limits**: `clientKey(request)` from `src/lib/client-ip.ts` is the visitor's address as a limit key. `rateLimit({ key, limit, windowSeconds })` from
+  `src/lib/rate-limit.ts` counts one try and returns `{ allowed, remaining, retryAfterSeconds }`. Start keys with the action: `login:<address>`.
+- **Jobs** (D builds, F's systemd timers call): `POST /api/jobs/daily` once a day at 10:00 Milwaukee time and `POST /api/jobs/emails` every 5 minutes, both with
+  `Authorization: Bearer <JOBS_SECRET>` and no `Origin`. No or a wrong secret, or `JOBS_SECRET` not set: 404. Done: 200 with counts as JSON (no names or addresses, it goes
+  to the server log). Failed: 500. Both are safe to repeat and to run at the same time. `npm run jobs -- daily|emails` does the same from a shell.
+- **Scripts on the server**: every `scripts/*.ts` is bundled into the tools image as `scripts/<name>.mjs`. So read files relative to the working directory, not `import.meta`.
+- **Migrations**: the previous release must still run on the new schema, because a failed deploy goes back to the old image and never undoes a migration. Add first; drop or
+  rename one release later.
+- **Scripts in the browser**: every page gets a Content-Security-Policy with a fresh nonce. Next adds it to its own scripts. An inline `<script>` of ours needs
+  `nonce={(await headers()).get("x-nonce")}`. No inline `onclick`. A page that is built ahead of time has no nonce, so pages stay rendered per request, as the root layout says.
+  New outside hosts (frames, images) are added in `src/proxy.ts`.
