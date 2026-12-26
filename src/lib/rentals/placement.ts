@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Tx } from "@/db";
 import { boxes, cartLines, discCopies, queueItems, rentalOrderLines, rentalOrders, users } from "@/db/schema";
+import { readUnpaidMonth } from "@/lib/account/renewal";
 import { FORMAT_LABEL } from "@/lib/catalog/types";
 import { PRIORITY_SHIPPING_CENTS, type PostalAddress } from "@/lib/checkout/types";
 import { now } from "@/lib/clock";
@@ -15,6 +16,7 @@ import { readRentalState } from "./state";
 
 export type PlacementCode =
   | Extract<Placement, { ok: false }>["code"]
+  | "payment_due"
   | "no_discs"
   | "too_many_discs"
   | "same_disc_twice"
@@ -62,6 +64,9 @@ export async function placeOrderInBox(tx: Tx, request: OrderRequest): Promise<Pl
   const plan = state.subscription;
   if (plan?.cancelAtPeriodEnd && plan.periodEnd && plan.periodEnd <= at) {
     throw new PlacementError("no_plan", "Your plan has ended. Choose a plan to place an order.");
+  }
+  if (await readUnpaidMonth(request.memberId, tx)) {
+    throw new PlacementError("payment_due", "Your last monthly payment didn't go through. Pay it in My Account to place an order.");
   }
   const next = state.next;
   if (!next.ok) throw new PlacementError(next.code, next.message);

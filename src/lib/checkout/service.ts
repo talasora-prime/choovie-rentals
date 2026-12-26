@@ -10,6 +10,7 @@ import { isUuid } from "@/lib/queue/discs";
 import { lockMember } from "@/lib/rentals/lock";
 import { placeOrderInBox, PlacementError, type PlacementCode } from "@/lib/rentals/placement";
 import { loadBoxes, readRentalState, type BoxView, type RentalState } from "@/lib/rentals/state";
+import { cleanText } from "@/lib/text";
 import { NOTES_LIMIT, PRIORITY_SHIPPING_CENTS, SHIPPING, type PostalAddress, type ShippingService } from "./types";
 
 export type CheckoutInput = {
@@ -55,7 +56,7 @@ export async function placeOrder(member: Pick<SessionMember, "id" | "email">, in
       idempotencyKey: input.key,
       discIds: input.discIds,
       service,
-      billing: { ...snapshot(billing, member.email), ...(input.notes.trim() ? { orderNotes: input.notes.trim() } : {}) },
+      billing: { ...snapshot(billing, member.email), ...(cleanText(input.notes) ? { orderNotes: cleanText(input.notes) } : {}) },
       delivery: snapshot(shipping, member.email),
     });
     if (order.shippingCents !== expectedCents) throw new CartChanged("The price of Priority Mail for this box just changed. Check it and place the order again.");
