@@ -77,7 +77,7 @@ export function ContactForm({ initialResult = null }: { initialResult?: ContactR
         <div className="faq-trap" aria-hidden="true">
           <label>Leave this empty<input name={HONEYPOT} tabIndex={-1} autoComplete="off" /></label>
         </div>
-        <div><Button type="submit" busy={busy}>Send question</Button></div>
+        <div><Button type="submit" look="primary" busy={busy}>Send question</Button></div>
         <div role="status">{result ? <ResultNotice result={result} errors={errors} /> : null}</div>
       </form>
     </section>
