@@ -79,7 +79,7 @@ test("an order that takes the last copy is seen at once", async () => {
   const [other] = await db().select({ slug: titles.slug }).from(titles).innerJoin(discs, eq(discs.titleId, titles.id)).where(eq(discs.id, order[1]!));
   for (const id of order) await addToCart(ada, id);
   assert.equal((await seen(last!.slug, other!.slug)).inStock, true);
-  const placed = await placeOrder({ id: ada, email: "ada@example.com" }, { key: randomUUID(), discIds: order, service: "ground", shipping: ADDRESS, billing: null, notes: "", termsAccepted: true });
+  const placed = await placeOrder({ id: ada, email: "ada@example.com" }, { key: randomUUID(), discIds: order, service: "ground", shipping: ADDRESS, billing: null, notes: "", termsAccepted: true, shownCents: 0 });
   assert.ok(placed.ok);
   assert.deepEqual(await seen(last!.slug, other!.slug), { places: Array(5).fill(`${last!.name} 0`), total: order.length, inStock: false });
 });

@@ -3,7 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MOVIES } from "./nav";
-import { arrive, leave, travel } from "./travel";
+import { arrive, leave } from "./travel";
 
 /** Pages that are the same for everyone. Only these are fetched before the click: the queue and the account must never be a minute old. */
 const READ_ONLY = /^\/(product|product-type|search|faq)(\/|\?|$)/;
@@ -37,12 +37,12 @@ export function PageFlow() {
   const here = `${path}?${useSearchParams()}`;
   const [leaving, setLeaving] = useState("");
 
-  const lastPath = useRef(path);
+  const last = useRef(here);
   useLayoutEffect(() => {
-    if (lastPath.current === path) return;
-    lastPath.current = path;
-    if (!path.startsWith("/staff")) arrive();
-  }, [path]);
+    const from = last.current;
+    last.current = here;
+    if (from !== here) arrive(from.split("?")[0] !== path && !path.startsWith("/staff"));
+  }, [here, path]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -56,9 +56,9 @@ export function PageFlow() {
     };
     const onClick = (event: MouseEvent) => {
       const link = plain(event) ? ownLink(event) : null;
-      travel.back = false;
+      if (!link) return;
       leave(link);
-      if (link) setLeaving(`${location.pathname}?${new URLSearchParams(location.search)}`);
+      setLeaving(`${location.pathname}?${new URLSearchParams(location.search)}`);
     };
     // The browser kept the whole page while the visitor was on another site. The login, the queue and the stock may have changed since.
     const onReturn = (event: PageTransitionEvent) => { if (event.persisted) router.refresh(); };

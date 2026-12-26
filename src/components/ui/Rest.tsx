@@ -11,6 +11,6 @@ const never = () => () => {};
  */
 export function Rest({ children }: { children: ReactNode }) {
   const inHtml = useSyncExternalStore(never, () => false, () => true);
-  const all = useDeferredValue(true, inHtml || travel.back);
+  const all = useDeferredValue(true, inHtml || !travel.clicked);
   return all ? children : <span className="ui-rest" aria-hidden="true" />;
 }

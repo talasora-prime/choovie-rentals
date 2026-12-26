@@ -50,7 +50,6 @@
 html {
   background: var(--color-night);
   color: #fff;
-  scroll-behavior: smooth;
 }
 
 body {
@@ -78,6 +77,5 @@ header {
 /* Motion: the three times above and --ease-out, only opacity and transform. docs/DESIGN.md says what moves and why; the page change is in components/site/travel.ts. */
 /* Whoever asks their system for less motion gets none: pages, lists and dialogs are simply there. */
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
   *:not(.site-progress), ::before, ::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
 }
