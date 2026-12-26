@@ -1,142 +1,72 @@
-import { and, eq } from "drizzle-orm";
-import { db } from "@/db";
+import { asc, eq } from "drizzle-orm";
+import { db, type DbOrTx } from "@/db";
 import { addresses } from "@/db/schema";
+import { now } from "@/lib/clock";
+import { isState } from "./states";
 
 export type AddressKind = "billing" | "shipping";
+/** Choovie ships inside the United States only. */
+export type AddressInput = { kind: AddressKind; fullName: string; line1: string; line2: string; city: string; region: string; postalCode: string; country: "US"; phone: string };
+export type AddressRecord = Omit<AddressInput, "line2" | "country" | "phone"> & { id: string; line2: string | null; country: string; phone: string | null };
+export type AddressErrors = Partial<Record<keyof AddressInput, string>>;
+export type AddressCheck = { ok: true; value: AddressInput } | { ok: false; error: string; errors: AddressErrors };
 
-export type AddressRecord = {
-  id: string;
-  kind: AddressKind;
-  fullName: string;
-  line1: string;
-  line2: string | null;
-  city: string;
-  region: string;
-  postalCode: string;
-  country: string;
-  phone: string | null;
-};
+const text = (value: unknown) => (typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "");
 
-export type AddressInput = {
-  kind: AddressKind;
-  fullName: string;
-  line1: string;
-  line2: string;
-  city: string;
-  region: string;
-  postalCode: string;
-  country: string;
-  phone: string;
-};
-
-function text(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-export function parseAddress(body: unknown): { ok: true; value: AddressInput } | { ok: false; error: string } {
-  if (!body || typeof body !== "object") return { ok: false, error: "Enter the address." };
-  const record = body as Record<string, unknown>;
-  if ("userId" in record || "memberId" in record) return { ok: false, error: "The member is taken from the session." };
-  const kind = record.kind;
-  if (kind !== "billing" && kind !== "shipping") return { ok: false, error: "Choose billing or shipping." };
+/** One check for the account and the checkout. Every wrong field gets its own message. */
+export function parseAddress(input: unknown): AddressCheck {
+  const fields = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const errors: AddressErrors = {};
+  const kind = fields.kind === "billing" ? "billing" : "shipping";
+  if (fields.kind !== "billing" && fields.kind !== "shipping") errors.kind = "Choose the delivery or the billing address.";
   const value: AddressInput = {
     kind,
-    fullName: text(record.fullName),
-    line1: text(record.line1),
-    line2: text(record.line2),
-    city: text(record.city),
-    region: text(record.region),
-    postalCode: text(record.postalCode),
-    country: text(record.country) || "US",
-    phone: text(record.phone),
+    fullName: text(fields.fullName),
+    line1: text(fields.line1),
+    line2: text(fields.line2),
+    city: text(fields.city),
+    region: text(fields.region).toUpperCase(),
+    postalCode: text(fields.postalCode),
+    country: "US",
+    phone: text(fields.phone),
   };
-  if (!value.fullName || !value.line1 || !value.city || !value.region || !value.postalCode) {
-    return { ok: false, error: "Enter the name, street, city, state, and postal code." };
+  if (!value.fullName) errors.fullName = "Enter the name on the mailbox.";
+  if (!value.line1) errors.line1 = "Enter the street and house number.";
+  if (!value.city) errors.city = "Enter the city.";
+  if (!isState(value.region)) errors.region = "Choose a state.";
+  if (!/^\d{5}(-\d{4})?$/.test(value.postalCode)) errors.postalCode = "Enter a ZIP code with 5 digits, such as 53202.";
+  if (value.phone && !/^[+()\d .-]{7,20}$/.test(value.phone)) errors.phone = "Enter the phone number with area code, or leave it empty.";
+  for (const field of ["fullName", "line1", "line2", "city"] as const) {
+    if (value[field].length > 120) errors[field] = "Use at most 120 characters.";
   }
-  if ([value.fullName, value.line1, value.line2, value.city, value.region, value.postalCode, value.country, value.phone].some((field) => field.length > 120)) {
-    return { ok: false, error: "Use shorter address lines." };
-  }
-  return { ok: true, value };
+  const first = Object.values(errors)[0];
+  return first ? { ok: false, error: first, errors } : { ok: true, value };
 }
+
+const columns = {
+  id: addresses.id,
+  kind: addresses.kind,
+  fullName: addresses.fullName,
+  line1: addresses.line1,
+  line2: addresses.line2,
+  city: addresses.city,
+  region: addresses.region,
+  postalCode: addresses.postalCode,
+  country: addresses.country,
+  phone: addresses.phone,
+};
 
 export async function listAddresses(memberId: string): Promise<AddressRecord[]> {
-  return db()
-    .select({
-      id: addresses.id,
-      kind: addresses.kind,
-      fullName: addresses.fullName,
-      line1: addresses.line1,
-      line2: addresses.line2,
-      city: addresses.city,
-      region: addresses.region,
-      postalCode: addresses.postalCode,
-      country: addresses.country,
-      phone: addresses.phone,
-    })
-    .from(addresses)
-    .where(eq(addresses.userId, memberId));
+  return db().select(columns).from(addresses).where(eq(addresses.userId, memberId)).orderBy(asc(addresses.kind));
 }
 
-export async function saveAddress(memberId: string, input: AddressInput): Promise<AddressRecord> {
-  const existing = await db()
-    .select({ id: addresses.id })
-    .from(addresses)
-    .where(and(eq(addresses.userId, memberId), eq(addresses.kind, input.kind)))
-    .limit(1);
-  if (existing[0]) {
-    const [row] = await db()
-      .update(addresses)
-      .set({
-        fullName: input.fullName,
-        line1: input.line1,
-        line2: input.line2 || null,
-        city: input.city,
-        region: input.region,
-        postalCode: input.postalCode,
-        country: input.country,
-        phone: input.phone || null,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(addresses.id, existing[0].id), eq(addresses.userId, memberId)))
-      .returning({
-        id: addresses.id,
-        kind: addresses.kind,
-        fullName: addresses.fullName,
-        line1: addresses.line1,
-        line2: addresses.line2,
-        city: addresses.city,
-        region: addresses.region,
-        postalCode: addresses.postalCode,
-        country: addresses.country,
-        phone: addresses.phone,
-      });
-    return row;
-  }
-  const [row] = await db()
+/** One address of each kind. Saving again replaces it. */
+export async function saveAddress(memberId: string, input: AddressInput, database: DbOrTx = db()): Promise<AddressRecord> {
+  const values = { ...input, line2: input.line2 || null, phone: input.phone || null, updatedAt: now() };
+  const [row] = await database
     .insert(addresses)
-    .values({
-      userId: memberId,
-      kind: input.kind,
-      fullName: input.fullName,
-      line1: input.line1,
-      line2: input.line2 || null,
-      city: input.city,
-      region: input.region,
-      postalCode: input.postalCode,
-      country: input.country,
-      phone: input.phone || null,
-    })
-    .returning({
-      id: addresses.id,
-      kind: addresses.kind,
-      fullName: addresses.fullName,
-      line1: addresses.line1,
-      line2: addresses.line2,
-      city: addresses.city,
-      region: addresses.region,
-      postalCode: addresses.postalCode,
-      country: addresses.country,
-      phone: addresses.phone,
-    });
-  return row;
+    .values({ userId: memberId, ...values })
+    .onConflictDoUpdate({ target: [addresses.userId, addresses.kind], set: values })
+    .returning(columns);
+  return row!;
 }

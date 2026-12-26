@@ -15,5 +15,5 @@ export async function POST(request: Request) {
     return refuse("The signature was not accepted.", 400);
   }
   if (event.livemode) return refuse("Live payments are not accepted.", 400);
-  return Response.json(await receiveStripeEvent(event as unknown as StripeEvent));
+  return Response.json({ result: await receiveStripeEvent(event as unknown as StripeEvent) });
 }

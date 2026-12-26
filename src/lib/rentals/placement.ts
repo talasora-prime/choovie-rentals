@@ -5,16 +5,13 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Tx } from "@/db";
 import { boxes, cartLines, discCopies, queueItems, rentalOrderLines, rentalOrders, users } from "@/db/schema";
 import { FORMAT_LABEL } from "@/lib/catalog/types";
-import type { PostalAddress } from "@/lib/checkout/types";
+import { PRIORITY_SHIPPING_CENTS, type PostalAddress } from "@/lib/checkout/types";
 import { now } from "@/lib/clock";
 import { queueEmail } from "@/lib/outbox";
 import { discName, readDiscs, type DiscView } from "@/lib/queue/discs";
 import { lockMember } from "./lock";
 import { ORDERS_PER_BOX, type Placement } from "./rules";
 import { readRentalState } from "./state";
-
-/** Priority Mail is paid once per box, whichever of its orders asks first. */
-export const PRIORITY_BOX_CENTS = 499;
 
 export type PlacementCode =
   | Extract<Placement, { ok: false }>["code"]
@@ -177,7 +174,7 @@ async function openBox(tx: Tx, request: OrderRequest, planSlug: string, discsPer
     .insert(boxes)
     .values({ memberId: request.memberId, planSlug, ordersNeeded: ORDERS_PER_BOX, discsPerOrder, service: request.service, openedAt: at })
     .returning({ id: boxes.id, number: boxes.number, ordersNeeded: boxes.ordersNeeded });
-  return { ...box!, shippingCents: request.service === "priority" ? PRIORITY_BOX_CENTS : 0 };
+  return { ...box!, shippingCents: request.service === "priority" ? PRIORITY_SHIPPING_CENTS : 0 };
 }
 
 /** The second order completes the box. Asking for Priority costs nothing when the first order already paid for it. */
@@ -193,7 +190,7 @@ async function joinBox(tx: Tx, boxId: string, slot: number, service: OrderReques
       .set({ ...(full ? { status: "ready", readyAt: at } : {}), ...(upgrade ? { service: "priority" } : {}) })
       .where(eq(boxes.id, boxId));
   }
-  return { id: box.id, number: box.number, ordersNeeded: box.ordersNeeded, shippingCents: upgrade ? PRIORITY_BOX_CENTS : 0 };
+  return { id: box.id, number: box.number, ordersNeeded: box.ordersNeeded, shippingCents: upgrade ? PRIORITY_SHIPPING_CENTS : 0 };
 }
 
 /** Ordered discs leave the cart and the queue. The rest of the queue closes up. */

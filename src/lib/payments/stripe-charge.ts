@@ -52,7 +52,7 @@ export const stripeCards: CardGateway = {
         amount: charge.amountCents,
         currency: "usd",
         customer: card.customer,
-        payment_method_types: ["card"],
+        allowed_payment_method_types: ["card"],
         description: charge.description,
         metadata: { ...charge.details, memberId: charge.memberId, purpose: charge.purpose, key: charge.idempotencyKey },
       },
