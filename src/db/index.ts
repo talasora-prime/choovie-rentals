@@ -4,6 +4,10 @@ import * as schema from "./schema";
 
 type Database = ReturnType<typeof drizzle<typeof schema>>;
 
+/** The database or an open transaction. Inside a transaction, always pass `tx` on: db() would take a second connection. */
+export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+export type DbOrTx = Database | Tx;
+
 let client: Database | null = null;
 let sqlClient: ReturnType<typeof postgres> | null = null;
 
@@ -12,7 +16,7 @@ export function db() {
   if (!client || !sqlClient) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env.");
-    sqlClient = postgres(url, { max: 1 });
+    sqlClient = postgres(url, { max: Number(process.env.DATABASE_POOL) || 10 });
     client = drizzle(sqlClient, { schema });
   }
   return client;
