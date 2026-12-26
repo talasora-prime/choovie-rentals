@@ -75,6 +75,7 @@ test("member A cannot see or change anything of member B", async () => {
   assert.equal((await makeDefaultCard(a.id, card!.id)).ok, false);
   assert.equal((await removeCard(a.id, card!.id)).ok, false);
   await db().update(users).set({ stripeCustomerId: "cus_a" }).where(eq(users.id, a.id));
+  process.env.PAYMENTS_MODE = "stripe";
   process.env.STRIPE_SECRET_KEY = FAKE_KEY;
   const ofB = async () => ({ livemode: false, status: "succeeded", customer: "cus_b", payment_method: { id: "pm_x", card: { brand: "visa", last4: "1", exp_month: 1, exp_year: 2031 } } }) as never;
   assert.equal((await saveCard(a.id, "seti_123", ofB)).ok, false);
@@ -82,6 +83,7 @@ test("member A cannot see or change anything of member B", async () => {
 });
 
 test("Stripe events: no, wrong, old and live signatures are refused; a good one is taken once", async () => {
+  process.env.PAYMENTS_MODE = "stripe";
   process.env.STRIPE_SECRET_KEY = FAKE_KEY;
   const secret = process.env.STRIPE_WEBHOOK_SECRET = "whsec_review_only";
   const payload = (live = false) => JSON.stringify({ id: "evt_1", object: "event", livemode: live, type: "payment_intent.succeeded", data: { object: { id: "pi_unknown" } } });

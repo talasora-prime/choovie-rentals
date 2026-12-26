@@ -49,5 +49,10 @@ DNS: delete the choovie record. VM 216: restore the saved file and reload. App: 
 
 ## It is a preview, not the shop
 
+`PAYMENTS_MODE=stripe` with a test key takes sandbox payments. `make-env.sh` adds the line to an existing `.env`; without it the app does the same.
+A missing, mistyped or live key turns payments off: nobody can start a plan, `/api/health` says `"payments":"off"` and `"status":"degraded"`,
+and the first lines of the app log say why, without the key. `PAYMENTS_MODE=preview` (recorded, no money moves) is for workstations and CI.
+In a production build it is refused as soon as any Stripe key is set.
+
 `noindex` header and robots rule, a small "Preview: no real orders or payments" line, Stripe **test** keys only, and no email to
 real customers or to Choovie. Going live on Choovie's own domain is a separate decision.

@@ -72,14 +72,16 @@ export class FakeCards implements CardGateway {
   }
 }
 
-/** Every test file calls this first: no keys, so the preview gateway, whatever the developer's .env says. */
+/** Every test file calls this first: the preview gateway and no keys, whatever the developer's .env says. */
 export function usePreviewGateway(): void {
   for (const key of KEYS) delete process.env[key];
+  process.env.PAYMENTS_MODE = "preview";
   setCardGateway(null);
 }
 
 export function useFakeCards(): FakeCards {
   const cards = new FakeCards();
+  process.env.PAYMENTS_MODE = "stripe";
   process.env.STRIPE_SECRET_KEY = "sk_test_notarealkey0000";
   setCardGateway(cards);
   return cards;

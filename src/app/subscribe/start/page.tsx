@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccountStep } from "@/components/plans/AccountStep";
 import { PayForm } from "@/components/plans/PayForm";
@@ -26,7 +27,7 @@ export default async function StartPage({ searchParams }: { searchParams: Query 
   if (live) redirect(live.plan.slug === plan.slug ? "/subscribe" : changeHref(plan.slug));
 
   const [quote, discs, cards] = await Promise.all([
-    quotePlan(plan, code, member?.id ?? null),
+    quotePlan(plan, code, member?.id ?? null, await headers()),
     shelf({ section: "movies", sort: "popular", limit: plan.discsPerMonth }),
     member ? listCards(member.id) : [],
   ]);

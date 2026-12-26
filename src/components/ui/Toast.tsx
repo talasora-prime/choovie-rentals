@@ -5,9 +5,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 export type ToastMessage = { text: ReactNode; tone?: "plain" | "bad"; action?: { label: string; run: () => void } };
 type Item = ToastMessage & { id: number };
 
-const ToastContext = createContext<(message: ToastMessage) => void>(() => {});
+const ToastContext = createContext<(message: ToastMessage | null) => void>(() => {});
 
-/** `const toast = useToast(); toast({ text: "Made is in your queue", action: { label: "Undo", run } })` */
+/** `const toast = useToast(); toast({ text: "Made is in your queue", action: { label: "Undo", run } })`. `toast(null)` takes the message away. */
 export const useToast = () => useContext(ToastContext);
 
 /** One message at a time, bottom of the screen, 6 seconds, stays while the pointer or focus is on it. */
@@ -15,9 +15,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [item, setItem] = useState<Item | null>(null);
   const [held, setHeld] = useState(false);
   const next = useRef(1);
-  const show = useCallback((message: ToastMessage) => {
+  const show = useCallback((message: ToastMessage | null) => {
     setHeld(false);
-    setItem({ ...message, id: next.current++ });
+    setItem(message && { ...message, id: next.current++ });
   }, []);
   useEffect(() => {
     if (!item || held) return;

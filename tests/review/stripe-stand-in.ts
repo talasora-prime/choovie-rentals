@@ -5,6 +5,7 @@ export const FAKE_KEY = `sk_test_${"x".repeat(24)}`; // not a real key
 type Intent = { id: string; key: string; memberId: string; cents: number; details: Record<string, string>; state: "unpaid" | "paid" | "cancelled" | "confirm"; refunded: boolean };
 
 export function stripeStandIn() {
+  process.env.PAYMENTS_MODE = "stripe";
   process.env.STRIPE_SECRET_KEY = FAKE_KEY;
   const intents = new Map<string, Intent>();
   const byKey = new Map<string, string>();
@@ -48,4 +49,5 @@ export function stripeStandIn() {
   setCardGateway(gateway);
   return stand;
 }
-export function stripeGone() { setCardGateway(null); delete process.env.STRIPE_SECRET_KEY; }
+/** Back to the preview gateway. */
+export function stripeGone() { setCardGateway(null); delete process.env.STRIPE_SECRET_KEY; process.env.PAYMENTS_MODE = "preview"; }
