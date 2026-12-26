@@ -1,4 +1,4 @@
-// What staff do with a box: accept a single order, pack by scanning, ship, deliver, record the return, check discs in.
+// What staff do with a box: accept or decline a single order, pack by scanning, ship, deliver, record the return, check discs in.
 // Every step is one transaction that locks the box first. Repeating a scan changes nothing and says so.
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
@@ -11,6 +11,7 @@ import { discName } from "@/lib/queue/disc-view";
 import { labelOf } from "@/lib/queue/discs";
 import { dayText } from "@/lib/staff/format";
 import { boxItems, change, closeBoxIfDone, emailDiscs, emailOf, freeCopies, holdersOf, isId, lockBox, Refused, replacementsDue, setCopyStatus, type Actor, type Box, type BoxItem, type Database, type Done, type No } from "@/lib/staff/box-tx";
+import { returnsOf } from "./arrivals";
 import { normalizeDiscCode } from "./codes";
 import { openReplacementFees, proposeDamageFee, waiveForReturn } from "./fees";
 import { lockMember } from "./lock";
@@ -45,6 +46,28 @@ export async function acceptSingleOrder(actor: Actor, input: { boxId: string; no
   });
 }
 
+/** No to "ship order 1 alone". The member reads the reason in an email, and may ask again. */
+export async function declineSingleOrder(actor: Actor, input: { boxId: string; reason: string }, database: Database = db()): Promise<Done | No> {
+  const [found] = isId(input.boxId) ? await database.select({ memberId: boxes.memberId }).from(boxes).where(eq(boxes.id, input.boxId)) : [];
+  if (!found) return { ok: false, message: "This box does not exist." };
+  return change(database, async (tx) => {
+    const at = now();
+    await lockMember(tx, found.memberId);
+    const box = await lockBox(tx, input.boxId);
+    if (box.status !== "open") throw new Refused(`Box ${box.number} is not waiting for a second order any more.`);
+    if (!box.singleRequestedAt) return { ok: true, repeat: true, message: "No request waits for an answer." };
+    const reason = input.reason.trim().slice(0, 300);
+    if (!reason) throw new Refused("Write a short reason. The member reads it.");
+    await tx.update(boxes).set({ singleRequestedAt: null }).where(eq(boxes.id, box.id));
+    await queueEmail(tx, {
+      kind: "single_declined", to: await emailOf(tx, box.memberId), memberId: box.memberId, at,
+      dedupeKey: `single_declined:${box.id}:${box.singleRequestedAt.toISOString()}`, data: { boxNumber: box.number, reason },
+    });
+    await audit(tx, { actorId: actor.id, action: "box.single_declined", entity: "box", entityId: box.id, data: { box: box.number, note: reason } });
+    return { ok: true, message: `The member gets an email with your reason. Box ${box.number} waits for order 2.` };
+  });
+}
+
 const COPY_PROBLEM: Record<Exclude<CopyStatus, "available">, string> = {
   reserved: "is promised to another order",
   out: "is out with a member",
@@ -73,7 +96,7 @@ async function copyByCode(tx: Tx, typed: string) {
 export type PackResult = Done & { packed: number; total: number; complete: boolean };
 
 /** What is still to scan. A replacement with no copy on the shelf waits for a later box. */
-async function packProgress(tx: Tx, box: Box) {
+export async function packProgress(tx: Tx, box: Box) {
   const items = await boxItems(tx, box.id);
   const waiting = (await replacementsDue(tx, box.memberId)).filter((due) => due.available > 0);
   const packed = items.filter((item) => item.packed).length;
@@ -134,7 +157,7 @@ export function packScan(actor: Actor, input: { boxId: string; code: string }, d
   });
 }
 
-async function finish(tx: Tx, actor: Actor, box: Box, at: Date, data: Record<string, unknown> = {}): Promise<void> {
+export async function finish(tx: Tx, actor: Actor, box: Box, at: Date, data: Record<string, unknown> = {}): Promise<void> {
   await tx.update(boxes).set({ status: "packed", packedAt: at }).where(eq(boxes.id, box.id));
   await audit(tx, { actorId: actor.id, action: "box.packed", entity: "box", entityId: box.id, data: { box: box.number, ...data } });
 }
@@ -256,41 +279,69 @@ export function markDelivered(actor: Actor, input: { boxId: string; day?: string
     const at = now();
     const box = await lockBox(tx, input.boxId);
     if (box.deliveredAt) return { ok: true, repeat: true, message: `Box ${box.number} was delivered on ${dayText(box.deliveredAt)}.` };
-    if (box.status !== "shipped") throw new Refused(`Box ${box.number} is ${box.status}, so it cannot be delivered.`);
+    // A box can come back before anybody marked it as delivered. The day still counts for the discs that are missing from it.
+    if (box.status !== "shipped" && box.status !== "returning") throw new Refused(`Box ${box.number} is ${box.status}, so it cannot be delivered.`);
     const deliveredAt = momentOfDay(input.day, box.shippedAt!, at, "delivery day");
-    await tx.update(boxes).set({ status: "delivered", deliveredAt }).where(eq(boxes.id, box.id));
+    if (box.returnScannedAt && shopDay(deliveredAt) > shopDay(box.returnScannedAt)) throw new Refused(`The delivery day cannot be after the return, ${dayText(box.returnScannedAt)}.`);
+    await tx.update(boxes).set({ status: box.status === "shipped" ? "delivered" : box.status, deliveredAt }).where(eq(boxes.id, box.id));
     await audit(tx, { actorId: actor.id, action: "box.delivered", entity: "box", entityId: box.id, data: { box: box.number, day: shopDay(deliveredAt) } });
-    const { dueDay } = returnView({ ...box, deliveredAt }, at);
+    const { dueDay } = returnView({ ...box, deliveredAt, lastArrivalAt: null }, at);
     return { ok: true, message: `Box ${box.number} is delivered.${dueDay ? ` The return date is ${dayText(dueDay)}.` : " No return date: it shipped before 2027."}` };
   });
 }
 
-/** USPS scanned the return package. Ends the shipping pause and waives fees that were not charged yet. */
+export type DeliveredResult = { ok: boolean; message: string; done: number };
+
+/** Boxes that USPS delivered on the same day. Each one is its own change, so one that cannot be marked never holds back the others. */
+export async function markManyDelivered(actor: Actor, input: { boxIds: string[]; day?: string }, database: Database = db()): Promise<DeliveredResult> {
+  const ids = [...new Set(input.boxIds)].slice(0, 100);
+  if (ids.length === 0) return { ok: false, message: "Tick the boxes that arrived.", done: 0 };
+  const problems = new Set<string>();
+  let done = 0;
+  for (const boxId of ids) {
+    const result = await markDelivered(actor, { boxId, day: input.day }, database);
+    if (result.ok && !result.repeat) done += 1;
+    else {
+      const [box] = isId(boxId) ? await database.select({ number: boxes.number }).from(boxes).where(eq(boxes.id, boxId)) : [];
+      problems.add(result.ok || !box ? result.message : `Box ${box.number}: ${result.message}`);
+    }
+  }
+  const said = done ? `${done} ${done === 1 ? "box is" : "boxes are"} delivered.` : "No box was changed.";
+  return { ok: problems.size === 0, message: [said, ...problems].join(" "), done };
+}
+
+/**
+ * USPS scanned the return package. Ends the shipping pause and waives fees that were not charged yet.
+ * Also for a second package, with discs that were missing from the first one.
+ */
 export function returnScanned(actor: Actor, input: { boxId: string; day?: string; tracking?: string }, database: Database = db()): Promise<Done | No> {
   return change(database, async (tx) => {
     const at = now();
     const box = await lockBox(tx, input.boxId);
-    if (box.returnScannedAt) return { ok: true, repeat: true, message: `The return of box ${box.number} was scanned on ${dayText(box.returnScannedAt)}.` };
-    if (box.status !== "shipped" && box.status !== "delivered") throw new Refused(`Box ${box.number} is ${box.status}, so there is no return to scan.`);
+    const { partlyBack, lastArrivalAt } = await returnsOf(tx, box, at);
+    if (box.returnScannedAt && !partlyBack) return { ok: true, repeat: true, message: `The return of box ${box.number} was scanned on ${dayText(box.returnScannedAt)}.` };
+    if (!partlyBack && box.status !== "shipped" && box.status !== "delivered") throw new Refused(`Box ${box.number} is ${box.status}, so there is no return to scan.`);
     const typed = input.tracking?.trim();
     const tracking = typed ? normalizeTracking(typed) : null;
     if (typed && !tracking) throw new Refused(BAD_TRACKING);
-    const scannedAt = momentOfDay(input.day, box.deliveredAt ?? box.shippedAt!, at, "scan day");
+    const scanned = momentOfDay(input.day, partlyBack ? lastArrivalAt! : (box.deliveredAt ?? box.shippedAt!), at, "scan day");
+    // On the day of the last check-in, the second package still comes after it.
+    const scannedAt = partlyBack && scanned <= lastArrivalAt! ? new Date(lastArrivalAt!.getTime() + 1) : scanned;
     await tx.update(boxes).set({ status: "returning", returnScannedAt: scannedAt, returnTrackingNumber: tracking ?? box.returnTrackingNumber }).where(eq(boxes.id, box.id));
     const waived = await waiveForReturn(tx, box, "USPS scanned the return before the charge");
     await audit(tx, { actorId: actor.id, action: "box.return_scanned", entity: "box", entityId: box.id, data: { box: box.number, day: shopDay(scannedAt), waived } });
-    return { ok: true, message: `Box ${box.number} is on its way back.${waived ? ` ${waived} uncharged ${waived === 1 ? "fee" : "fees"} waived.` : ""}` };
+    return { ok: true, message: `${partlyBack ? `The rest of box ${box.number}` : `Box ${box.number}`} is on its way back.${waived ? ` ${waived} uncharged ${waived === 1 ? "fee" : "fees"} waived.` : ""}` };
   });
 }
 
-/** After day 28 the member gets a new return label. Staff make it and note its number here. */
+/** After day 28 the member gets a new return label. Staff make it and note its number here. For missing discs there is no fee by itself. */
 export function recordNewLabel(actor: Actor, input: { boxId: string; tracking: string }, database: Database = db()): Promise<Done | No> {
   return change(database, async (tx) => {
     const box = await lockBox(tx, input.boxId);
     const tracking = normalizeTracking(input.tracking);
     if (!tracking) throw new Refused(BAD_TRACKING);
     if (box.returnTrackingNumber === tracking) return { ok: true, repeat: true, message: "This label is already noted." };
-    if (box.status !== "delivered") throw new Refused("A new return label is only for a box that is with the member.");
+    if (box.status !== "delivered" && !(await returnsOf(tx, box, now())).partlyBack) throw new Refused("A new return label is only for a box that is with the member.");
     await tx.update(boxes).set({ returnTrackingNumber: tracking }).where(eq(boxes.id, box.id));
     await audit(tx, { actorId: actor.id, action: "box.new_label", entity: "box", entityId: box.id, data: { box: box.number, tracking } });
     return { ok: true, message: `New return label noted for box ${box.number}.` };
@@ -399,7 +450,8 @@ export function chargeMissingDiscs(actor: Actor, boxId: string, database: Databa
   return change(database, async (tx) => {
     const at = now();
     const box = await lockBox(tx, boxId);
-    const { hasWindow, daysOut } = returnView(box, at);
+    const { hasWindow, daysOut, partlyBack } = await returnsOf(tx, box, at);
+    if (partlyBack) throw new Refused(`Some discs of box ${box.number} are back. From day ${PURCHASE_DAY}, decide about each missing one on the Fees page.`);
     if (box.status !== "returning" || !hasWindow || (daysOut ?? 0) < PURCHASE_DAY) {
       throw new Refused(`Missing discs can be charged from day ${PURCHASE_DAY} after delivery, when the return was scanned but did not arrive.`);
     }

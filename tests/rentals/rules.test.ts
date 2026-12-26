@@ -37,7 +37,7 @@ test("no plan and a paused plan cannot order", () => {
 });
 
 // Delivered 10 February 2027 at 11 p.m. in Milwaukee, which is already 11 February in UTC.
-const facts = { shippedAt: new Date("2027-02-06T18:00:00Z"), deliveredAt: new Date("2027-02-11T05:00:00Z"), returnScannedAt: null, closedAt: null };
+const facts = { shippedAt: new Date("2027-02-06T18:00:00Z"), deliveredAt: new Date("2027-02-11T05:00:00Z"), returnScannedAt: null, lastArrivalAt: null, closedAt: null };
 const onDay = (day: number, over = {}) => returnView({ ...facts, ...over }, new Date(Date.parse("2027-02-10T18:00:00Z") + day * 86_400_000));
 
 test("the return window counts Milwaukee days from delivery: 16, 21, 28, 60", () => {
@@ -55,6 +55,16 @@ test("a USPS scan of the return ends the pause, and orders shipped in 2026 have 
   assert.equal(old.hasWindow, false);
   assert.equal(old.stage, "none");
   assert.equal(old.dueDay, null);
+});
+
+test("discs missing from a return go through the same days, without the label fee, until a second package is scanned", () => {
+  const first = new Date("2027-02-20T18:00:00Z");
+  const partly = { returnScannedAt: first, lastArrivalAt: first };
+  const stages = [15, 16, 21, 22, 28, 59, 60].map((day) => onDay(day, partly).stage);
+  assert.deepEqual(stages, ["out", "remind", "remind", "overdue", "overdue", "overdue", "purchase"]);
+  assert.deepEqual([onDay(21, partly).pausesShipping, onDay(22, partly).pausesShipping, onDay(22, partly).partlyBack], [false, true, true]);
+  assert.equal(onDay(30, { ...partly, returnScannedAt: new Date(first.getTime() + 1) }).stage, "coming_back");
+  assert.deepEqual([onDay(30, { ...partly, closedAt: first }).stage, onDay(30, { ...partly, closedAt: first }).partlyBack], ["done", false]);
 });
 
 test("a box cannot skip steps", () => {

@@ -2,18 +2,23 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { ActionForm } from "@/components/staff/ActionForm";
 import { BOX_STATE, emailName, EMAIL_STATE, FEE_STATE, PAYMENT_STATE, PLAN_STATE } from "@/components/staff/logs/words";
 import { Facts, StaffHead, Status, Table } from "@/components/staff/parts";
 import "@/components/staff/titles/titles.css";
+import { TextField } from "@/components/ui/Field";
 import { FormatMark } from "@/components/ui/FormatMark";
 import { Notice } from "@/components/ui/Notice";
+import { now } from "@/lib/clock";
 import { dollars } from "@/lib/plans";
 import { readQueue } from "@/lib/queue/queue";
 import type { BoxStatus } from "@/lib/rentals/types";
 import { requireStaff } from "@/lib/staff/access";
 import { dayText } from "@/lib/staff/format";
 import { memberNotes } from "@/lib/staff/members";
+import { NOTE_LIMIT, readPaymentNotes } from "@/lib/staff/payment-notes";
 import { readMember } from "@/lib/staff/people";
+import { paymentNoteAction } from "../../_actions/office";
 
 export const metadata: Metadata = { title: "Member" };
 
@@ -27,7 +32,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
   await requireStaff();
   const member = await readMember((await params).id);
   if (!member) notFound();
-  const queue = await readQueue(member.id);
+  const [queue, paid] = await Promise.all([readQueue(member.id), readPaymentNotes(member.payments.map((payment) => payment.id))]);
   const { subscription, live, ordersUsed, next } = member.rentals;
   const notes = memberNotes(member);
   const plan = subscription ? PLAN_STATE[subscription.status] : null;
@@ -47,13 +52,13 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           <Part title="Boxes" empty={member.boxes.length ? null : "No boxes yet."}>
             <Table label="Boxes" head={["Box", "State", { text: "Discs", className: "st-wide" }, "Return by"]}>
               {member.boxes.map((box) => {
-                const now = live.find((one) => one.number === box.number);
+                const current = live.find((one) => one.number === box.number);
                 return (
                   <tr key={box.number} className="cat-row">
                     <td><Link className="st-link" href={`/staff/boxes/${box.number}`} prefetch={false}>{box.number}</Link></td>
-                    <td><Status tone={now?.returns.pausesShipping ? "bad" : now ? "good" : "plain"}>{BOX_STATE[box.status as BoxStatus]}</Status></td>
-                    <td className="st-wide st-num">{now ? now.orders.reduce((sum, order) => sum + order.discs.length, 0) : <span className="st-dim">Opened {dayText(box.openedAt)}</span>}</td>
-                    <td>{now?.returns.dueDay && now.status === "delivered" ? dayText(now.returns.dueDay) : <span className="st-dim">{box.closedAt ? `Closed ${dayText(box.closedAt)}` : "None yet"}</span>}</td>
+                    <td><Status tone={current?.returns.pausesShipping ? "bad" : current ? "good" : "plain"}>{current?.returns.partlyBack ? "Discs missing" : BOX_STATE[box.status as BoxStatus]}</Status></td>
+                    <td className="st-wide st-num">{current ? current.orders.reduce((sum, order) => sum + order.discs.length, 0) : <span className="st-dim">Opened {dayText(box.openedAt)}</span>}</td>
+                    <td>{current?.returns.dueDay && (current.status === "delivered" || current.returns.partlyBack) ? dayText(current.returns.dueDay) : <span className="st-dim">{box.closedAt ? `Closed ${dayText(box.closedAt)}` : "None yet"}</span>}</td>
                   </tr>
                 );
               })}
@@ -79,12 +84,23 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
             </Table>
           </Part>
           <Part title="Payments" empty={member.payments.length ? null : "No payments."}>
+            <p className="st-dim">Refunds are made in the Stripe Dashboard, not here. Write each one on its payment, so the next person sees it.</p>
             <Table label="Payments" head={["For", "Amount", "State", { text: "Day", className: "st-wide" }]}>
               {member.payments.map((payment) => {
                 const state = PAYMENT_STATE[payment.status] ?? { label: payment.status, tone: "plain" as const };
                 return (
                   <tr key={payment.id}>
-                    <td>{payment.description}{payment.gateway === "preview" ? <span className="st-dim"> (preview, no money moved)</span> : null}</td>
+                    <td>{payment.description}{payment.gateway === "preview" ? <span className="st-dim"> (preview, no money moved)</span> : null}
+                      {paid.get(payment.id)?.map((entry) => <p key={entry.id}>{entry.note} <span className="st-dim">{entry.who ?? "Someone who left"}, {dayText(entry.at)}</span></p>)}
+                      {payment.status === "started" ? null : (
+                        <details className="st-more">
+                          <summary>Add a note</summary>
+                          <ActionForm action={paymentNoteAction} values={{ paymentId: payment.id }} button="Save note">
+                            <TextField label="What was done?" name="note" placeholder={`Refunded in Stripe on ${dayText(now())}`} autoComplete="off" maxLength={NOTE_LIMIT} required />
+                          </ActionForm>
+                        </details>
+                      )}
+                    </td>
                     <td className="st-num">{dollars(payment.amountCents)}</td><td><Status tone={state.tone}>{state.label}</Status></td><td className="st-wide st-dim">{dayText(payment.createdAt)}</td>
                   </tr>
                 );

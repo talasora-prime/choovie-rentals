@@ -77,7 +77,10 @@ test("one disc comes back and one does not: the job never charges the missing on
   await runOn(28);
   assert.ok((await checkInDisc(staff, { code: box.lines[0]!.code, condition: "ok" })).ok);
   for (const day of [29, 60, 61, 90]) assert.equal((await runOn(day)).charged, 0);
-  assert.equal((await feesOf(member.id)).every((one) => one.status === "waived"), true);
+  // The label fee ended with the return. The missing disc waits for a person: no notice, no money.
+  assert.deepEqual((await feesOf(member.id)).map((one) => [one.kind, one.status]), [["label", "waived"], ["replacement", "pending"]]);
+  assert.equal((await mailsOf(member.id, "purchase_notice")).length, 0);
+  assert.deepEqual(await paymentsOf(member.id), []);
   assert.equal((await readBox(box.id)).status, "returning");
 });
 

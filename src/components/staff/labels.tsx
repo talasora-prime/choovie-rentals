@@ -11,6 +11,7 @@ const BOX: Record<string, [Tone, string]> = {
 
 /** Where a box is. A box past its return date says that instead of "Delivered". */
 export function BoxStatus({ status, returns }: { status: string; returns?: ReturnView }) {
+  if (returns?.partlyBack) return <Status tone={returns.pausesShipping ? "bad" : "warn"}>{returns.pausesShipping ? `Day ${returns.daysOut}, discs missing` : "Discs missing"}</Status>;
   if (status === "delivered" && returns?.pausesShipping) return <Status tone="bad">{`Day ${returns.daysOut}, overdue`}</Status>;
   const [tone, words] = BOX[status] ?? ["plain", status];
   return <Status tone={tone}>{words}</Status>;
@@ -29,7 +30,7 @@ export const FeeState = ({ status }: { status: FeeStatus }) => <Status tone={FEE
 export const SERVICE: Record<string, string> = { ground: "USPS Ground Advantage", priority: "USPS Priority Mail" };
 
 const DONE: Record<string, string> = {
-  "box.single_accepted": "Set to ship with one order", "box.disc_packed": "Disc packed", "box.packed": "Box packed", "box.unpacked": "Box unpacked", "box.shipped": "Shipped",
+  "box.single_accepted": "Set to ship with one order", "box.single_declined": "Said no to one order alone", "box.copy_missing": "Copy is missing", "box.disc_left_out": "Disc left out of the box", "box.disc_packed": "Disc packed", "box.reminded": "Return reminder sent", "box.overdue": "Return date passed", "box.packed": "Box packed", "box.unpacked": "Box unpacked", "box.shipped": "Shipped",
   "box.tracking_corrected": "Tracking number corrected", "box.delivered": "Delivered", "box.new_label": "New return label noted", "box.return_scanned": "Return scanned by USPS",
   "box.closed": "Box closed", "box.single_requested": "The member asked to ship one order alone", "box.order_cancelled": "Order cancelled", "box.cancelled": "Box cancelled", "disc.checked_in": "Disc checked in", "disc.issue_reported": "Damage reported by the member",
 };

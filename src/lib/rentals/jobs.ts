@@ -99,6 +99,8 @@ export async function plansToRenew(at: Date, database: Database = db()): Promise
 export type DailyCounts = {
   plansEnded: number; plansRenewed: number; renewalsFailed: number;
   reminders: number; overdue: number; labelFees: number; purchases: number;
+  /** Boxes with discs missing since day 60. Staff decide about those fees. */
+  toDecide: number;
   charged: number; chargesFailed: number; waived: number;
   /** Payments without an answer. The next run asks again with the same key. */
   unanswered: number;
@@ -114,7 +116,7 @@ export async function runDaily(actor: Actor = { id: null }, database: Database =
   const result = await oneAtATime("choovie:daily", async () => {
     const at = now();
     const runId = await startRun("daily", at, database);
-    const n: DailyCounts = { plansEnded: 0, plansRenewed: 0, renewalsFailed: 0, reminders: 0, overdue: 0, labelFees: 0, purchases: 0, charged: 0, chargesFailed: 0, waived: 0, unanswered: 0, paymentsApplied: 0, paymentsRefunded: 0, paymentsDropped: 0, emails: null, errors: 0 };
+    const n: DailyCounts = { plansEnded: 0, plansRenewed: 0, renewalsFailed: 0, reminders: 0, overdue: 0, labelFees: 0, purchases: 0, toDecide: 0, charged: 0, chargesFailed: 0, waived: 0, unanswered: 0, paymentsApplied: 0, paymentsRefunded: 0, paymentsDropped: 0, emails: null, errors: 0 };
     if (actor.id) await audit(database, { actorId: actor.id, action: "job.started", entity: "job", entityId: "daily" });
     const step = async (what: string, work: () => Promise<void>) => {
       try {
@@ -149,6 +151,7 @@ export async function runDaily(actor: Actor = { id: null }, database: Database =
       if (rule === "overdue") n.overdue += 1;
       if (rule === "label_fee") n.labelFees += 1;
       if (rule === "purchase") n.purchases += 1;
+      if (rule === "to_decide") n.toDecide += 1;
     });
     await each("fee", await dueFees(at, database), async (id) => {
       const outcome = await chargeFee({ id: null }, id, false, database);

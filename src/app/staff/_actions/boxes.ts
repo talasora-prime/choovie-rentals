@@ -1,7 +1,8 @@
 "use server";
 
-import { acceptSingleOrder, chargeMissingDiscs, checkInDisc, correctTracking, finishWithoutReplacements, markDelivered, packScan, recordNewLabel, reportIssue, returnScanned, shipBox, unpackBox, type CheckInCondition } from "@/lib/rentals/fulfilment";
+import { acceptSingleOrder, chargeMissingDiscs, checkInDisc, correctTracking, declineSingleOrder, finishWithoutReplacements, markDelivered, markManyDelivered, packScan, recordNewLabel, reportIssue, returnScanned, shipBox, unpackBox, type CheckInCondition } from "@/lib/rentals/fulfilment";
 import { cancelBeforeShipping } from "@/lib/rentals/cancel";
+import { copyMissing, shipWithoutDisc } from "@/lib/rentals/left-out";
 import { refreshPage } from "@/lib/staff/access";
 import { text, type AnswerLink, type FormAnswer } from "@/lib/staff/form";
 import { staffAction } from "@/lib/staff/guard";
@@ -46,6 +47,24 @@ export async function acceptSingleAction(_: FormAnswer, form: FormData): Promise
   return shown(await acceptSingleOrder(staff, { boxId: text(form, "boxId"), note: text(form, "note") }));
 }
 
+export async function declineSingleAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
+  return shown(await declineSingleOrder(staff, { boxId: text(form, "boxId"), reason: text(form, "reason") }));
+}
+
+export async function copyMissingAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
+  return shown(await copyMissing(staff, { boxId: text(form, "boxId"), lineId: text(form, "lineId"), code: text(form, "code") }));
+}
+
+export async function shipWithoutAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
+  return shown(await shipWithoutDisc(staff, { boxId: text(form, "boxId"), lineId: text(form, "lineId"), reason: text(form, "reason") }));
+}
+
 export async function finishPackingAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
   const { staff, ended } = await staffAction();
   if (ended) return ended;
@@ -74,6 +93,15 @@ export async function deliveredAction(_: FormAnswer, form: FormData): Promise<Fo
   const { staff, ended } = await staffAction();
   if (ended) return ended;
   return shown(await markDelivered(staff, { boxId: text(form, "boxId"), day: text(form, "day") }));
+}
+
+/** The field "box" holds the id of every ticked box. */
+export async function manyDeliveredAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
+  const { ok, message, done } = await markManyDelivered(staff, { boxIds: form.getAll("box").map(String), day: text(form, "day") });
+  if (done) refreshPage();
+  return { ok, message };
 }
 
 export async function returnScannedAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {

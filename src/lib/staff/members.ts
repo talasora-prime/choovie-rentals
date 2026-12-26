@@ -1,17 +1,18 @@
 // What asks for attention on a member's page, and which members wait for a return. The lists and the member itself are in people.ts.
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { boxes } from "@/db/schema";
 import { now } from "@/lib/clock";
 import { dollars } from "@/lib/plans";
+import { lastArrival } from "@/lib/rentals/arrivals";
 import { returnView } from "@/lib/rentals/rules";
 import { dayText } from "./format";
 import type { MemberDetail } from "./people";
 
 /** Members whose new boxes wait because a return is late, with those boxes. */
 export async function pausedForReturns(at: Date = now()): Promise<Map<string, number[]>> {
-  const rows = await db().select().from(boxes).where(and(eq(boxes.status, "delivered"), isNotNull(boxes.deliveredAt), isNull(boxes.returnScannedAt)));
-  const late = rows.filter((box) => returnView(box, at).pausesShipping);
+  const rows = await db().select({ box: boxes, lastArrivalAt: lastArrival }).from(boxes).where(inArray(boxes.status, ["delivered", "returning"]));
+  const late = rows.filter(({ box, lastArrivalAt }) => returnView({ ...box, lastArrivalAt }, at).pausesShipping).map(({ box }) => box);
   return new Map([...Map.groupBy(late, (box) => box.memberId)].map(([memberId, list]) => [memberId, list.map((box) => box.number)]));
 }
 
@@ -23,8 +24,8 @@ export function memberNotes(member: MemberDetail): MemberNote[] {
   const { live, subscription } = member.rentals;
   for (const box of live.filter((one) => one.returns.pausesShipping)) {
     notes.push({
-      tone: "bad", title: `Shipping paused: box ${box.number} is late`, href: `/staff/boxes/${box.number}`, link: `Open box ${box.number}`,
-      text: `The return date was ${dayText(box.returns.dueDay!)}. New boxes wait until USPS scans the return. It is day ${box.returns.daysOut} after delivery.`,
+      tone: "bad", title: box.returns.partlyBack ? `Shipping paused: discs are missing from box ${box.number}` : `Shipping paused: box ${box.number} is late`, href: `/staff/boxes/${box.number}`, link: `Open box ${box.number}`,
+      text: `The return date was ${dayText(box.returns.dueDay!)}. New boxes wait until ${box.returns.partlyBack ? "the rest is back, or you mark it as lost" : "USPS scans the return"}. It is day ${box.returns.daysOut} after delivery.`,
     });
   }
   const failed = member.fees.filter((fee) => fee.status === "failed");

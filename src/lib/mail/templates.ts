@@ -33,6 +33,11 @@ function discs(data: Data): Block[] {
 }
 
 const HOW_TO_RETURN = "To mail them back: put the discs in the same box, stick the return label over the shipping label, seal the box and drop it in any blue USPS mailbox.";
+/** Discs that were not in a return that is otherwise here. Empty for an email about a whole box. */
+const missing = (data: Data) => (Array.isArray(data.missing) ? data.missing.length : 0);
+const missingDiscs = (n: number) => (n === 1 ? "1 disc is" : `${n} discs are`);
+const REST = `Did you send the rest already, do you need a return label, or can't you find a disc? Email ${SUPPORT_EMAIL}.`;
+
 const ASK = `Questions? Email ${SUPPORT_EMAIL}.`;
 
 export const TEMPLATES: Record<EmailKind, (data: Data) => Letter> = {
@@ -118,7 +123,38 @@ export const TEMPLATES: Record<EmailKind, (data: Data) => Letter> = {
     };
   },
 
-  return_reminder: (data) => ({
+  single_declined: (data) => ({
+    subject: `${Box(data)} waits for order 2`,
+    blocks: [
+      `You asked us to ship order 1 of ${box(data)} alone. We can't do that this time.`,
+      ...(text(data.reason) ? [{ facts: [["Reason", text(data.reason)]] } satisfies Block] : []),
+      "Your discs stay reserved for you. The box ships when order 2 is in.",
+      { button: "Place order 2", path: "/movie-que/" },
+      ASK,
+    ],
+  }),
+
+  disc_left_out: (data) => ({
+    subject: `${Box(data)} ships without one disc`,
+    blocks: [
+      `We can't put this disc in ${box(data)}:`,
+      ...discs(data),
+      ...(text(data.reason) ? [{ facts: [["Reason", text(data.reason)]] } satisfies Block] : []),
+      "It is back at the top of your Movie Queue. Nothing is charged for it. Your other discs ship as planned.",
+      { button: "Open the Movie Queue", path: "/movie-que/" },
+      ASK,
+    ],
+  }),
+
+  return_reminder: (data) => missing(data) ? {
+    subject: `${Box(data)}: ${missingDiscs(missing(data))} still out, return by ${day(data.dueDay)}`,
+    blocks: [
+      `Your return of ${box(data)} is here, but not complete. Still out:`,
+      ...discs({ discs: data.missing }),
+      `The return date is ${day(data.dueDay)}. After that, new boxes wait until the rest is on its way back.`,
+      REST,
+    ],
+  } : ({
     subject: `Return ${box(data)} by ${day(data.dueDay)}`,
     blocks: [
       `The return date of ${box(data)} is ${day(data.dueDay)}.`,
@@ -128,7 +164,16 @@ export const TEMPLATES: Record<EmailKind, (data: Data) => Letter> = {
     ],
   }),
 
-  return_overdue: (data) => ({
+  return_overdue: (data) => missing(data) ? {
+    subject: `${Box(data)}: ${missingDiscs(missing(data))} past the return date`,
+    blocks: [
+      `Your return of ${box(data)} is here, but not complete. Still out:`,
+      ...discs({ discs: data.missing }),
+      `The return date was ${day(data.dueDay)}. New boxes ship again when the rest is on its way back.`,
+      `Not back by day ${PURCHASE_DAY} after delivery: we may charge the replacement cost of each missing disc. We always email before any charge.`,
+      REST,
+    ],
+  } : ({
     subject: `${Box(data)} is past its return date`,
     blocks: [
       `The return date of ${box(data)} was ${day(data.dueDay)}, and we've seen no USPS scan. New boxes ship again when USPS scans your return.`,

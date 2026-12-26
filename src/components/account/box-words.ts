@@ -3,6 +3,7 @@ import type { BoxOrderView } from "@/components/ui/Box";
 import { LABEL_FEE_CENTS, RETURN_DAY } from "@/lib/rentals/rules";
 import type { BoxDisc, BoxView, RentalState } from "@/lib/rentals/state";
 import { dollars } from "@/lib/plans";
+import { SUPPORT_EMAIL } from "@/lib/support";
 import { longDay, plural } from "./format";
 
 export type Tone = "plain" | "good" | "warn" | "bad";
@@ -13,6 +14,7 @@ export function boxWords(box: BoxView): BoxWords {
   const { stage, dueDay, daysLeft, hasWindow } = box.returns;
   if (box.status === "closed") return closedWords(box);
   if (box.status === "cancelled") return { label: "Cancelled", text: "This box was not sent.", tone: "plain" };
+  if (box.returns.partlyBack) return missingWords(box);
   if (stage === "coming_back" || box.status === "returning") return { label: "Coming back", text: "USPS has your return. We'll email you when it's checked in.", tone: "good" };
   if (stage === "purchase") {
     return { label: "Counted as purchased", text: "We haven't received these discs. We'll charge the current replacement cost of each one. We email you first.", tone: "bad" };
@@ -38,6 +40,26 @@ export function boxWords(box: BoxView): BoxWords {
   }
   if (box.singleRequestedAt) return { label: "You asked us to ship order 1", text: "We'll email you once we've looked at it.", tone: "plain" };
   return { label: "Waiting for order 2", text: "Your discs are waiting for the second order. Your box ships when order 2 is in.", tone: "plain" };
+}
+
+/** The discs of a box that are still out. */
+export const discsOut = (box: BoxView): BoxDisc[] => boxDiscs(box).filter((disc) => !disc.condition && !disc.checkedInAt);
+
+/** The return is here, but not all of it. The days count on for the discs that are missing. */
+function missingWords(box: BoxView): BoxWords {
+  const { stage, dueDay } = box.returns;
+  const discs = discsOut(box);
+  // A free replacement is not in the list of ordered discs.
+  const n = Math.max(1, discs.length);
+  const names = discs.slice(0, 3).map((disc) => disc.name);
+  const rest = discs.length - names.length;
+  const which = names.length === 0 ? "the free replacement disc" : rest > 0 ? `${names.join(", ")} and ${rest} more` : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!;
+  const label = `${plural(n, "disc")} still out`;
+  const here = `Your return is here, but without ${which}.`;
+  const ask = `Sent already, or no label? Email ${SUPPORT_EMAIL}.`;
+  if (stage === "purchase") return { label, text: `${here} We may charge the replacement cost. We email you before any charge. ${ask}`, tone: "bad" };
+  if (stage === "overdue") return { label, text: `${here} The return date was ${longDay(dueDay!)}. New boxes ship again when the rest is on its way back. ${ask}`, tone: "warn" };
+  return { label, text: `${here} ${dueDay ? `Return by ${longDay(dueDay)}. ` : ""}${ask}`, tone: stage === "remind" ? "warn" : "plain" };
 }
 
 function closedWords(box: BoxView): BoxWords {
