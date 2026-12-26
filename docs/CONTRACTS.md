@@ -104,3 +104,6 @@ Use `now()` from `src/lib/clock.ts`, never `new Date()`, in anything a rule depe
 - **Scripts in the browser**: every page gets a Content-Security-Policy with a fresh nonce. Next adds it to its own scripts. An inline `<script>` of ours needs
   `nonce={(await headers()).get("x-nonce")}`. No inline `onclick`. A page that is built ahead of time has no nonce, so pages stay rendered per request, as the root layout says.
   New outside hosts (frames, images) are added in `src/proxy.ts`.
+- **Browser tests**: `npm run e2e` runs everything, `npm run e2e -- --project=journey-desktop` one rental from the first search to the check-in. Every journey test gets
+  its own copy of the seeded database, its own server and a clock it moves (`site.addDays(3)`, `site.daily()`), so take `test` from `e2e/site.ts` and the steps from
+  `e2e/people.ts`. It makes databases next to the one in `DATABASE_URL` and drops them again, only on this machine.
