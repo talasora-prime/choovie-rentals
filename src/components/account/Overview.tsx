@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { BoxTray, ButtonLink, Notice } from "@/components/ui";
 import { dollars, plans } from "@/lib/plans";
 import type { RentalState } from "@/lib/rentals/state";
@@ -16,13 +17,17 @@ type Props = {
   queueCount: number;
   reported: ReadonlySet<string>;
   actions: BoxActionSet;
+  /** Something to settle first, such as a payment that failed. */
+  before?: ReactNode;
 };
 
 /** One look: which box is where, what to do next, and by when. */
-export function Overview({ state, queued, queueCount, reported, actions }: Props) {
+export function Overview({ state, queued, queueCount, reported, actions, before }: Props) {
   const { subscription } = state;
   const step = nextStep(state, queued[0]?.length ?? 0);
-  const { box, words } = step;
+  const { box } = step;
+  // Orders are closed until the payment is settled, so no words that ask for one.
+  const words = before && !box ? { ...step.words, text: "Your discs stay in your queue. You can place this order once your payment goes through." } : step.words;
   const size = state.next.ok ? state.next.discsPerOrder : (box?.discsPerOrder ?? subscription?.plan.atATime ?? 6);
   const tray = trayOrders(box, size, queued.map((order) => order.map((disc) => ({ ...disc, key: disc.discId }))));
   const others = state.live.filter((other) => other.id !== box?.id);
@@ -30,6 +35,7 @@ export function Overview({ state, queued, queueCount, reported, actions }: Props
 
   return (
     <>
+      {before}
       {ending ? (
         <Notice tone="warn" title={`Plan ends ${ending}`} action={<ButtonLink href="/my-account/subscriptions" size="sm">See your plan</ButtonLink>}>
           You can use it until then. Mail back any discs you still have by their return date.
@@ -37,10 +43,10 @@ export function Overview({ state, queued, queueCount, reported, actions }: Props
       ) : null}
       <div className="acc-now">
         <div className="acc-now-words">
-          <h1 className="acc-h1" data-tone={words.tone}>{words.label}</h1>
+          <h1 className="acc-state" data-tone={words.tone}>{words.label}</h1>
           <p className="acc-lede">{words.text}</p>
           <div className="acc-buttons">
-            {step.action ? <ButtonLink href={step.action.href} look="primary">{step.action.label}</ButtonLink> : null}
+            {step.action && !before ? <ButtonLink href={step.action.href} look="primary">{step.action.label}</ButtonLink> : null}
             {box ? <BoxActions box={box} reported={reported} actions={actions} report={false} /> : null}
           </div>
           {step.returning && box ? <ReturnSteps box={box} /> : null}
