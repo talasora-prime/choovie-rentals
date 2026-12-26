@@ -111,7 +111,8 @@ test("a title page: choose a format, watch the trailer only when asked", async (
   const asked: string[] = [];
   await page.route(/youtube/, (route) => { asked.push(route.request().url()); return route.fulfill({ contentType: "text/html", body: "<title>Trailer</title>" }); });
   await page.goto("/product/interstellar");
-  await page.getByRole("radio", { name: /Blu-ray/ }).check({ force: true });
+  await page.getByRole("group", { name: "Choose a format" }).getByText("Blu-ray", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: /Blu-ray/ })).toBeChecked();
   await expect(page.getByRole("button", { name: /queue/i }).first()).toBeEnabled();
   expect(asked).toEqual([]);
   const trailer = page.getByRole("button", { name: "Trailer" });
