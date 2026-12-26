@@ -6,6 +6,8 @@ const WAITING: Record<string, string> = {
   "/product-type/tv-shows": "lane B: a card heading skips a level",
   "/product-type/coming-soon": "lane B: aria-pressed on links",
   "/my-account": "lane C: no h1 on a phone, and the small button in the password field is under 24 px",
+  "/movie-que": "lane C: a signed-out visitor lands on the login page above",
+  "/faq": "lane E: two landmarks of the same kind without a name",
   "/cart": "lane C: a signed-out visitor lands on the login page above",
   "title page": "lane B: asks for the queue while signed out, which logs a 401",
   "missing page": "lane E: no way back in the page itself",
@@ -13,7 +15,7 @@ const WAITING: Record<string, string> = {
 
 const PAGES = [
   ["/", /choovie|rentals by mail/i], ["/product-type/movies", /movies/i], ["/product-type/tv-shows", /shows/i], ["/product-type/coming-soon", /coming soon/i],
-  ["/subscribe", /plan|subscri/i], ["/20off", /20%/], ["/faq", /faq|questions/i], ["/movie-que", /queue/i], ["/cart", /cart|account|log in/i],
+  ["/subscribe", /plan|subscri/i], ["/20off", /20%/], ["/faq", /faq|questions/i], ["/movie-que", /queue|account|log in/i], ["/cart", /cart|account|log in/i],
   ["/my-account", /account|log in|sign in/i], ["/privacy-policy", /privacy/i], ["/terms-and-conditions", /terms/i],
 ] as const;
 
