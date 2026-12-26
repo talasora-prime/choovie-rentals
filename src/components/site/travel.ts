@@ -14,7 +14,12 @@ export function leave(link: HTMLAnchorElement | null): void {
   carried = image?.complete && image.naturalWidth ? { src: image.currentSrc, from: image.getBoundingClientRect() } : null;
 }
 
+// Listens from the moment this file is read: Next's own listener, which draws the page, comes later and must find `back` set.
+if (typeof window !== "undefined") addEventListener("popstate", () => { travel.back = true; carried = null; });
+
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+/** "150ms", or ".15s" after the build has made the CSS smaller. */
+const time = (name: string) => Number.parseFloat(token(name)) * (token(name).endsWith("ms") ? 1 : 1000);
 
 /** Called when the new page is in the document and not yet painted. */
 export function arrive(): void {
@@ -25,7 +30,7 @@ export function arrive(): void {
   if (poster && picture) poster.style.background = `center / cover url("${picture.src}")`;
   if (travel.back || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   // In the account the tabs stand still, too.
-  (document.querySelector(".acc-page") ?? document.getElementById("main"))?.animate({ opacity: [0, 1] }, { duration: Number.parseFloat(token("--motion-fast")), easing: "ease-out" });
+  (document.querySelector(".acc-page") ?? document.getElementById("main"))?.animate({ opacity: [0, 1] }, { duration: time("--motion-fast"), easing: "ease-out" });
   // Next scrolls to the top right after this, still before the paint. Only then the place of the case is known.
   if (poster && picture) queueMicrotask(() => fly(poster, picture));
 }
@@ -39,5 +44,5 @@ function fly(poster: HTMLElement, { src, from }: Poster): void {
   poster.style.visibility = "hidden";
   const start = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`;
   const land = () => { poster.style.visibility = ""; image.remove(); };
-  image.animate({ transform: [start, "none"] }, { duration: Number.parseFloat(token("--motion-base")), easing: token("--ease-out") }).finished.then(land, land);
+  image.animate({ transform: [start, "none"] }, { duration: time("--motion-base"), easing: token("--ease-out") }).finished.then(land, land);
 }

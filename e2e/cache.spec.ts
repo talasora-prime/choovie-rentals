@@ -28,7 +28,7 @@ test.describe("members and visitors", () => {
     await main.getByLabel("Email", { exact: true }).fill(`e2e-${randomUUID()}@example.com`);
     await main.getByLabel("Password", { exact: true }).fill("shelf-and-box-7");
     await main.getByRole("button", { name: "Create account", exact: true }).click();
-    await expect(page.getByRole("banner").getByText(name)).toBeVisible();
+    await expect(page.getByRole("banner").getByText(name)).toBeAttached(); // On a phone the header has no room for it.
   }
 
   /** The page as HTML and as the data a click fetches. */
@@ -64,9 +64,11 @@ test("Back stands where it was, also far down a list", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Movies" })).toBeVisible();
   const card = page.locator(".ui-card").nth(30);
   await card.scrollIntoViewIfNeeded();
-  const [name, before] = [await card.getByRole("link").innerText(), await page.evaluate(() => scrollY)];
-  expect(before).toBeGreaterThan(300);
+  const name = await card.getByRole("link").innerText();
+  await page.evaluate(() => addEventListener("click", () => { document.body.dataset.at = String(scrollY); }, { capture: true, once: true }));
   await card.getByRole("link").click();
+  const before = Number(await page.evaluate(() => document.body.dataset.at));
+  expect(before).toBeGreaterThan(300);
   await expect(page.locator(".title-case")).toBeVisible();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   await page.goBack();

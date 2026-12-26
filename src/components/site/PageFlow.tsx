@@ -60,18 +60,15 @@ export function PageFlow() {
       leave(link);
       if (link) setLeaving(`${location.pathname}?${new URLSearchParams(location.search)}`);
     };
-    const onHistory = () => { travel.back = true; leave(null); };
     // The browser kept the whole page while the visitor was on another site. The login, the queue and the stock may have changed since.
     const onReturn = (event: PageTransitionEvent) => { if (event.persisted) router.refresh(); };
     document.addEventListener("pointerover", onRest);
     document.addEventListener("click", onClick, { capture: true });
-    addEventListener("popstate", onHistory);
     addEventListener("pageshow", onReturn);
     return () => {
       clearTimeout(timer);
       document.removeEventListener("pointerover", onRest);
       document.removeEventListener("click", onClick, { capture: true });
-      removeEventListener("popstate", onHistory);
       removeEventListener("pageshow", onReturn);
     };
   }, [router]);
