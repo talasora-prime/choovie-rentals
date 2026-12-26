@@ -1,7 +1,7 @@
 /* Staff area: dense, quiet, made for tables and a barcode scanner. Tokens come from globals.css. */
 @layer components {
   /* The public header and footer stay out of the staff area, whatever the root layout puts there. */
-  body:has(.st-app) > :not(:has(.st-app), script, style, next-route-announcer, nextjs-portal) { display: none; }
+  body:has(.st-app) > :not(:has(.st-app), .ui-toasts, script, style, next-route-announcer, nextjs-portal) { display: none; }
 
   .st-app { display: grid; grid-template-columns: 212px minmax(0, 1fr); min-height: 100dvh; font-size: 16px; line-height: 1.45; }
   .st-side .ui-field { grid-template-columns: minmax(0, 1fr); }

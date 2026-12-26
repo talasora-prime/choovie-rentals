@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Barcode, StaffHead } from "@/components/staff/parts";
-import { PrintButton } from "@/components/staff/titles/PrintButton";
+import { PrintButton } from "@/components/staff/PrintButton";
 import "@/components/staff/titles/titles.css";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";

@@ -1,0 +1,174 @@
+// Staff titles, copies, members, codes, emails, jobs and log in a real browser. Everything a test changes, it puts back.
+// Makes its own staff account in the database of .env or DATABASE_URL, so it never runs against an address outside.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Browser, Page } from "@playwright/test";
+import { expect, expectAccessible, expectNoSidewaysScroll, test as base } from "./helpers";
+
+type Login = Awaited<ReturnType<Awaited<ReturnType<Browser["newContext"]>>["storageState"]>>;
+
+const test = base.extend<object, { login: Login }>({
+  login: [
+    async ({ browser }, use, info) => {
+      const folder = mkdtempSync(join(tmpdir(), "choovie-e2e-"));
+      const file = join(folder, "login.txt");
+      const email = `e2e-staff-${info.project.name}-${info.parallelIndex}@example.com`;
+      try {
+        execFileSync("npm", ["run", "-s", "make-staff", "--", email, "--admin", "--name", "Browser Test", "--out", file], { stdio: "pipe" });
+        const password = readFileSync(file, "utf8").split("\n")[1]!;
+        const page = await browser.newPage({ baseURL: info.project.use.baseURL });
+        await page.goto("/my-account");
+        const form = page.locator("form").filter({ has: page.locator('input[name="identifier"]') });
+        await form.locator('input[name="identifier"]').fill(email);
+        await form.locator('input[name="password"]').fill(password);
+        await form.locator('button[type="submit"]').click();
+        await expect(page.locator('input[name="identifier"]')).toHaveCount(0);
+        const state = await page.context().storageState();
+        await page.close();
+        await use(state);
+      } finally {
+        rmSync(folder, { recursive: true });
+      }
+    },
+    { scope: "worker", timeout: 60_000 },
+  ],
+  storageState: async ({ login }, use) => use(login),
+});
+test.skip(Boolean(process.env.E2E_BASE_URL), "needs the database");
+
+/** A title with a copy on the shelf. Each browser takes its own, so they do not meet. */
+async function openTitle(page: Page, project: string, place = 0): Promise<void> {
+  const nth = ["chromium-desktop", "firefox-desktop", "webkit-desktop", "chromium-phone", "firefox-phone", "webkit-phone"].indexOf(project) * 3 + place;
+  await page.goto("/staff/titles?show=movies");
+  await page.getByRole("main").locator('td a[href^="/staff/titles/"]').nth(nth).click({ timeout: 5000 });
+  await page.waitForURL(/\/staff\/titles\/[a-z0-9-]+$/);
+}
+
+for (const path of ["/staff/titles", "/staff/titles?sort=low&show=low", "/staff/titles?q=zzzz", "/staff/members", "/staff/members?show=staff", "/staff/codes", "/staff/emails", "/staff/jobs", "/staff/log"]) {
+  test(`${path} is accessible and fits on a phone, a tablet and a desk`, async ({ page, isMobile }) => {
+    for (const width of isMobile || page.viewportSize()!.width < 800 ? [390] : [1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect((await page.goto(path))?.status()).toBe(200);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+      await expectNoSidewaysScroll(page);
+      await expectAccessible(page);
+    }
+  });
+}
+
+test("one title, its facts and its labels are accessible and fit", async ({ page }, info) => {
+  await openTitle(page, info.project.name, 1);
+  const address = page.url();
+  for (const path of [address, `${address}/edit`, `${address}/labels`]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expectNoSidewaysScroll(page);
+    await expectAccessible(page);
+  }
+});
+
+test("a copy is changed with the keyboard alone, and undone", async ({ page }, info) => {
+  await openTitle(page, info.project.name);
+  const row = page.getByRole("row").filter({ hasText: "available" }).first();
+  const code = (await row.getByRole("link").first().innerText()).trim();
+  const copy = page.getByRole("row").filter({ hasText: code });
+  const change = copy.getByRole("button", { name: `Change ${code}` });
+  await change.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: `${code} is available` });
+  await expect(dialog).toBeVisible();
+  await expectAccessible(page, '[role="dialog"], dialog[open]');
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(change).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await dialog.getByRole("radio", { name: /damaged/ }).focus();
+  await page.keyboard.press("Space");
+  await dialog.getByLabel("Reason").focus();
+  await page.keyboard.type("Browser test");
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(copy).toContainText("damaged");
+  await expect(copy).toContainText("Browser test");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await undo.focus();
+  await page.keyboard.press("Enter");
+  await expect(copy).toContainText("available");
+  await expect(copy).not.toContainText("Browser test");
+});
+
+test("copies added by mistake are taken back; a scanned code opens its copy", async ({ page }, info) => {
+  await openTitle(page, info.project.name, 1);
+  const panel = page.locator("section").filter({ has: page.getByLabel("New copies") }).first();
+  const rows = panel.getByRole("row");
+  const before = await rows.count();
+  await panel.getByLabel("New copies").fill("2");
+  await panel.getByRole("button", { name: "Add copies" }).click();
+  await expect(rows).toHaveCount(before + 2);
+  await expect(panel.getByRole("link", { name: /label/i }).first()).toBeVisible();
+  await panel.getByRole("button", { name: /Undo, these were a mistake/ }).click();
+  await expect(rows).toHaveCount(before);
+
+  const code = (await rows.filter({ hasText: "available" }).first().getByRole("link").first().innerText()).trim();
+  await page.goto("/staff/titles");
+  const search = page.getByRole("main").getByRole("searchbox", { name: "Name or disc code" });
+  await search.fill(code.toLowerCase());
+  await search.press("Enter"); // what a scanner sends
+  await page.waitForURL(new RegExp(`copy=${code}`));
+  await expect(page.getByRole("main").getByText(`${code} is available`)).toBeVisible();
+});
+
+test.describe("hidden titles", () => {
+  test.use({ allowErrors: [/404/] });
+  test("a hidden title is gone from the shop at once, and back after undo", async ({ page }, info) => {
+    // The rules themselves are tested against the database in tests/staff/catalog.test.ts.
+    test.fixme(true, "lane B: the title page of the first team still shows its own sample list, not the database");
+    await openTitle(page, info.project.name, 2);
+    const slug = new URL(page.url()).pathname.split("/").pop()!;
+    const name = await page.getByRole("heading", { level: 1 }).innerText();
+    const status = async () => (await page.request.get(`/product/${slug}`)).status();
+    const suggested = async () => (await (await page.request.get(`/api/search?q=${encodeURIComponent(name)}`)).text()).includes(slug);
+    expect(await status()).toBe(200);
+    const findable = await suggested();
+    await page.getByRole("button", { name: "Hide from the shop" }).click();
+    await expect(page.getByText("Hidden from the shop", { exact: true })).toBeVisible();
+    expect(await status()).toBe(404);
+    expect(await suggested()).toBe(false);
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Hide from the shop" })).toBeVisible();
+    expect(await status()).toBe(200);
+    expect(await suggested()).toBe(findable);
+  });
+});
+
+test.describe("job and mail", () => {
+  // The mail frame has no right to run scripts, not even those of the test tool, and the browser says so.
+  test.use({ allowErrors: [/Blocked script execution in 'about:srcdoc'/] });
+  test("the daily job asks first; a question from the contact form can be read", async ({ page, baseURL }, info) => {
+    await page.goto("/staff/jobs");
+    await page.getByRole("button", { name: "Run the daily job now" }).click();
+    const dialog = page.getByRole("dialog", { name: "Run the daily job now?" });
+    await expect(dialog).toContainText("can't be taken back");
+    await expectAccessible(page, '[role="dialog"], dialog[open]');
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+
+    const asker = `Asker ${info.project.name} ${Date.now()}`;
+    const sent = await page.request.post("/api/contact", { headers: { origin: new URL(baseURL!).origin }, data: { name: asker, email: `${info.project.name}@example.com`, question: "Is <b>this</b> shown as text?" } });
+    expect(sent.status()).toBe(200);
+    await page.goto("/staff/emails");
+    await page.getByRole("link", { name: new RegExp(asker) }).first().click();
+    const mail = page.frameLocator("iframe");
+    await expect(mail.getByText("Is <b>this</b> shown as text?")).toBeVisible();
+    await expectAccessible(page);
+  });
+});
+
+test("a visitor finds no staff page", async ({ browser, baseURL }) => {
+  const visitor = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  for (const path of ["titles", "members", "codes", "emails", "jobs", "log"]) expect((await visitor.request.get(`/staff/${path}`)).status(), path).toBe(404);
+  await visitor.close();
+});

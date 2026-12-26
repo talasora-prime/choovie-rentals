@@ -28,7 +28,7 @@ export function memberNotes(member: MemberDetail): MemberNote[] {
     });
   }
   const failed = member.fees.filter((fee) => fee.status === "failed");
-  if (failed.length) notes.push({ tone: "bad", title: failed.length === 1 ? "A fee could not be charged" : `${failed.length} fees could not be charged`, text: `Together ${dollars(failed.reduce((sum, fee) => sum + fee.amountCents, 0))}.`, href: "/staff/fees?status=failed", link: "Open failed fees" });
+  if (failed.length) notes.push({ tone: "bad", title: failed.length === 1 ? "A fee could not be charged" : `${failed.length} fees could not be charged`, text: `Together ${dollars(failed.reduce((sum, fee) => sum + fee.amountCents, 0))}.`, href: "/staff/fees?view=failed", link: "Open failed fees" });
   const undecided = member.fees.filter((fee) => fee.status === "pending");
   if (undecided.length) notes.push({ tone: "warn", title: undecided.length === 1 ? "A fee waits for your decision" : `${undecided.length} fees wait for your decision`, text: "Nothing is charged before you decide and the member has the email.", href: "/staff/fees", link: "Open fees" });
   // Payments are newest first, so an older failure that was paid later is not a problem any more.
