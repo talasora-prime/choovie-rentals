@@ -4,6 +4,7 @@
   body:has(.st-app) > :not(:has(.st-app), script, style, next-route-announcer, nextjs-portal) { display: none; }
 
   .st-app { display: grid; grid-template-columns: 212px minmax(0, 1fr); min-height: 100dvh; font-size: 16px; line-height: 1.45; }
+  .st-side .ui-field { grid-template-columns: minmax(0, 1fr); }
   .st-side { position: sticky; top: 0; align-self: start; height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 12px; border-right: 1px solid var(--color-line); }
   .st-brand { display: flex; align-items: center; min-height: 44px; padding-inline: 10px; }
   .st-brand img { width: 146px; height: auto; }
@@ -18,7 +19,7 @@
   /* Headings */
   .st-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-bottom: 18px; }
   .st-head h1 { font: 740 40px/1 var(--ff-title), sans-serif; overflow-wrap: anywhere; }
-  .st-head p { width: 100%; max-width: 75ch; color: var(--color-muted); }
+  .st-head p { width: 100%; color: var(--color-muted); }
   .st-h2 { margin: 30px 0 10px; font: 700 26px/1.1 var(--ff-title), sans-serif; }
   .st-panel { padding: 18px 20px; border-radius: 8px; background: var(--color-panel); }
   .st-panel > .st-h2:first-child, .st-panel > form > .st-h2:first-child { margin-top: 0; }
