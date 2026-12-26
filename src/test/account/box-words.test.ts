@@ -21,6 +21,20 @@ describe("the state of a box", () => {
     expect(boxWords(outFor(40, { status: "returning", returnScannedAt: daysAgo(1) }))).toMatchObject({ label: "Coming back", tone: "good" });
   });
 
+  it("names the discs that were missing from a return, and never says that USPS has them", () => {
+    const partly = (days: number, missing: number) => {
+      const view = outFor(days, { status: "returning", returnScannedAt: daysAgo(1), lastArrivalAt: daysAgo(1) });
+      const discs = view.orders.flatMap((order) => order.discs);
+      for (const one of discs.slice(missing)) Object.assign(one, { condition: "ok", checkedInAt: daysAgo(1) });
+      return boxWords(view);
+    };
+    expect(partly(10, 1)).toMatchObject({ label: "1 disc still out", tone: "plain", text: expect.stringContaining("without Film 1-1. Return by March 21, 2027.") });
+    expect(partly(18, 2)).toMatchObject({ label: "2 discs still out", tone: "warn", text: expect.stringContaining("without Film 1-1 and Film 1-2.") });
+    expect(partly(30, 5).text).toContain("without Film 1-1, Film 1-2, Film 1-3 and 2 more. The return date was March 1, 2027. New boxes ship again when the rest is on its way back.");
+    expect(partly(30, 5).text).not.toContain("$");
+    expect(partly(61, 1)).toMatchObject({ tone: "bad", text: expect.stringContaining("We email you before any charge.") });
+  });
+
   it("counts the discs that were bought in a finished box", () => {
     const finished = outFor(30, { status: "closed", closedAt: daysAgo(1) });
     expect(boxWords(finished).text).toBe("All discs are back. Thank you.");

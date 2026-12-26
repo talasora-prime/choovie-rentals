@@ -4,6 +4,7 @@ import { approveFee, retryFee, waiveFee } from "@/lib/rentals/fees";
 import { refreshPage } from "@/lib/staff/access";
 import { cents, text, type FormAnswer } from "@/lib/staff/form";
 import { staffAction } from "@/lib/staff/guard";
+import { noteOnPayment } from "@/lib/staff/payment-notes";
 
 function shown(result: { ok: boolean; message: string }): FormAnswer {
   refreshPage();
@@ -26,4 +27,10 @@ export async function retryFeeAction(_: FormAnswer, form: FormData): Promise<For
   const { staff, ended } = await staffAction();
   if (ended) return ended;
   return shown(await retryFee(staff, text(form, "feeId")));
+}
+
+export async function paymentNoteAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
+  return shown(await noteOnPayment(staff, { paymentId: text(form, "paymentId"), note: text(form, "note") }));
 }

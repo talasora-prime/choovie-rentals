@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Fees" };
 
 const TABS: Record<(typeof FEE_FILTERS)[number], string> = { pending: "To decide", failed: "Failed", notified: "Charge follows", charged: "Charged", waived: "Waived", all: "All" };
 const EMPTY: Record<(typeof FEE_FILTERS)[number], string> = {
-  pending: "No damage fee waits for you", failed: "Every payment went through", notified: "No charge is on its way", charged: "Nothing was charged yet", waived: "Nothing was waived yet", all: "No fees yet",
+  pending: "No fee waits for you", failed: "Every payment went through", notified: "No charge is on its way", charged: "Nothing was charged yet", waived: "Nothing was waived yet", all: "No fees yet",
 };
 
 export default async function FeesPage({ searchParams }: { searchParams: Promise<Search> }) {

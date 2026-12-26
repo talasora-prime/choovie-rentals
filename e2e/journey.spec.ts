@@ -148,7 +148,7 @@ test("one box, from the first search to the check-in", async ({ page, person, si
     await staff.getByText("Waive this fee").click();
     await staff.getByLabel("Reason").fill("Scratched before it was sent");
     await staff.getByRole("button", { name: "Waive", exact: true }).click();
-    await expect(staff.getByText("No damage fee waits for you")).toBeVisible();
+    await expect(staff.getByText("No fee waits for you")).toBeVisible();
   });
 
   await test.step("the next box opens with the new month", async () => {

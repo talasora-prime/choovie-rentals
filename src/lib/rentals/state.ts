@@ -5,6 +5,7 @@ import { boxes, discCopies, plans as planRows, rentalOrderLines, rentalOrders, s
 import type { DiscFormat } from "@/lib/catalog/types";
 import { now } from "@/lib/clock";
 import { planBySlug, type Plan } from "@/lib/plans";
+import { lastArrival } from "./arrivals";
 import { boxesPerMonth, decidePlacement, returnView, type Placement, type ReturnView } from "./rules";
 import { LIVE_BOX_STATUSES, type BoxStatus, type DiscCondition } from "./types";
 
@@ -97,7 +98,7 @@ export async function readLiveSubscription(memberId: string, reader: Reader = db
 /** Load boxes with their orders and discs, in the order of `ids`. */
 export async function loadBoxes(ids: string[], at: Date = now(), reader: Reader = db()): Promise<BoxView[]> {
   if (ids.length === 0) return [];
-  const rows = await reader.select().from(boxes).where(inArray(boxes.id, ids));
+  const rows = await reader.select({ row: boxes, lastArrivalAt: lastArrival }).from(boxes).where(inArray(boxes.id, ids));
   const lines = await reader
     .select({
       boxId: rentalOrders.boxId,
@@ -129,9 +130,9 @@ export async function loadBoxes(ids: string[], at: Date = now(), reader: Reader 
     order.discs.push(disc);
   }
   const views = new Map(
-    rows.map((row) => [
+    rows.map(({ row, lastArrivalAt }) => [
       row.id,
-      { ...row, service: row.service === "priority" ? "priority" : "ground", orders: [...(byBox.get(row.id)?.values() ?? [])], returns: returnView(row, at) } satisfies BoxView,
+      { ...row, service: row.service === "priority" ? "priority" : "ground", orders: [...(byBox.get(row.id)?.values() ?? [])], returns: returnView({ ...row, lastArrivalAt }, at) } satisfies BoxView,
     ]),
   );
   return ids.flatMap((id) => views.get(id) ?? []);

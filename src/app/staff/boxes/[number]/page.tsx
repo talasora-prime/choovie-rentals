@@ -20,7 +20,7 @@ import { nextBox, readBox, type BoxDetail } from "@/lib/staff/boxes";
 import type { BoxItem } from "@/lib/staff/box-tx";
 import { dayText, timeText } from "@/lib/staff/format";
 import {
-  acceptSingleAction, cancelAction, chargeMissingAction, checkInAction, correctTrackingAction, deliveredAction, finishPackingAction, markLostAction, newLabelAction, packAction, reportIssueAction, returnScannedAction, shipAction, unpackAction,
+  acceptSingleAction, cancelAction, chargeMissingAction, checkInAction, copyMissingAction, correctTrackingAction, declineSingleAction, deliveredAction, finishPackingAction, markLostAction, newLabelAction, packAction, reportIssueAction, returnScannedAction, shipAction, shipWithoutAction, unpackAction,
 } from "../../_actions/boxes";
 
 type Props = { params: Promise<{ number: string }> };
@@ -52,7 +52,8 @@ export default async function BoxPage({ params }: Props) {
           <Notes box={box} />
           <div className="st-step"><Step box={box} /></div>
           <h2 className="st-h2">Discs</h2>
-          <ul className="st-discs">{box.items.map((item) => <Disc key={item.id} item={item} box={box} />)}</ul>
+          <ul className="st-discs">{(box.returns.partlyBack ? box.items.toSorted((a, b) => Number(a.settled) - Number(b.settled)) : box.items).map((item) => <Disc key={item.id} item={item} box={box} />)}</ul>
+          <LeftOut box={box} />
           {box.items.length === 0 ? <p className="st-dim">No order is in this box.</p> : null}
           {box.replacementsDue.map((due) => (
             <p key={due.issueId} className="st-dim">Free replacement to add: {due.name} ({FORMAT_LABEL[due.format]}), {due.available ? `${due.available} on the shelf` : "none on the shelf, so it waits for a later box"}.</p>
@@ -111,10 +112,18 @@ async function Step({ box }: { box: BoxDetail }) {
     return (
       <Panel title={box.singleRequestedAt ? "The member wants order 1 alone" : "Waiting for order 2"}>
         <p>{box.singleRequestedAt ? `Asked on ${dayText(box.singleRequestedAt)}. Then no second order can join this box.` : "The box ships when both orders are in. Ship one order alone only when the member asks."}</p>
+        {box.noOrder2 ? <Notice tone="warn" title={box.noOrder2 === "paused" ? "The plan is paused" : "The plan has ended"}>No second order can come now. Ask the member, then ship this order alone or cancel it.</Notice> : null}
         <ActionForm action={acceptSingleAction} values={values} button="Ship this order alone" look={box.singleRequestedAt ? "primary" : "secondary"} confirm={`Box ${box.number} then ships with one order. This cannot be undone.`}>
           {box.singleRequestedAt ? null : <TextField label="How did they ask?" name="note" placeholder="Email of January 12" autoComplete="off" maxLength={300} required />}
         </ActionForm>
-        {box.singleRequestedAt ? <p className="st-dim">If you say no, email {box.member.email}. The box then waits for order 2, and this request stays here until it comes.</p> : null}
+        {box.singleRequestedAt ? (
+          <details className="st-more">
+            <summary>Say no</summary>
+            <ActionForm action={declineSingleAction} values={values} button="Send the no" row>
+              <TextField label="Why not?" hint="The member reads this in an email. The box then waits for order 2." name="reason" autoComplete="off" maxLength={300} required />
+            </ActionForm>
+          </details>
+        ) : null}
       </Panel>
     );
   }
@@ -127,8 +136,8 @@ async function Step({ box }: { box: BoxDetail }) {
         <ScanForm scan={packAction.bind(null, box.id)} />
         {packed === box.items.length && packed > 0 && waiting ? <ActionForm action={finishPackingAction} values={values} button="Pack without the replacement" /> : null}
         <details className="st-more">
-          <summary>A disc is missing or damaged</summary>
-          <p>Scan another copy of the same disc. No other copy? Add one under Titles and stock, or cancel that order on this page and email the member.</p>
+          <summary>A disc is damaged or missing</summary>
+          <p>Damaged: scan another copy of the same disc, and mark the damaged one under Titles and stock. Missing: press &quot;This copy is missing&quot; next to the disc. When no copy is left, you can ship without it.</p>
         </details>
         {packed ? <ActionForm action={unpackAction} values={values} button="Start over" look="quiet" confirm="Every disc is marked as not packed." /> : null}
       </Panel>
@@ -154,7 +163,8 @@ async function Step({ box }: { box: BoxDetail }) {
   if (box.status === "cancelled") return <Cancelled box={box} />;
   if (!AWAY.includes(box.status)) return null;
   const late = box.status === "delivered" && (box.returns.daysOut ?? 0) >= LABEL_FEE_DAY && box.returns.hasWindow;
-  const missing = box.status === "returning" && box.returns.hasWindow && (box.returns.daysOut ?? 0) >= PURCHASE_DAY;
+  const partly = box.returns.partlyBack;
+  const missing = box.status === "returning" && !partly && box.returns.hasWindow && (box.returns.daysOut ?? 0) >= PURCHASE_DAY;
   const [toPack, toShip] = box.status === "shipped" ? await Promise.all([nextBox("ready", box.id), nextBox("packed", box.id)]) : [null, null];
   return (
     <>
@@ -180,9 +190,9 @@ async function Step({ box }: { box: BoxDetail }) {
       ) : null}
       <Panel title={box.status === "returning" ? `Check in: ${left} still out` : "The box is back?"}>
         <ScanForm scan={checkInAction} conditions={[{ value: "ok", label: "Good" }, { value: "damaged", label: "Damaged" }]} autoFocus={box.status === "returning"} />
-        {box.status === "delivered" ? (
+        {box.status === "delivered" || partly ? (
           <details className="st-more">
-            <summary>USPS scanned the return, it is still on its way</summary>
+            <summary>{partly ? "USPS scanned a second package with the rest" : "USPS scanned the return, it is still on its way"}</summary>
             <ActionForm action={returnScannedAction} values={values} button="Note the USPS scan" row>
               <TextField label="Scanned on" name="day" type="date" defaultValue={shopDay(now())} max={shopDay(now())} min={box.deliveredAt ? shopDay(box.deliveredAt) : undefined} required />
               <TextField label="Return tracking number, if you have it" name="tracking" autoComplete="off" spellCheck={false} maxLength={60} />
@@ -190,8 +200,42 @@ async function Step({ box }: { box: BoxDetail }) {
           </details>
         ) : null}
       </Panel>
+      {partly ? <Missing box={box} left={left} /> : null}
     </>
   );
+}
+
+/** The box came back, but not all of it. The discs that are still out come first in the list below. */
+function Missing({ box, left }: { box: BoxDetail; left: number }) {
+  const { daysOut, hasWindow } = box.returns;
+  const values = { boxId: box.id };
+  return (
+    <Panel title={left === 1 ? "1 disc is missing" : `${left} discs are missing`}>
+      {!box.deliveredAt ? (
+        <>
+          <p>Nobody noted when this box was delivered, so no return date counts for the rest.</p>
+          <ActionForm action={deliveredAction} values={values} button="Save the delivery day" row>
+            <TextField label="Delivered on" name="day" type="date" min={box.shippedAt ? shopDay(box.shippedAt) : undefined} max={box.returnScannedAt ? shopDay(box.returnScannedAt) : undefined} required />
+          </ActionForm>
+        </>
+      ) : !hasWindow ? <p>This box shipped before 2027, so it has no return date. Ask {box.member.email} about the rest.</p>
+        : (daysOut ?? 0) >= PURCHASE_DAY ? <p>It is day {daysOut}. Decide about the replacement cost under <Link className="st-link" href="/staff/fees">Fees</Link>. Nothing is charged before that. Mark a disc as lost below when it will not come back.</p>
+        : <p>It is day {daysOut} after delivery. The member is reminded by email about exactly these discs, without a second label fee. From day {PURCHASE_DAY}, their replacement cost waits under Fees for your decision.</p>}
+      <details className="st-more">
+        <summary>The member needs another return label</summary>
+        <ActionForm action={newLabelAction} values={values} button="Label is sent" row>
+          <TextField label="Number of the new label" hint="Make it at USPS and email it to the member. No fee is charged for it." name="tracking" className="st-code" autoComplete="off" spellCheck={false} maxLength={60} required />
+        </ActionForm>
+      </details>
+    </Panel>
+  );
+}
+
+/** What this box ships without, read from the log, so it is still here when the disc has left the list. */
+function LeftOut({ box }: { box: BoxDetail }) {
+  return box.history.filter((entry) => entry.action === "box.disc_left_out").map(({ id, data }) => (
+    <p key={id} className="st-dim">Ships without {String(data.disc ?? "a disc")}: {String(data.note ?? "")}. It is back at the top of the member&apos;s queue, and the member got an email.</p>
+  ));
 }
 
 const Tracking = ({ number }: { number: string }) => <a className="st-link st-code" href={trackingUrl(number)} target="_blank" rel="noopener noreferrer">{number}<span className="sr-only"> at USPS, opens in a new tab</span></a>;
@@ -202,19 +246,35 @@ function Disc({ item, box }: { item: BoxItem; box: BoxDetail }) {
   const away = AWAY.includes(box.status) && !item.settled;
   const reported = box.issues[item.id];
   const spares = item.discId ? (box.spares[item.discId] ?? 0) : 0;
+  const toPack = box.status === "ready" && item.kind === "order" && !item.packed;
   const broken = !item.settled && !away && item.copyStatus !== "reserved";
+  const canMiss = toPack && !broken && item.code !== null;
   return (
     <li>
       <span><strong>{item.name}</strong> <span className="st-dim">{FORMAT_LABEL[item.format]}{item.slot ? `, order ${item.slot}` : ", free replacement"}</span></span>
       <span className="st-code">{item.code ?? "No copy"}</span>
       <span>
         {item.settled ? <Status tone={item.condition === "ok" ? "good" : "warn"}>{CONDITION[item.condition ?? "ok"] ?? item.condition}</Status>
-          : away ? <Status>With the member</Status>
-          : broken ? <Status tone="bad">{`This copy is ${item.copyStatus ?? "missing"}. Scan another one`}</Status>
+          : away ? (box.returns.partlyBack ? <Status tone="warn">Missing from the return</Status> : <Status>With the member</Status>)
+          : broken ? <Status tone="bad">{`This copy is ${item.copyStatus ?? "missing"}${spares ? ". Scan another one" : ""}`}</Status>
           : item.packed ? <Status tone="good">In the box</Status> : <Status tone="warn">On the shelf</Status>}
+        {canMiss ? <span className="st-dim st-num"> {spares ? `${spares} more` : "No other copy"}</span> : null}
         {reported !== undefined ? <span className="st-dim"> Reported as damaged{reported ? `: ${reported}` : ""}</span> : null}
       </span>
-      {away ? null : <span className="st-dim st-num">{item.settled || item.packed ? "" : spares ? `${spares} more on the shelf` : "No other copy"}</span>}
+      {away || canMiss ? null : <span className="st-dim st-num">{item.settled || item.packed ? "" : spares ? `${spares} more on the shelf` : "No other copy"}</span>}
+      {canMiss ? (
+        <ActionForm action={copyMissingAction} values={{ boxId: box.id, lineId: item.id, code: item.code! }} button="This copy is missing" look="quiet" confirm={`${item.code} is marked as lost. ${spares ? "Another copy takes its place." : "No other copy is on the shelf."}`} />
+      ) : null}
+      {toPack && broken && !spares ? (
+        box.items.filter((one) => one.slot === item.slot).length > 1 ? (
+          <details className="st-more">
+            <summary>Ship without this disc</summary>
+            <ActionForm action={shipWithoutAction} values={{ boxId: box.id, lineId: item.id }} button="Ship without it" row confirm="The disc goes to the top of the member's queue, and the member gets an email. Nothing is charged.">
+              <TextField label="Why?" hint="The member reads this." name="reason" autoComplete="off" maxLength={300} required />
+            </ActionForm>
+          </details>
+        ) : <span className="st-dim">The only disc of this order. Add a copy under Titles and stock, or cancel the order.</span>
+      ) : null}
       {away ? (
         <details className="st-more">
           <summary>Damaged or lost</summary>
