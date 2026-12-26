@@ -92,6 +92,10 @@ test("the facts of the return rules are in the emails", () => {
   const overdue = renderEmail("return_overdue", DATA.return_overdue).text;
   assert.match(overdue, /day 28 .*\$7\.00/);
   assert.match(overdue, /day 60/);
+  const priced = renderEmail("purchase_notice", { boxNumber: 12, amountCents: 5498, discs: [{ name: "Heat", format: "4K UHD", cents: 2999 }, { name: "Alien", format: "DVD", cents: 2499 }] }).text;
+  for (const line of [/Heat \(4K UHD\), \$29\.99/, /Alien \(DVD\), \$24\.99/, /Replacement cost in all: \$54\.98/]) assert.match(priced, line);
+  assert.match(renderEmail("order_waiting", DATA.order_waiting).text, /open My Account and choose "Ask us to ship order 1 alone"/);
+  for (const kind of ["return_reminder", "return_overdue"] as const) assert.match(renderEmail(kind, DATA[kind]).text, /lost the label or the box\? Email customersupport@choovierentals\.com/i);
   for (const kind of ["label_fee_notice", "purchase_notice", "damage_notice"] as const) assert.match(renderEmail(kind, DATA[kind]).text, /24 hours after this email at the earliest/);
 });
 
