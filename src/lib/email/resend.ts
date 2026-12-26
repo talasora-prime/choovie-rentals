@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { refusedRecipient } from "./recipient";
 import type { EmailMessage, EmailSender, EmailSendOptions, EmailSendResult } from "./index";
 
 /** Sends through the Resend HTTPS API. The generic idempotencyKey maps to Resend's Idempotency-Key. */
@@ -13,6 +14,8 @@ export class ResendSender implements EmailSender {
   }
 
   async send(message: EmailMessage, options?: EmailSendOptions): Promise<EmailSendResult> {
+    const refused = refusedRecipient(message.to);
+    if (refused) return { ok: false, error: refused };
     const { data, error } = await this.client.emails.send(
       {
         from: this.from,

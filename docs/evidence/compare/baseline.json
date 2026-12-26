@@ -1,0 +1,1414 @@
+{
+  "method": [
+    "Lighthouse: standard phone and desktop settings, simulated throttling, fresh Chromium per run, one page at a time, median per number.",
+    "The original: one run per page and size, one page at a time with pauses.",
+    "axe: WCAG 2.2 A and AA rules, on the same load as the pictures.",
+    "Limits and what the numbers mean: baseline.md"
+  ],
+  "sites": {
+    "first": {
+      "base": "http://127.0.0.1:55610",
+      "pictures": {
+        "date": "2026-12-26T07:40:30.258Z",
+        "chrome": "161.0.8219.4",
+        "axe": "4.14.1",
+        "pages": {
+          "home": {
+            "url": "http://127.0.0.1:55610/",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              },
+              "1440": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              }
+            }
+          },
+          "movies": {
+            "url": "http://127.0.0.1:55610/product-type/movies",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              },
+              "1440": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              }
+            }
+          },
+          "title": {
+            "url": "http://127.0.0.1:55610/product/made",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              },
+              "1440": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              }
+            }
+          },
+          "subscribe": {
+            "url": "http://127.0.0.1:55610/subscribe",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              },
+              "1440": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              }
+            }
+          },
+          "faq": {
+            "url": "http://127.0.0.1:55610/faq",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              },
+              "1440": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              }
+            }
+          },
+          "login": {
+            "url": "http://127.0.0.1:55610/my-account",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 1,
+                "elements": 1,
+                "serious": 1,
+                "ids": [
+                  "target-size"
+                ]
+              },
+              "1440": {
+                "rules": 1,
+                "elements": 1,
+                "serious": 1,
+                "ids": [
+                  "target-size"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "note": "Tag original-forgejo-staging (c473e7c), production build on this machine",
+      "speed": {
+        "date": "2026-12-26T07:35:55.827Z",
+        "lighthouse": "13.9.1",
+        "chrome": "161.0.0.0",
+        "runs": 3,
+        "machine": {
+          "cpu": "AMD EPYC 7742 64-Core Processor",
+          "cores": 48,
+          "memoryGb": 91,
+          "loadAtStart": 30.5,
+          "loadAtEnd": 12.2
+        },
+        "pages": {
+          "home": {
+            "mobile": {
+              "url": "http://127.0.0.1:55610/",
+              "median": {
+                "performance": 97,
+                "accessibility": 100,
+                "bestPractices": 96,
+                "lcpMs": 2632,
+                "cls": 0,
+                "tbtMs": 28,
+                "serverMs": 25,
+                "bytes": 4043763,
+                "jsBytes": 150741,
+                "imageBytes": 3742689,
+                "requests": 37,
+                "benchmarkIndex": 1908
+              },
+              "runs": [
+                {
+                  "performance": 96,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 2618,
+                  "cls": 0,
+                  "tbtMs": 108,
+                  "serverMs": 81,
+                  "bytes": 4043763,
+                  "jsBytes": 150741,
+                  "imageBytes": 3742689,
+                  "requests": 37,
+                  "benchmarkIndex": 1944
+                },
+                {
+                  "performance": 97,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 2633,
+                  "cls": 0,
+                  "tbtMs": 23,
+                  "serverMs": 20,
+                  "bytes": 4043763,
+                  "jsBytes": 150741,
+                  "imageBytes": 3742689,
+                  "requests": 37,
+                  "benchmarkIndex": 1884
+                },
+                {
+                  "performance": 97,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 2632,
+                  "cls": 0,
+                  "tbtMs": 28,
+                  "serverMs": 25,
+                  "bytes": 4043761,
+                  "jsBytes": 150741,
+                  "imageBytes": 3742689,
+                  "requests": 37,
+                  "benchmarkIndex": 1908
+                }
+              ]
+            },
+            "desktop": {
+              "url": "http://127.0.0.1:55610/",
+              "median": {
+                "performance": 100,
+                "accessibility": 100,
+                "bestPractices": 96,
+                "lcpMs": 527,
+                "cls": 0,
+                "tbtMs": 0,
+                "serverMs": 20,
+                "bytes": 4062891,
+                "jsBytes": 150741,
+                "imageBytes": 3742689,
+                "requests": 55,
+                "benchmarkIndex": 2015
+              },
+              "runs": [
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 527,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 21,
+                  "bytes": 4062891,
+                  "jsBytes": 150741,
+                  "imageBytes": 3742689,
+                  "requests": 55,
+                  "benchmarkIndex": 1876
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 527,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 20,
+                  "bytes": 4062885,
+                  "jsBytes": 150741,
+                  "imageBytes": 3742689,
+                  "requests": 55,
+                  "benchmarkIndex": 2015
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 530,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 19,
+                  "bytes": 4062891,
+                  "jsBytes": 150741,
+                  "imageBytes": 3742689,
+                  "requests": 55,
+                  "benchmarkIndex": 2124
+                }
+              ]
+            }
+          },
+          "movies": {
+            "mobile": {
+              "url": "http://127.0.0.1:55610/product-type/movies",
+              "median": {
+                "performance": 100,
+                "accessibility": 100,
+                "bestPractices": 100,
+                "lcpMs": 928,
+                "cls": 0,
+                "tbtMs": 19,
+                "serverMs": 19,
+                "bytes": 3610046,
+                "jsBytes": 157878,
+                "imageBytes": 3294504,
+                "requests": 33,
+                "benchmarkIndex": 2088
+              },
+              "runs": [
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 928,
+                  "cls": 0,
+                  "tbtMs": 24,
+                  "serverMs": 21,
+                  "bytes": 3610040,
+                  "jsBytes": 157878,
+                  "imageBytes": 3294504,
+                  "requests": 33,
+                  "benchmarkIndex": 2041
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 927,
+                  "cls": 0,
+                  "tbtMs": 19,
+                  "serverMs": 17,
+                  "bytes": 3610047,
+                  "jsBytes": 157878,
+                  "imageBytes": 3294504,
+                  "requests": 33,
+                  "benchmarkIndex": 2088
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 928,
+                  "cls": 0,
+                  "tbtMs": 18,
+                  "serverMs": 19,
+                  "bytes": 3610046,
+                  "jsBytes": 157878,
+                  "imageBytes": 3294504,
+                  "requests": 33,
+                  "benchmarkIndex": 2125
+                }
+              ]
+            },
+            "desktop": {
+              "url": "http://127.0.0.1:55610/product-type/movies",
+              "median": {
+                "performance": 100,
+                "accessibility": 100,
+                "bestPractices": 100,
+                "lcpMs": 253,
+                "cls": 0,
+                "tbtMs": 0,
+                "serverMs": 20,
+                "bytes": 3627524,
+                "jsBytes": 157878,
+                "imageBytes": 3294504,
+                "requests": 48,
+                "benchmarkIndex": 2083
+              },
+              "runs": [
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 253,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 19,
+                  "bytes": 3626202,
+                  "jsBytes": 157878,
+                  "imageBytes": 3294504,
+                  "requests": 47,
+                  "benchmarkIndex": 2126
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 209,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 23,
+                  "bytes": 3627524,
+                  "jsBytes": 157878,
+                  "imageBytes": 3294504,
+                  "requests": 48,
+                  "benchmarkIndex": 2016
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 253,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 20,
+                  "bytes": 3627526,
+                  "jsBytes": 157878,
+                  "imageBytes": 3294504,
+                  "requests": 48,
+                  "benchmarkIndex": 2083
+                }
+              ]
+            }
+          },
+          "title": {
+            "mobile": {
+              "url": "http://127.0.0.1:55610/product/made",
+              "median": {
+                "performance": 100,
+                "accessibility": 100,
+                "bestPractices": 96,
+                "lcpMs": 777,
+                "cls": 0,
+                "tbtMs": 19,
+                "serverMs": 13,
+                "bytes": 3592731,
+                "jsBytes": 149667,
+                "imageBytes": 3294504,
+                "requests": 30,
+                "benchmarkIndex": 2085
+              },
+              "runs": [
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 784,
+                  "cls": 0,
+                  "tbtMs": 19,
+                  "serverMs": 19,
+                  "bytes": 3592731,
+                  "jsBytes": 149667,
+                  "imageBytes": 3294504,
+                  "requests": 30,
+                  "benchmarkIndex": 1785
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 777,
+                  "cls": 0,
+                  "tbtMs": 19,
+                  "serverMs": 11,
+                  "bytes": 3592730,
+                  "jsBytes": 149667,
+                  "imageBytes": 3294504,
+                  "requests": 30,
+                  "benchmarkIndex": 2085
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 775,
+                  "cls": 0,
+                  "tbtMs": 19,
+                  "serverMs": 13,
+                  "bytes": 3592732,
+                  "jsBytes": 149667,
+                  "imageBytes": 3294504,
+                  "requests": 30,
+                  "benchmarkIndex": 2109
+                }
+              ]
+            },
+            "desktop": {
+              "url": "http://127.0.0.1:55610/product/made",
+              "median": {
+                "performance": 99,
+                "accessibility": 100,
+                "bestPractices": 96,
+                "lcpMs": 893,
+                "cls": 0,
+                "tbtMs": 0,
+                "serverMs": 12,
+                "bytes": 3607699,
+                "jsBytes": 149667,
+                "imageBytes": 3294504,
+                "requests": 42,
+                "benchmarkIndex": 2088
+              },
+              "runs": [
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 787,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 12,
+                  "bytes": 3607699,
+                  "jsBytes": 149667,
+                  "imageBytes": 3294504,
+                  "requests": 42,
+                  "benchmarkIndex": 2088
+                },
+                {
+                  "performance": 99,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 909,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 19,
+                  "bytes": 3607700,
+                  "jsBytes": 149667,
+                  "imageBytes": 3294504,
+                  "requests": 42,
+                  "benchmarkIndex": 2108
+                },
+                {
+                  "performance": 99,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 893,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 11,
+                  "bytes": 3607699,
+                  "jsBytes": 149667,
+                  "imageBytes": 3294504,
+                  "requests": 42,
+                  "benchmarkIndex": 2067
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "new": {
+      "base": "http://127.0.0.1:3110",
+      "pictures": {
+        "date": "2026-12-26T07:40:30.406Z",
+        "chrome": "161.0.8219.4",
+        "axe": "4.14.1",
+        "pages": {
+          "home": {
+            "url": "http://127.0.0.1:3110/",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              },
+              "1440": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              }
+            }
+          },
+          "movies": {
+            "url": "http://127.0.0.1:3110/product-type/movies",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              },
+              "1440": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              }
+            }
+          },
+          "title": {
+            "url": "http://127.0.0.1:3110/product/made",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              },
+              "1440": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              }
+            }
+          },
+          "subscribe": {
+            "url": "http://127.0.0.1:3110/subscribe",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              },
+              "1440": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              }
+            }
+          },
+          "faq": {
+            "url": "http://127.0.0.1:3110/faq",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              },
+              "1440": {
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
+              }
+            }
+          },
+          "login": {
+            "url": "http://127.0.0.1:3110/my-account",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 1,
+                "elements": 1,
+                "serious": 1,
+                "ids": [
+                  "target-size"
+                ]
+              },
+              "1440": {
+                "rules": 1,
+                "elements": 1,
+                "serious": 1,
+                "ids": [
+                  "target-size"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "note": "main at f3c2d5f, production build on this machine. The new public pages were not merged yet",
+      "speed": {
+        "date": "2026-12-26T07:38:20.131Z",
+        "lighthouse": "13.9.1",
+        "chrome": "161.0.0.0",
+        "runs": 3,
+        "machine": {
+          "cpu": "AMD EPYC 7742 64-Core Processor",
+          "cores": 48,
+          "memoryGb": 90,
+          "loadAtStart": 12.2,
+          "loadAtEnd": 17.9
+        },
+        "pages": {
+          "home": {
+            "mobile": {
+              "url": "http://127.0.0.1:3110/",
+              "median": {
+                "performance": 96,
+                "accessibility": 100,
+                "bestPractices": 100,
+                "lcpMs": 2709,
+                "cls": 0,
+                "tbtMs": 29,
+                "serverMs": 27,
+                "bytes": 3807869,
+                "jsBytes": 155826,
+                "imageBytes": 3526892,
+                "requests": 36,
+                "benchmarkIndex": 2088
+              },
+              "runs": [
+                {
+                  "performance": 96,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 2717,
+                  "cls": 0,
+                  "tbtMs": 32,
+                  "serverMs": 31,
+                  "bytes": 3807869,
+                  "jsBytes": 155826,
+                  "imageBytes": 3526892,
+                  "requests": 36,
+                  "benchmarkIndex": 2088
+                },
+                {
+                  "performance": 97,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 2635,
+                  "cls": 0,
+                  "tbtMs": 29,
+                  "serverMs": 19,
+                  "bytes": 3807869,
+                  "jsBytes": 155826,
+                  "imageBytes": 3526892,
+                  "requests": 36,
+                  "benchmarkIndex": 1948
+                },
+                {
+                  "performance": 96,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 2709,
+                  "cls": 0,
+                  "tbtMs": 26,
+                  "serverMs": 27,
+                  "bytes": 3807868,
+                  "jsBytes": 155826,
+                  "imageBytes": 3526892,
+                  "requests": 36,
+                  "benchmarkIndex": 2113
+                }
+              ]
+            },
+            "desktop": {
+              "url": "http://127.0.0.1:3110/",
+              "median": {
+                "performance": 100,
+                "accessibility": 100,
+                "bestPractices": 100,
+                "lcpMs": 557,
+                "cls": 0,
+                "tbtMs": 0,
+                "serverMs": 20,
+                "bytes": 3879830,
+                "jsBytes": 183722,
+                "imageBytes": 3526892,
+                "requests": 62,
+                "benchmarkIndex": 2116
+              },
+              "runs": [
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 552,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 19,
+                  "bytes": 3879830,
+                  "jsBytes": 183722,
+                  "imageBytes": 3526892,
+                  "requests": 62,
+                  "benchmarkIndex": 1928
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 557,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 20,
+                  "bytes": 3879826,
+                  "jsBytes": 183722,
+                  "imageBytes": 3526892,
+                  "requests": 62,
+                  "benchmarkIndex": 2190
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 558,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 35,
+                  "bytes": 3879837,
+                  "jsBytes": 183722,
+                  "imageBytes": 3526892,
+                  "requests": 62,
+                  "benchmarkIndex": 2116
+                }
+              ]
+            }
+          },
+          "movies": {
+            "mobile": {
+              "url": "http://127.0.0.1:3110/product-type/movies",
+              "median": {
+                "performance": 100,
+                "accessibility": 100,
+                "bestPractices": 100,
+                "lcpMs": 1085,
+                "cls": 0,
+                "tbtMs": 38,
+                "serverMs": 20,
+                "bytes": 3615014,
+                "jsBytes": 168995,
+                "imageBytes": 3301224,
+                "requests": 40,
+                "benchmarkIndex": 2019
+              },
+              "runs": [
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 1085,
+                  "cls": 0,
+                  "tbtMs": 36,
+                  "serverMs": 20,
+                  "bytes": 3615014,
+                  "jsBytes": 168995,
+                  "imageBytes": 3301224,
+                  "requests": 40,
+                  "benchmarkIndex": 2019
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 1090,
+                  "cls": 0,
+                  "tbtMs": 66,
+                  "serverMs": 20,
+                  "bytes": 3615015,
+                  "jsBytes": 168995,
+                  "imageBytes": 3301224,
+                  "requests": 40,
+                  "benchmarkIndex": 2038
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 1085,
+                  "cls": 0,
+                  "tbtMs": 38,
+                  "serverMs": 19,
+                  "bytes": 3615014,
+                  "jsBytes": 168995,
+                  "imageBytes": 3301224,
+                  "requests": 40,
+                  "benchmarkIndex": 1807
+                }
+              ]
+            },
+            "desktop": {
+              "url": "http://127.0.0.1:3110/product-type/movies",
+              "median": {
+                "performance": 99,
+                "accessibility": 100,
+                "bestPractices": 100,
+                "lcpMs": 960,
+                "cls": 0,
+                "tbtMs": 0,
+                "serverMs": 25,
+                "bytes": 3672925,
+                "jsBytes": 188886,
+                "imageBytes": 3301224,
+                "requests": 60,
+                "benchmarkIndex": 2061
+              },
+              "runs": [
+                {
+                  "performance": 99,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 952,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 16,
+                  "bytes": 3672917,
+                  "jsBytes": 188886,
+                  "imageBytes": 3301224,
+                  "requests": 60,
+                  "benchmarkIndex": 2061
+                },
+                {
+                  "performance": 99,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 960,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 33,
+                  "bytes": 3672925,
+                  "jsBytes": 188886,
+                  "imageBytes": 3301224,
+                  "requests": 60,
+                  "benchmarkIndex": 2093
+                },
+                {
+                  "performance": 99,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 961,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 25,
+                  "bytes": 3674358,
+                  "jsBytes": 188886,
+                  "imageBytes": 3301224,
+                  "requests": 61,
+                  "benchmarkIndex": 1870
+                }
+              ]
+            }
+          },
+          "title": {
+            "mobile": {
+              "url": "http://127.0.0.1:3110/product/made",
+              "median": {
+                "performance": 100,
+                "accessibility": 100,
+                "bestPractices": 96,
+                "lcpMs": 942,
+                "cls": 0,
+                "tbtMs": 29,
+                "serverMs": 16,
+                "bytes": 3587818,
+                "jsBytes": 159668,
+                "imageBytes": 3301224,
+                "requests": 33,
+                "benchmarkIndex": 1783
+              },
+              "runs": [
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 938,
+                  "cls": 0,
+                  "tbtMs": 29,
+                  "serverMs": 16,
+                  "bytes": 3587818,
+                  "jsBytes": 159668,
+                  "imageBytes": 3301224,
+                  "requests": 33,
+                  "benchmarkIndex": 1783
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 946,
+                  "cls": 0,
+                  "tbtMs": 58,
+                  "serverMs": 19,
+                  "bytes": 3587820,
+                  "jsBytes": 159668,
+                  "imageBytes": 3301224,
+                  "requests": 33,
+                  "benchmarkIndex": 1758
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 942,
+                  "cls": 0,
+                  "tbtMs": 29,
+                  "serverMs": 12,
+                  "bytes": 3587814,
+                  "jsBytes": 159668,
+                  "imageBytes": 3301224,
+                  "requests": 33,
+                  "benchmarkIndex": 2037
+                }
+              ]
+            },
+            "desktop": {
+              "url": "http://127.0.0.1:3110/product/made",
+              "median": {
+                "performance": 99,
+                "accessibility": 100,
+                "bestPractices": 96,
+                "lcpMs": 921,
+                "cls": 0,
+                "tbtMs": 0,
+                "serverMs": 12,
+                "bytes": 3650272,
+                "jsBytes": 187564,
+                "imageBytes": 3301224,
+                "requests": 53,
+                "benchmarkIndex": 2012
+              },
+              "runs": [
+                {
+                  "performance": 98,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 1044,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 11,
+                  "bytes": 3650277,
+                  "jsBytes": 187564,
+                  "imageBytes": 3301224,
+                  "requests": 53,
+                  "benchmarkIndex": 1755
+                },
+                {
+                  "performance": 99,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 893,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 12,
+                  "bytes": 3650265,
+                  "jsBytes": 187564,
+                  "imageBytes": 3301224,
+                  "requests": 53,
+                  "benchmarkIndex": 2065
+                },
+                {
+                  "performance": 99,
+                  "accessibility": 100,
+                  "bestPractices": 96,
+                  "lcpMs": 921,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 12,
+                  "bytes": 3650272,
+                  "jsBytes": 187564,
+                  "imageBytes": 3301224,
+                  "requests": 53,
+                  "benchmarkIndex": 2012
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "original": {
+      "base": "https://www.choovierentals.com",
+      "note": "Live WordPress and WooCommerce shop, over the internet",
+      "pictures": {
+        "date": "2026-12-26T07:33:56.607Z",
+        "chrome": "161.0.8219.4",
+        "axe": "4.14.1",
+        "pages": {
+          "home": {
+            "url": "https://www.choovierentals.com/",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 4,
+                "elements": 43,
+                "serious": 4,
+                "ids": [
+                  "color-contrast",
+                  "image-alt",
+                  "link-in-text-block",
+                  "link-name"
+                ]
+              },
+              "1440": {
+                "rules": 4,
+                "elements": 43,
+                "serious": 4,
+                "ids": [
+                  "color-contrast",
+                  "image-alt",
+                  "link-in-text-block",
+                  "link-name"
+                ]
+              }
+            }
+          },
+          "movies": {
+            "url": "https://www.choovierentals.com/product-type/movies/",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 5,
+                "elements": 43,
+                "serious": 5,
+                "ids": [
+                  "color-contrast",
+                  "image-alt",
+                  "label",
+                  "link-name",
+                  "select-name"
+                ]
+              },
+              "1440": {
+                "rules": 5,
+                "elements": 44,
+                "serious": 5,
+                "ids": [
+                  "color-contrast",
+                  "image-alt",
+                  "label",
+                  "link-name",
+                  "select-name"
+                ]
+              }
+            }
+          },
+          "title": {
+            "url": "https://www.choovierentals.com/product/made/",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 3,
+                "elements": 15,
+                "serious": 3,
+                "ids": [
+                  "color-contrast",
+                  "image-alt",
+                  "link-name"
+                ]
+              },
+              "1440": {
+                "rules": 3,
+                "elements": 15,
+                "serious": 3,
+                "ids": [
+                  "color-contrast",
+                  "image-alt",
+                  "link-name"
+                ]
+              }
+            }
+          },
+          "subscribe": {
+            "url": "https://www.choovierentals.com/subscribe/",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 1,
+                "elements": 2,
+                "serious": 1,
+                "ids": [
+                  "color-contrast"
+                ]
+              },
+              "1440": {
+                "rules": 1,
+                "elements": 2,
+                "serious": 1,
+                "ids": [
+                  "color-contrast"
+                ]
+              }
+            }
+          },
+          "faq": {
+            "url": "https://www.choovierentals.com/faq/",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 1,
+                "elements": 2,
+                "serious": 1,
+                "ids": [
+                  "color-contrast"
+                ]
+              },
+              "1440": {
+                "rules": 1,
+                "elements": 2,
+                "serious": 1,
+                "ids": [
+                  "color-contrast"
+                ]
+              }
+            }
+          },
+          "login": {
+            "url": "https://www.choovierentals.com/my-account/",
+            "status": 200,
+            "axe": {
+              "390": {
+                "rules": 3,
+                "elements": 5,
+                "serious": 3,
+                "ids": [
+                  "color-contrast",
+                  "link-in-text-block",
+                  "target-size"
+                ]
+              },
+              "1440": {
+                "rules": 3,
+                "elements": 5,
+                "serious": 3,
+                "ids": [
+                  "color-contrast",
+                  "link-in-text-block",
+                  "target-size"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "speed": {
+        "date": "2026-12-26T07:40:19.043Z",
+        "lighthouse": "13.9.1",
+        "chrome": "161.0.0.0",
+        "runs": 1,
+        "machine": {
+          "cpu": "AMD EPYC 7742 64-Core Processor",
+          "cores": 48,
+          "memoryGb": 89,
+          "loadAtStart": 17.9,
+          "loadAtEnd": 15.5
+        },
+        "pages": {
+          "home": {
+            "mobile": {
+              "url": "https://www.choovierentals.com/",
+              "median": {
+                "performance": 68,
+                "accessibility": 83,
+                "bestPractices": 58,
+                "lcpMs": 3640,
+                "cls": 0.002,
+                "tbtMs": 828,
+                "serverMs": 162,
+                "bytes": 1468701,
+                "jsBytes": 1039493,
+                "imageBytes": 184786,
+                "requests": 98,
+                "benchmarkIndex": 1787
+              },
+              "runs": [
+                {
+                  "performance": 68,
+                  "accessibility": 83,
+                  "bestPractices": 58,
+                  "lcpMs": 3640,
+                  "cls": 0.002,
+                  "tbtMs": 828,
+                  "serverMs": 162,
+                  "bytes": 1468701,
+                  "jsBytes": 1039493,
+                  "imageBytes": 184786,
+                  "requests": 98,
+                  "benchmarkIndex": 1787
+                }
+              ]
+            },
+            "desktop": {
+              "url": "https://www.choovierentals.com/",
+              "median": {
+                "performance": 100,
+                "accessibility": 84,
+                "bestPractices": 58,
+                "lcpMs": 685,
+                "cls": 0.011,
+                "tbtMs": 20,
+                "serverMs": 328,
+                "bytes": 1459349,
+                "jsBytes": 1045700,
+                "imageBytes": 168727,
+                "requests": 100,
+                "benchmarkIndex": 2067
+              },
+              "runs": [
+                {
+                  "performance": 100,
+                  "accessibility": 84,
+                  "bestPractices": 58,
+                  "lcpMs": 685,
+                  "cls": 0.011,
+                  "tbtMs": 20,
+                  "serverMs": 328,
+                  "bytes": 1459349,
+                  "jsBytes": 1045700,
+                  "imageBytes": 168727,
+                  "requests": 100,
+                  "benchmarkIndex": 2067
+                }
+              ]
+            }
+          },
+          "movies": {
+            "mobile": {
+              "url": "https://www.choovierentals.com/product-type/movies/",
+              "median": {
+                "performance": 74,
+                "accessibility": 78,
+                "bestPractices": 58,
+                "lcpMs": 2202,
+                "cls": 0.001,
+                "tbtMs": 969,
+                "serverMs": 202,
+                "bytes": 1644023,
+                "jsBytes": 1097469,
+                "imageBytes": 281707,
+                "requests": 101,
+                "benchmarkIndex": 1853
+              },
+              "runs": [
+                {
+                  "performance": 74,
+                  "accessibility": 78,
+                  "bestPractices": 58,
+                  "lcpMs": 2202,
+                  "cls": 0.001,
+                  "tbtMs": 969,
+                  "serverMs": 202,
+                  "bytes": 1644023,
+                  "jsBytes": 1097469,
+                  "imageBytes": 281707,
+                  "requests": 101,
+                  "benchmarkIndex": 1853
+                }
+              ]
+            },
+            "desktop": {
+              "url": "https://www.choovierentals.com/product-type/movies/",
+              "median": {
+                "performance": 100,
+                "accessibility": 79,
+                "bestPractices": 58,
+                "lcpMs": 486,
+                "cls": 0.005,
+                "tbtMs": 17,
+                "serverMs": 152,
+                "bytes": 1831834,
+                "jsBytes": 1103842,
+                "imageBytes": 463603,
+                "requests": 105,
+                "benchmarkIndex": 1921
+              },
+              "runs": [
+                {
+                  "performance": 100,
+                  "accessibility": 79,
+                  "bestPractices": 58,
+                  "lcpMs": 486,
+                  "cls": 0.005,
+                  "tbtMs": 17,
+                  "serverMs": 152,
+                  "bytes": 1831834,
+                  "jsBytes": 1103842,
+                  "imageBytes": 463603,
+                  "requests": 105,
+                  "benchmarkIndex": 1921
+                }
+              ]
+            }
+          },
+          "title": {
+            "mobile": {
+              "url": "https://www.choovierentals.com/product/made/",
+              "median": {
+                "performance": 67,
+                "accessibility": 88,
+                "bestPractices": 58,
+                "lcpMs": 2057,
+                "cls": 0,
+                "tbtMs": 1214,
+                "serverMs": 27,
+                "bytes": 1800007,
+                "jsBytes": 1395278,
+                "imageBytes": 140176,
+                "requests": 120,
+                "benchmarkIndex": 2037
+              },
+              "runs": [
+                {
+                  "performance": 67,
+                  "accessibility": 88,
+                  "bestPractices": 58,
+                  "lcpMs": 2057,
+                  "cls": 0,
+                  "tbtMs": 1214,
+                  "serverMs": 27,
+                  "bytes": 1800007,
+                  "jsBytes": 1395278,
+                  "imageBytes": 140176,
+                  "requests": 120,
+                  "benchmarkIndex": 2037
+                }
+              ]
+            },
+            "desktop": {
+              "url": "https://www.choovierentals.com/product/made/",
+              "median": {
+                "performance": 90,
+                "accessibility": 89,
+                "bestPractices": 58,
+                "lcpMs": 1284,
+                "cls": 0.002,
+                "tbtMs": 59,
+                "serverMs": 19,
+                "bytes": 1869216,
+                "jsBytes": 1399771,
+                "imageBytes": 204792,
+                "requests": 123,
+                "benchmarkIndex": 1955
+              },
+              "runs": [
+                {
+                  "performance": 90,
+                  "accessibility": 89,
+                  "bestPractices": 58,
+                  "lcpMs": 1284,
+                  "cls": 0.002,
+                  "tbtMs": 59,
+                  "serverMs": 19,
+                  "bytes": 1869216,
+                  "jsBytes": 1399771,
+                  "imageBytes": 204792,
+                  "requests": 123,
+                  "benchmarkIndex": 1955
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
