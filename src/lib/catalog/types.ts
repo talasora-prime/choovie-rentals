@@ -44,6 +44,9 @@ export type TitleCard = {
   synopsis: string | null;
 };
 
+/** A search suggestion. A season is one of them: the card is its first disc, `seasonDiscs` says how many there are. */
+export type SearchHit = TitleCard & { seasonDiscs: number };
+
 export type TitleDetail = TitleCard & {
   tagline: string | null;
   genres: string[];

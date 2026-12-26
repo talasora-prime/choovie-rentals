@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { discCopies, discs, titles } from "@/db/schema";
 import { remember } from "./cache";
 import { comingSoonNow, isComingSoon, isOut, releaseDay } from "./release";
-import { FORMATS, FORMAT_LABEL, type CatalogFacets, type CatalogPage, type CatalogQuery, type DiscOption, type TitleCard, type TitleDetail } from "./types";
+import { FORMATS, FORMAT_LABEL, type CatalogFacets, type CatalogPage, type CatalogQuery, type DiscOption, type SearchHit, type TitleCard, type TitleDetail } from "./types";
 import { matchingSlugs } from "./typesense";
 
 /** Filter counts and shelves are the same for every visitor. Stock on title pages, lists and in the queue is never kept. */
@@ -275,13 +275,26 @@ export function shelf({ section, sort = "newest", genre, limit = 12 }: ShelfOpti
   });
 }
 
-/** Live suggestions while someone types: the best titles and how many there are. */
-export async function searchTitles(q: string, limit = 8): Promise<{ items: TitleCard[]; total: number }> {
+/** How many discs each season of these shows has, by "series|season". */
+async function discsPerSeason(rows: TitleRow[]): Promise<Map<string, number>> {
+  const series = [...new Set(rows.flatMap((row) => row.seriesSlug ?? []))];
+  if (!series.length) return new Map();
+  const counts = await db()
+    .select({ series: titles.seriesSlug, season: titles.seasonNumber, discs: count() })
+    .from(titles)
+    .where(and(inArray(titles.seriesSlug, series), visible()))
+    .groupBy(titles.seriesSlug, titles.seasonNumber);
+  return new Map(counts.map((row) => [`${row.series}|${row.season}`, row.discs]));
+}
+
+/** Live suggestions while someone types: the best titles, a season as one, and how many there are. */
+export async function searchTitles(q: string, limit = 8): Promise<{ items: SearchHit[]; total: number }> {
   if (!q.trim()) return { items: [], total: 0 };
   const query: CatalogQuery = { ...NOTHING_CHOSEN, q, sort: "match" };
   const found = await findWords(q);
   const { rows, total } = await readPage(query, found, and(filters(query, found), firstDisc())!, limit);
-  return { items: await toCards(rows), total };
+  const [cards, seasons] = await Promise.all([toCards(rows), discsPerSeason(rows)]);
+  return { items: cards.map((card, index) => ({ ...card, seasonDiscs: seasons.get(`${rows[index]!.seriesSlug}|${rows[index]!.seasonNumber}`) ?? 1 })), total };
 }
 
 export const suggest = async (q: string, limit = 8): Promise<TitleCard[]> => (await searchTitles(q, limit)).items;

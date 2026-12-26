@@ -189,6 +189,7 @@ describe("with Typesense", { skip: live ? false : "TYPESENSE_API_KEY is not set"
   test("typos, beginnings, people and other spellings", async () => {
     const cases = { intersteler: "interstellar", "christofer nolan": "inception", "jamie lee curtis": "halloween", hallow: "halloween", walle: "wall-e", "wall e": "wall-e", "wall-e": "wall-e", seven: "se7en", "kurt russel": "the-thing", "fallout season 2": "fallout-s2-d1", "THE THING": "the-thing" };
     for (const [words, slug] of Object.entries(cases)) assert.equal(await first(words), slug, words);
+    assert.deepEqual((await searchTitles("fallout")).items.map((item) => [item.slug, item.seasonDiscs]), [["fallout-s2-d1", 2]]);
     assert.deepEqual(await searchTitles("qqqqxxxx"), { items: [], total: 0 });
   });
   test("filters, sorts and counts work on what the words found", async () => {

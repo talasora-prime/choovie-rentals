@@ -33,6 +33,15 @@ it("finds while typing and opens the chosen title with the keyboard", async () =
   expect(onClose).toHaveBeenCalled();
 });
 
+it("suggests a season as one, with its number of discs", async () => {
+  const show = { kind: "show", name: "Fallout", year: 2025 } as const;
+  vi.stubGlobal("fetch", vi.fn(async () => answer([{ ...card({ ...show, slug: "fallout-s2-d1", discLabel: "Season 2, disc 1" }), seasonDiscs: 3 }, { ...card({ ...show, slug: "one-d1", name: "Chernobyl", discLabel: "Season 1, disc 1" }), seasonDiscs: 1 }])));
+  render(<SearchOverlay onClose={onClose} />);
+  type("fall");
+  expect(await screen.findByRole("option", { name: /Fallout/ })).toHaveTextContent(/^Fallout, Season 22025, Show, 3 discs/);
+  expect(screen.getByRole("option", { name: /Chernobyl/ })).toHaveTextContent(/^Chernobyl, Season 1, disc 12025, Show/);
+});
+
 it("goes to all results with Enter, and from the last row", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => answer([card({})])));
   render(<SearchOverlay onClose={onClose} />);
