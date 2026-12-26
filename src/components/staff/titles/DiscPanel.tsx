@@ -41,16 +41,15 @@ export function DiscPanel({ disc, slug, found }: { disc: DiscDetail; slug: strin
         ))}
       </dl>
       {disc.copies.length ? (
-        <Table label={`Copies on ${label}`} head={["Code", "State", { text: "Reason", className: "st-wide" }, { text: "Changed", className: "st-wide" }, { text: "Action", className: "st-right" }]}>
+        <Table label={`Copies on ${label}`} head={["Code", "State", { text: "Action", className: "st-right" }]}>
           {disc.copies.map((copy) => (
             <tr key={copy.id} id={copy.code} className={copy.code === found ? "cat-found" : undefined}>
               <td><Link className="st-link st-code" href={`/staff/log?copy=${copy.code}`} prefetch={false} title="What happened to this copy">{copy.code}</Link></td>
               <td>
                 <Status tone={COPY_TONE[copy.status]}>{copy.status}</Status>{" "}
                 {copy.box ? <Link className="st-link" href={`/staff/boxes/${copy.box}`} prefetch={false}>box {copy.box}</Link> : null}
+                {copy.note ? <div className="st-dim">{copy.note}, {dayText(copy.updatedAt)}</div> : null}
               </td>
-              <td className="st-wide st-dim">{copy.note}</td>
-              <td className="st-wide st-dim">{dayText(copy.updatedAt)}</td>
               <td className="st-right">{COPY_MOVES[copy.status].length ? <ChangeCopy copy={copy} /> : null}</td>
             </tr>
           ))}
