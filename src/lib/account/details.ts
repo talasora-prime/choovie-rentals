@@ -1,6 +1,8 @@
-import { eq, sql } from "drizzle-orm";
-import { db } from "@/db";
-import { users } from "@/db/schema";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { db, type Tx } from "@/db";
+import { passwordResetTokens, users } from "@/db/schema";
+import { now } from "@/lib/clock";
+import { cleanText } from "@/lib/text";
 import { emailError, normalizeEmail, passwordError } from "@/lib/auth/identifiers";
 import { allowPasswordCheck, TOO_MANY } from "@/lib/auth/limits";
 import { logIn } from "@/lib/auth/login";
@@ -15,7 +17,7 @@ export type DetailsResult = { ok: true } | { ok: false; field?: Field; error: st
 const no = (error: string, field?: Field): DetailsResult => ({ ok: false, error, ...(field ? { field } : {}) });
 
 export async function saveName(memberId: string, name: string): Promise<DetailsResult> {
-  const clean = name.trim();
+  const clean = cleanText(name);
   if (clean.length > NAME_LIMIT) return no(`Use at most ${NAME_LIMIT} characters for your name.`, "displayName");
   await db().update(users).set({ name: clean || null }).where(eq(users.id, memberId));
   return { ok: true };
@@ -27,7 +29,10 @@ export async function changeEmail(memberId: string, input: { email: string; curr
   const refused = await checkPassword(memberId, input.currentPassword);
   if (refused) return refused;
   try {
-    await db().update(users).set({ email: normalizeEmail(input.email) }).where(eq(users.id, memberId));
+    await db().transaction(async (tx) => {
+      await tx.update(users).set({ email: normalizeEmail(input.email) }).where(eq(users.id, memberId));
+      await endResetLinks(tx, memberId);
+    });
   } catch (error) {
     if (brokenUniqueRule(error) === null) throw error;
     return no("Another account uses that email address.", "email");
@@ -42,13 +47,19 @@ export async function changePassword(memberId: string, input: { currentPassword:
   const refused = await checkPassword(memberId, input.currentPassword);
   if (refused) return refused;
   const session = await readSession();
-  const [member] = await db()
-    .update(users)
-    .set({ passwordHash: await hashPassword(input.newPassword), sessionVersion: sql`${users.sessionVersion} + 1` })
-    .where(eq(users.id, memberId))
-    .returning({ email: users.email });
+  const passwordHash = await hashPassword(input.newPassword);
+  const member = await db().transaction(async (tx) => {
+    await endResetLinks(tx, memberId);
+    const [row] = await tx.update(users).set({ passwordHash, sessionVersion: sql`${users.sessionVersion} + 1` }).where(eq(users.id, memberId)).returning({ email: users.email });
+    return row;
+  });
   if (session) await logIn({ identifier: member!.email, password: input.newPassword, remember: session.user.remember });
   return { ok: true };
+}
+
+/** A reset link that somebody else asked for must not undo this change. */
+async function endResetLinks(tx: Tx, memberId: string): Promise<void> {
+  await tx.update(passwordResetTokens).set({ usedAt: now() }).where(and(eq(passwordResetTokens.userId, memberId), isNull(passwordResetTokens.usedAt)));
 }
 
 async function checkPassword(memberId: string, password: string): Promise<DetailsResult | null> {
