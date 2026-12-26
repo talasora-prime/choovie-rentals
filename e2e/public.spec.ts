@@ -37,6 +37,36 @@ test.describe("every state is whole", () => {
   });
 });
 
+test("the header names every link at every width, with discs in the queue", async ({ page }) => {
+  await page.route("**/api/queue", (route) => route.fulfill({ json: { signedIn: true, ids: ["a", "b"] } }));
+  for (const width of [390, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(MOVIES);
+    await expect(page.getByRole("link", { name: "Movie Queue 2 discs", exact: true })).toBeVisible();
+    if (width >= 900) await expect(page.getByRole("banner").getByRole("link", { name: "Log in", exact: true })).toBeVisible();
+    await expectAccessible(page, ".site-head");
+    await expectNoSidewaysScroll(page);
+  }
+});
+
+test("on small phones no box picture covers the words of a plan", async ({ page }) => {
+  test.skip(!isPhone(page), "side by side only on phones");
+  for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    const covered = await page.locator(".home-plans li").evaluateAll((plans) => plans.flatMap((plan) => {
+      const boxes = plan.querySelector(".home-boxes")!.getBoundingClientRect();
+      return [...plan.querySelectorAll("p")].filter((words) => {
+        const range = document.createRange();
+        range.selectNodeContents(words);
+        return [...range.getClientRects()].some((line) => line.right > boxes.left && line.bottom > boxes.top && line.top < boxes.bottom);
+      }).map((words) => words.textContent);
+    }));
+    expect(covered, `${width} px wide`).toEqual([]);
+    await expectNoSidewaysScroll(page);
+  }
+});
+
 test("a filter changes the address, keeps the place, and Back undoes it", async ({ page }) => {
   test.skip(isPhone(page), "phones have the sheet");
   await page.goto(MOVIES);

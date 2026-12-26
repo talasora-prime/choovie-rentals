@@ -28,7 +28,9 @@
     .site-tool:hover { background: #ffffff14; }
   }
   @media (max-width: 1119px) {
-    .site-tool > span, .site-search kbd { display: none; }
+    .site-search kbd { display: none; }
+    /* Only the icon is seen; the words still name the link. */
+    .site-tool > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .site-tool .site-count { position: absolute; top: 2px; right: 1px; min-width: 19px; height: 19px; padding-inline: 5px; font-size: 13px; }
   }
   @media (min-width: 900px) {

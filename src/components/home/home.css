@@ -127,7 +127,8 @@
     .home-plans li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
     .home-plans li > * { grid-column: 1; }
     .home-plans h3 { grid-column: 1 / -1; }
-    .home-price { white-space: nowrap; }
+    .home-plans .ui-meter-order { gap: 1px; }
+    .home-plans .ui-meter-disc { width: 6px; }
     .home-price b { font-size: 40px; }
     .home-plans .home-boxes { grid-area: 2 / 2 / span 3; flex-direction: column; align-self: center; margin: 0; }
     .home-lead .ui-case { height: min(88vw, 400px); }
