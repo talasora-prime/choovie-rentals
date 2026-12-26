@@ -1,5 +1,5 @@
 // How a queue fills the next orders. Only discs that are on the shelf now go into an order; the others keep their place.
-import type { DiscView } from "./discs";
+import type { DiscView } from "./disc-view";
 
 export type QueueRow = { disc: DiscView; /** Zero-based place in the whole queue. */ place: number; /** Passed over by this order. */ skipped: boolean };
 export type QueueSection = {

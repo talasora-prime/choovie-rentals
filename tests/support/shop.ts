@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { asc, eq } from "drizzle-orm";
 import { db } from "../../src/db";
-import { discCopies, discs, titles, users } from "../../src/db/schema";
+import { discCopies, discountCodes, discs, emailOutbox, payments, subscriptions, titles, users } from "../../src/db/schema";
 import type { DiscFormat } from "../../src/lib/catalog/types";
 import { newDiscCode } from "../../src/lib/rentals/codes";
 import { emptyAccountTables } from "../auth/db";
@@ -44,3 +45,23 @@ export function fromPage(path: string, method: string, body?: unknown, headers: 
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
+
+export async function addCode(code = "20OFF", percentOff = 20, more: Partial<typeof discountCodes.$inferInsert> = {}) {
+  const [row] = await db().insert(discountCodes).values({ code, percentOff, ...more }).returning({ id: discountCodes.id });
+  return row!.id;
+}
+
+export async function mailsOf(memberId: string) {
+  const rows = await db().select({ kind: emailOutbox.kind }).from(emailOutbox).where(eq(emailOutbox.memberId, memberId)).orderBy(asc(emailOutbox.createdAt));
+  return rows.map((row) => row.kind);
+}
+
+export async function paymentsOf(memberId: string) {
+  return db().select().from(payments).where(eq(payments.memberId, memberId)).orderBy(asc(payments.createdAt));
+}
+
+export async function plansOf(memberId: string) {
+  return db().select().from(subscriptions).where(eq(subscriptions.userId, memberId)).orderBy(asc(subscriptions.createdAt));
+}
+
+export const ADDRESS = { fullName: "Ada Lovelace", line1: "1 Main St", line2: "", city: "Milwaukee", region: "WI", postalCode: "53202", phone: "" };

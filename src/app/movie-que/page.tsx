@@ -1,33 +1,51 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { EmptyState, FormatMark, ButtonLink } from "@/components/ui";
+import { boxWords, trayOrders } from "@/components/account/box-words";
+import { plural } from "@/components/account/format";
+import { QueueBoard } from "@/components/queue/QueueBoard";
+import { QueueSkeleton } from "@/components/queue/QueueSkeleton";
+import { BoxTray, ButtonLink, EmptyState } from "@/components/ui";
 import { getSessionMember } from "@/lib/account/member";
-import { discName } from "@/lib/queue/discs";
+import { readUnpaidMonth } from "@/lib/account/renewal";
+import { orderBeingBuilt } from "@/lib/cart/service";
 import { readQueue } from "@/lib/queue/queue";
+import { orderStatus } from "@/lib/queue/status";
+import { readRentalState } from "@/lib/rentals/state";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Movie Queue" };
+export const metadata: Metadata = pageMeta({ title: "Movie Queue", path: "/movie-que", personal: true });
 
-// The full page (orders, box, drag and drop) follows in lane C's main pull request.
 export default async function Page() {
   const member = await getSessionMember();
-  if (!member) redirect("/my-account?next=/movie-que");
-  const queue = await readQueue(member.id);
+  return <div className="ui-wrap">{member ? <Suspense fallback={<QueueSkeleton />}><Queue memberId={member.id} /></Suspense> : <SignedOut />}</div>;
+}
+
+async function Queue({ memberId }: { memberId: string }) {
+  const [state, queue, unpaid] = await Promise.all([readRentalState(memberId), readQueue(memberId), readUnpaidMonth(memberId)]);
+  const next = orderBeingBuilt(state);
+  const open = state.live.find((box) => box.status === "open" && box.orders.length > 0 && box.orders.length < box.ordersNeeded) ?? null;
+  const boxes = state.live.filter((box) => box !== open).map((box) => ({ number: box.number, label: boxWords(box).label }));
   return (
-    <div className="ui-wrap py-10">
-      <h1 className="ui-h1">Movie Queue</h1>
-      {queue.length === 0 ? (
-        <EmptyState title="Your queue is empty" action={<ButtonLink look="primary" href="/product-type/movies">Browse movies</ButtonLink>}>
-          Add the discs you want to see first.
+    <>
+      <div className="qb-title">
+        <h1 className="ui-h1">Movie Queue</h1>
+        {queue.length > 0 ? <p>{plural(queue.length, "disc")}</p> : null}
+      </div>
+      <QueueBoard queue={queue} next={next} status={orderStatus(state, unpaid)} placed={trayOrders(open, next.size).slice(0, open?.orders.length ?? 0)} boxes={boxes} />
+    </>
+  );
+}
+
+function SignedOut() {
+  return (
+    <>
+      <div className="qb-title"><h1 className="ui-h1">Movie Queue</h1></div>
+      <div className="qb qb-out">
+        <div className="qb-side"><div className="qb-box"><BoxTray orders={trayOrders(null, 6)} label="An empty box with two orders of 6 discs" /></div></div>
+        <EmptyState title="Log in to use your Movie Queue" action={<div className="flex flex-wrap gap-3"><ButtonLink look="primary" href="/my-account?next=/movie-que">Log in</ButtonLink><ButtonLink href="/subscribe">See plans</ButtonLink></div>}>
+          Put the discs you want in order. The first ones fill your next box.
         </EmptyState>
-      ) : (
-        <ol className="mt-6 grid gap-3">
-          {queue.map((disc) => (
-            <li key={disc.discId} className="flex items-center gap-3">
-              <FormatMark format={disc.format} /> {discName(disc)}
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
+      </div>
+    </>
   );
 }

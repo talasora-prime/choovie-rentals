@@ -1,34 +1,26 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { getSessionMember } from "@/lib/account/member";
-import { completeResetAction } from "../actions";
-import { CompactAuth } from "../compact-auth";
-import { ResetCompleteForm } from "../reset-forms";
+import { AuthCase } from "@/components/account/AuthCase";
+import { NewPasswordForm } from "@/components/account/AuthForms";
+import { ButtonLink } from "@/components/ui";
+import { resetLinkWorks } from "@/lib/auth/reset";
+import { pageMeta } from "@/lib/seo";
+import { newPasswordAction } from "../actions";
 
-export const metadata: Metadata = { title: "Choose a new password" };
+// The address holds a secret, so no other site may see it as the page somebody came from.
+export const metadata: Metadata = { ...pageMeta({ title: "Choose a new password", path: "/my-account/reset", personal: true }), referrer: "no-referrer" };
 
-// Compact-card adaptation. Reset completion has no 1106 frame.
-export default async function ResetPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
-  if (await getSessionMember()) redirect("/my-account");
-  const token = (await searchParams).token ?? "";
+export default async function Page({ searchParams }: { searchParams: Promise<{ token?: string | string[] }> }) {
+  const { token } = await searchParams;
+  if (typeof token !== "string" || !(await resetLinkWorks(token))) {
+    return (
+      <AuthCase open={null} title="This link doesn't work anymore" lede={<p>Reset links work once, for 60 minutes. Ask for a new one.</p>}>
+        <ButtonLink href="/my-account/lost-password" look="primary" block>Get a new link</ButtonLink>
+      </AuthCase>
+    );
+  }
   return (
-    <CompactAuth
-      mode="reset"
-      plan={null}
-      heading="Choose a new password"
-      after={
-        <a href="/my-account/lost-password" className="text-[#ce9143] underline">
-          Request another reset
-        </a>
-      }
-    >
-      {token ? (
-        <ResetCompleteForm token={token} action={completeResetAction} />
-      ) : (
-        <p role="alert" className="text-sm text-[#feba55]">
-          Error: This reset link is invalid or expired.
-        </p>
-      )}
-    </CompactAuth>
+    <AuthCase open={null} title="Choose a new password">
+      <NewPasswordForm action={newPasswordAction} token={token} />
+    </AuthCase>
   );
 }

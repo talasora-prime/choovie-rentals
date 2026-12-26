@@ -1,0 +1,119 @@
+// Saved cards. The card number goes from the browser straight to Stripe. We keep the brand, the last four digits and the date.
+import { and, desc, eq, sql } from "drizzle-orm";
+import type Stripe from "stripe";
+import { db } from "@/db";
+import { paymentMethods, users } from "@/db/schema";
+import { allowCardTry } from "@/lib/auth/limits";
+import { now } from "@/lib/clock";
+import { isUuid } from "@/lib/queue/discs";
+import { lockMember } from "@/lib/rentals/lock";
+import { readLiveSubscription } from "@/lib/rentals/state";
+import { stripe, stripeTestConfigured } from "@/lib/stripe";
+
+export type SavedCard = { id: string; brand: string; last4: string; expMonth: number; expYear: number; isDefault: boolean };
+export type CardResult = { ok: true } | { ok: false; error: string };
+
+export const NOT_CONNECTED = "Payments are not connected, so there is no card to save.";
+const NOT_SAVED = "We couldn't save that card. Check your connection and try again.";
+const no = (error: string) => ({ ok: false as const, error });
+
+const columns = { id: paymentMethods.id, brand: paymentMethods.brand, last4: paymentMethods.last4, expMonth: paymentMethods.expMonth, expYear: paymentMethods.expYear, isDefault: paymentMethods.isDefault };
+
+/** The card we charge comes first. */
+export async function listCards(memberId: string): Promise<SavedCard[]> {
+  return db().select(columns).from(paymentMethods).where(eq(paymentMethods.userId, memberId)).orderBy(desc(paymentMethods.isDefault), desc(paymentMethods.createdAt));
+}
+
+/** One Stripe customer per member, also when two requests arrive together. */
+export async function ensureStripeCustomer(memberId: string): Promise<string> {
+  const read = async () => (await db().select({ id: users.stripeCustomerId, name: users.name, username: users.username }).from(users).where(eq(users.id, memberId)).limit(1))[0];
+  const member = await read();
+  if (!member) throw new Error("This member does not exist.");
+  if (member.id) return member.id;
+  // No email address goes to Stripe, so Stripe never writes to a member.
+  const customer = await stripe().customers.create({ name: member.name?.trim() || member.username, metadata: { memberId } }, { idempotencyKey: `choovie:customer:${memberId}` });
+  await db().update(users).set({ stripeCustomerId: customer.id }).where(and(eq(users.id, memberId), sql`${users.stripeCustomerId} is null`));
+  return (await read())!.id!;
+}
+
+/** Step 1: ask Stripe to get ready for a card. Nothing is charged. */
+export async function startCardSetup(memberId: string): Promise<{ ok: true; clientSecret: string } | { ok: false; error: string }> {
+  if (!stripeTestConfigured()) return no(NOT_CONNECTED);
+  if (!(await allowCardTry(memberId))) return no("Too many cards tried. Wait an hour, then try again.");
+  try {
+    const intent = await stripe().setupIntents.create({ customer: await ensureStripeCustomer(memberId), usage: "off_session", allowed_payment_method_types: ["card"], metadata: { memberId } });
+    return intent.client_secret ? { ok: true, clientSecret: intent.client_secret } : no(NOT_SAVED);
+  } catch {
+    return no(NOT_SAVED);
+  }
+}
+
+export type ReadSetup = (id: string) => Promise<Stripe.SetupIntent>;
+const readSetup: ReadSetup = (id) => stripe().setupIntents.retrieve(id, { expand: ["payment_method"] });
+
+/** Step 3, after the browser confirmed the card with Stripe. Everything about the card is read from Stripe, not from the browser. */
+export async function saveCard(memberId: string, setupIntentId: unknown, read: ReadSetup = readSetup): Promise<CardResult> {
+  if (!stripeTestConfigured()) return no(NOT_CONNECTED);
+  if (typeof setupIntentId !== "string" || !/^seti_\w+$/.test(setupIntentId)) return no(NOT_SAVED);
+  let intent: Stripe.SetupIntent;
+  try {
+    intent = await read(setupIntentId);
+  } catch {
+    return no(NOT_SAVED);
+  }
+  const customer = typeof intent.customer === "string" ? intent.customer : intent.customer?.id;
+  const method = typeof intent.payment_method === "object" ? intent.payment_method : null;
+  const [member] = await db().select({ customer: users.stripeCustomerId }).from(users).where(eq(users.id, memberId)).limit(1);
+  if (intent.livemode || !customer || customer !== member?.customer) return no("That card belongs to another account.");
+  if (intent.status !== "succeeded" || !method?.card) return no("Your bank didn't confirm this card. Try again, or use another card.");
+  const { brand, last4, exp_month: expMonth, exp_year: expYear } = method.card;
+  await db().transaction(async (tx) => {
+    await lockMember(tx, memberId);
+    const [added] = await tx
+      .insert(paymentMethods)
+      .values({ userId: memberId, stripePaymentMethodId: method.id, brand, last4, expMonth, expYear, isDefault: false, createdAt: now() })
+      .onConflictDoNothing({ target: [paymentMethods.userId, paymentMethods.stripePaymentMethodId] })
+      .returning({ id: paymentMethods.id });
+    // A card somebody just added is the card they want to pay with.
+    if (added) await setDefault(tx, memberId, added.id);
+  });
+  return { ok: true };
+}
+
+type Tx = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
+const setDefault = (tx: Tx, memberId: string, id: string) => tx.update(paymentMethods).set({ isDefault: sql`${paymentMethods.id} = ${id}` }).where(eq(paymentMethods.userId, memberId));
+
+export async function makeDefaultCard(memberId: string, id: string): Promise<CardResult> {
+  return db().transaction(async (tx) => {
+    await lockMember(tx, memberId);
+    if (!isUuid(id) || !(await cardIds(tx, memberId)).includes(id)) return no("We couldn't find that card.");
+    await setDefault(tx, memberId, id);
+    return { ok: true };
+  });
+}
+
+/** A running plan needs a card, so the last one can only be replaced. */
+export async function removeCard(memberId: string, id: string): Promise<CardResult> {
+  const removed = await db().transaction(async (tx) => {
+    await lockMember(tx, memberId);
+    const ids = await cardIds(tx, memberId);
+    if (!ids.includes(id)) return no("We couldn't find that card.");
+    const plan = await readLiveSubscription(memberId, tx);
+    if (ids.length === 1 && plan && !plan.cancelAtPeriodEnd) return no("Your plan is paid with this card. Add another card first, or cancel your plan.");
+    const [card] = await tx.delete(paymentMethods).where(and(eq(paymentMethods.id, id), eq(paymentMethods.userId, memberId))).returning();
+    const next = ids.find((other) => other !== id);
+    if (card!.isDefault && next) await setDefault(tx, memberId, next);
+    return { ok: true as const, method: card!.stripePaymentMethodId };
+  });
+  if (!removed.ok) return removed;
+  if (stripeTestConfigured()) {
+    // The card is gone from the account either way. Stripe keeps an unused copy when this call fails.
+    await stripe().paymentMethods.detach(removed.method).catch(() => console.error("Stripe kept a removed card."));
+  }
+  return { ok: true };
+}
+
+async function cardIds(tx: Tx, memberId: string): Promise<string[]> {
+  const rows = await tx.select({ id: paymentMethods.id }).from(paymentMethods).where(eq(paymentMethods.userId, memberId)).orderBy(desc(paymentMethods.createdAt));
+  return rows.map((row) => row.id);
+}
