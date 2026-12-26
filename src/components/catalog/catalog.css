@@ -36,8 +36,6 @@
   @media (hover: hover) { .cat-chips a:hover { background: #241d55; } .cat-chips a:hover svg { color: #fff; } .cat-chips .cat-clear:hover { background: none; color: #fff; } }
   .cat-results { transition: opacity var(--motion-fast) var(--ease-out); }
   .cat-results[aria-busy] { opacity: 0.5; transition-delay: 80ms; }
-  .cat .ui-card { content-visibility: auto; contain-intrinsic-size: auto 210px auto 390px; }
-  .cat .ui-card:focus-within { content-visibility: visible; }
 
   .cat-list > li { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 6px 26px; align-items: center; padding-block: 20px; border-top: 1px solid var(--color-line); position: relative; }
   .cat-list > li:first-child { padding-top: 0; border-top: 0; }
