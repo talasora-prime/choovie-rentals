@@ -5,7 +5,7 @@ import type { Quote } from "@/app/subscribe/read";
 import { Button, TextField } from "@/components/ui";
 import { dollars } from "@/lib/plans";
 import { PlanBoxes, type SpineDisc } from "./PlanBox";
-import { longDate, perMonth, planFacts, startHref } from "./words";
+import { longDate, planFacts, startHref } from "./words";
 
 type Line = { label: ReactNode; value: string; strong?: boolean };
 
@@ -48,9 +48,7 @@ export function quoteLines({ discount, todayCents, monthlyCents, nextPayment }: 
 export function CodeForm({ quote, tried }: { quote: Quote; tried: string | null }) {
   if (quote.discount) {
     return (
-      <p className="su-code-on">
-        Then {perMonth(quote.monthlyCents)}. <Link href={startHref(quote.plan.slug)} replace scroll={false}>Remove code</Link>
-      </p>
+      <p className="su-code-on"><Link href={startHref(quote.plan.slug)} replace scroll={false}>Remove code</Link></p>
     );
   }
   return (

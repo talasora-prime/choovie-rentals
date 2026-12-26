@@ -35,7 +35,7 @@ export async function readPlanOf(memberId: string): Promise<Pick<Visitor, "live"
     .orderBy(desc(subscriptions.createdAt))
     .limit(1);
   const plan = planBySlug(last?.slug);
-  return { live: null, ended: plan ? { plan, at: last!.at } : null };
+  return { live: null, ended: plan ? { plan, at: last!.at && last!.at <= now() ? last!.at : null } : null };
 }
 
 export type Quote = {

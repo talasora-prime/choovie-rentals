@@ -61,7 +61,7 @@ export function AccountStep({ plan, code, mode: first }: { plan: string; code: s
         required
         value={email}
         onChange={(event) => setEmail(event.target.value)}
-        error={fields?.email ? <>{fields.email}{mode === "register" && made.taken ? <> {other("login", "Log in instead")}</> : null}</> : undefined}
+        error={fields?.email ? <>{fields.email}{mode === "register" && made.taken ? <> {other("login", "Log in with this email")}</> : null}</> : undefined}
       />
       <TextField
         label="Password"

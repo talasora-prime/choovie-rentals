@@ -33,6 +33,7 @@ export function PayForm({ gateway, card, pay, label, busyLabel, doneHref, childr
   const [error, setError] = useState<string | null>(null);
   const [another, setAnother] = useState(false);
   const [ready, setReady] = useState(false);
+  const [refusedCard, setRefusedCard] = useState(false);
   /** A new number gives empty card fields. */
   const [round, setRound] = useState(0);
   const cards = gateway === "stripe";
@@ -47,9 +48,11 @@ export function PayForm({ gateway, card, pay, label, busyLabel, doneHref, childr
     // The card is on the account now. Unless it was refused, a second try uses it instead of saving it again.
     if (typing && !answer.ok) {
       const refused = "reason" in answer && (answer.reason === "declined" || answer.reason === "no_card");
-      if (refused) { setAnother(true); setReady(false); setRound((n) => n + 1); } else setAnother(false);
+      setAnother(refused);
+      if (refused) { setReady(false); setRound((n) => n + 1); }
       router.refresh();
     }
+    if (!answer.ok && "reason" in answer && answer.reason === "declined") { setRefusedCard(true); setAnother(true); }
     return answer;
   }
 
@@ -72,7 +75,7 @@ export function PayForm({ gateway, card, pay, label, busyLabel, doneHref, childr
       {!cards ? null : typing ? (
         <div className="su-card">
           <CardFields key={round} ref={fields} onReady={setReady} />
-          {card ? <Button look="quiet" size="sm" disabled={busy} onClick={() => setAnother(false)}>Use {cardName(card.brand)} ending in {card.last4}</Button> : null}
+          {card && !refusedCard ? <Button look="quiet" size="sm" disabled={busy} onClick={() => setAnother(false)}>Use {cardName(card.brand)} ending in {card.last4}</Button> : null}
         </div>
       ) : (
         <div className="su-saved">

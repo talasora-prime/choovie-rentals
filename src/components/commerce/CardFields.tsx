@@ -69,7 +69,7 @@ function Fields({ ref, onReady }: { ref: Ref<CardFieldsHandle>; onReady?: (ready
       {ready ? null : <CardSkeleton />}
       <div hidden={!ready}>
         <PaymentElement
-          options={{ layout: "tabs", terms: { card: "never" } }}
+          options={{ layout: "tabs", terms: { card: "never" }, wallets: { link: "never", applePay: "never", googlePay: "never" } }}
           onReady={() => {
             setReady(true);
             onReady?.(true);

@@ -8,7 +8,7 @@ import { getSessionMember } from "@/lib/account/member";
 import { changePlan, startPlan, type PlanResult } from "@/lib/account/subscription";
 import { identifierError } from "@/lib/auth/identifiers";
 import { logIn } from "@/lib/auth/login";
-import { registerMember } from "@/lib/auth/users";
+import { EMAIL_TAKEN, registerMember } from "@/lib/auth/users";
 import { planBySlug } from "@/lib/plans";
 import { quotePlan, readPlanOf } from "./read";
 
@@ -28,7 +28,7 @@ export async function registerForPlan(_before: AccountState, form: FormData): Pr
   const made = await registerMember({ email, password }, await headers());
   if (!made.ok) {
     const state = { mode: "register" as const, email };
-    return made.field === "email" || made.field === "password" ? { ...state, fields: { [made.field]: made.error }, taken: made.field === "email" && made.status === 409 } : { ...state, error: made.error };
+    return made.field === "email" || made.field === "password" ? { ...state, fields: { [made.field]: made.error }, taken: made.error === EMAIL_TAKEN } : { ...state, error: made.error };
   }
   const entered = await logIn({ identifier: email, password, remember: false });
   if (!entered.ok) return { mode: "login", email, error: "Your account is ready. Log in to go on." };
