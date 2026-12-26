@@ -11,7 +11,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "npm run test:disposable && npm run test:legal && npm run test:account",
+    "test": "npm run test:disposable && npm run test:legal && npm run test:catalog && npm run test:account",
+    "test:catalog": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 tests/catalog/*.test.ts",
     "test:disposable": "node --import tsx --test --test-concurrency=1 tests/disposable-target.test.ts",
     "test:account": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 tests/auth/*.test.ts tests/account/*.test.ts tests/cart/*.test.ts tests/queue/*.test.ts tests/rentals/*.test.ts tests/platform/*.test.ts",
     "test:legal": "vitest run",
@@ -20,10 +21,12 @@
     "db:migrate": "node --env-file-if-exists=.env --import tsx scripts/migrate.ts",
     "db:seed": "node --env-file-if-exists=.env --import tsx scripts/import-catalog.ts",
     "search:index": "node --env-file-if-exists=.env --import tsx scripts/index-search.ts",
-    "search:upgrade": "node --env-file-if-exists=.env --import tsx scripts/upgrade-search-fields.ts",
+    "search:time": "node --env-file-if-exists=.env --import tsx scripts/time-search.ts",
+    "catalog:tmdb": "node --env-file-if-exists=.env --import tsx scripts/import-tmdb.ts",
+    "catalog:images": "UV_THREADPOOL_SIZE=8 node --env-file-if-exists=.env --import tsx scripts/fetch-images.ts",
     "e2e": "playwright test",
     "speed": "node --import tsx e2e/speed.mts",
-    "posters": "node --import tsx scripts/build-posters.ts"
+    "posters": "UV_THREADPOOL_SIZE=8 node --env-file-if-exists=.env --import tsx scripts/build-posters.ts"
   },
   "dependencies": {
     "@fontsource/poppins": "^5.3.0",

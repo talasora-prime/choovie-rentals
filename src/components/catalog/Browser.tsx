@@ -58,7 +58,7 @@ export function Browser({ path, title, noun, query: shown, view, total, facets, 
         <label className="cat-sort">
           <span>Sort by</span>
           <select form="catalog" name="orderby" value={query.sort} onChange={(event) => go({ ...query, sort: event.target.value as CatalogSort, page: 1 })}>
-            {sortsFor(query.section).map((sort) => <option key={sort} value={sort}>{SORT_LABEL[sort]}</option>)}
+            {sortsFor(query).map((sort) => <option key={sort} value={sort}>{SORT_LABEL[sort]}</option>)}
           </select>
         </label>
         <div className="cat-views" role="group" aria-label="View">

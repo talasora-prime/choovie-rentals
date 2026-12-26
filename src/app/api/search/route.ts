@@ -1,16 +1,24 @@
-import { listTitles } from "@/lib/catalog/queries";
-import { parseCatalogQuery } from "@/lib/catalog/url";
+import { searchTitles } from "@/lib/catalog/queries";
 
+// Live search: GET /api/search?s=words&limit=8 answers { items: TitleCard[], total }.
 export const dynamic = "force-dynamic";
 
-/** GET /api/search?s=: results while someone types. */
+// The same for everyone. Short, because the cards show stock.
+const SHARED = { "Cache-Control": "public, max-age=10, s-maxage=15, stale-while-revalidate=30" };
+
 export async function GET(request: Request) {
-  const s = new URL(request.url).searchParams.get("s") ?? "";
-  if (!s.trim()) return Response.json({ items: [], total: 0 });
+  const { searchParams } = new URL(request.url);
+  const wanted = Number.parseInt(searchParams.get("limit") ?? "", 10);
+  const limit = Number.isFinite(wanted) ? Math.min(20, Math.max(1, wanted)) : 8;
   try {
-    const { items, total } = await listTitles({ ...parseCatalogQuery("all", { s, orderby: "name" }), pageSize: 8 });
-    return Response.json({ items, total });
-  } catch {
-    return Response.json({ error: "Search did not answer." }, { status: 503 });
+    // The first team's header still asks with ?q= and wants another shape. These lines go when lane B's header is in.
+    if (!searchParams.has("s") && searchParams.has("q")) {
+      const { items, total } = await searchTitles(searchParams.get("q")!.slice(0, 100), limit);
+      return Response.json({ items: items.map(({ slug, name, posterColor }) => ({ slug, name, url: `/product/${slug}`, poster: [posterColor, "#0b0826"] })), total });
+    }
+    return Response.json(await searchTitles((searchParams.get("s") ?? "").slice(0, 100), limit), { headers: SHARED });
+  } catch (error) {
+    console.error("Search failed:", error instanceof Error ? error.message : "unknown reason");
+    return Response.json({ error: "Search is not available right now." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }

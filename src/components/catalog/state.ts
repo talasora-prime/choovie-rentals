@@ -1,6 +1,6 @@
 // What a visitor chose in the catalog, as plain values. Used on the server and in the browser.
 import { SORTS, type CatalogFacets, type CatalogQuery, type CatalogSort, type FacetValue } from "@/lib/catalog/types";
-import { FORMAT_SLUG, catalogSearch } from "@/lib/catalog/url";
+import { DEFAULT_SORT, FORMAT_SLUG, catalogSearch } from "@/lib/catalog/url";
 
 export type View = "grid" | "list";
 export type Group = keyof CatalogFacets;
@@ -16,6 +16,7 @@ export const GROUPS: { key: Group; param: string; title: string; find?: string }
 ];
 
 export const SORT_LABEL: Record<CatalogSort, string> = {
+  match: "Best match",
   newest: "Newest arrivals",
   oldest: "Oldest arrivals",
   name: "Name, A to Z",
@@ -23,7 +24,11 @@ export const SORT_LABEL: Record<CatalogSort, string> = {
   "year-old": "Year, oldest first",
   release: "Release date",
 };
-export const sortsFor = (section: CatalogQuery["section"]) => SORTS.filter((sort) => sort !== "release" || section === "coming-soon");
+/** Best match needs words, release date needs titles that are not out yet. */
+export const sortsFor = ({ section, q }: CatalogQuery) => SORTS.filter((sort) => (sort === "match" ? q !== "" : sort !== "release" || section === "coming-soon"));
+
+/** Without words there is no best match, so the order goes back to the page's own. */
+export const withoutWords = (query: CatalogQuery): CatalogQuery => ({ ...query, q: "", sort: query.sort === "match" ? DEFAULT_SORT[query.section] : query.sort, page: 1 });
 
 export const hrefOf = (path: string, query: CatalogQuery, view: View) => `${path}${catalogSearch(query, view)}`;
 
@@ -38,7 +43,7 @@ export function toggle(query: CatalogQuery, group: Group, value: string): Catalo
 }
 
 export function clearAll(query: CatalogQuery): CatalogQuery {
-  return { ...query, q: "", formats: [], features: [], genres: [], ratings: [], labels: [], decades: [], availableOnly: false, page: 1 };
+  return { ...withoutWords(query), formats: [], features: [], genres: [], ratings: [], labels: [], decades: [], availableOnly: false };
 }
 
 /** The value as it stands in the address bar. */
@@ -59,6 +64,6 @@ export type Chip = { key: string; label: string; without: CatalogQuery };
 export function chipsOf(query: CatalogQuery): Chip[] {
   const chips = GROUPS.flatMap(({ key }) => chosen(query, key).map((value) => ({ key: `${key}:${value}`, label: nameOf(key, value), without: toggle(query, key, value) })));
   if (query.availableOnly) chips.push({ key: "stock", label: "In stock", without: { ...query, availableOnly: false, page: 1 } });
-  if (query.q) chips.unshift({ key: "s", label: `“${query.q}”`, without: { ...query, q: "", page: 1 } });
+  if (query.q) chips.unshift({ key: "s", label: `“${query.q}”`, without: withoutWords(query) });
   return chips;
 }
