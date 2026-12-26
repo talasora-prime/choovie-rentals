@@ -1,6 +1,7 @@
 @layer components {
   .od-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; padding-block: clamp(24px, 3vw, 44px) clamp(18px, 2vw, 28px); }
   .od-title p { font-size: 18px; color: var(--color-muted); }
+  .od-title ~ .ui-notice + .ui-notice { margin-top: 12px; }
   .od { display: grid; gap: 30px; padding-block: 8px 56px; }
 
   .od-discs { margin: 0; padding: 0; list-style: none; }
