@@ -1,52 +1,49 @@
-import { eq } from "drizzle-orm";
+// What Stripe tells us after the member's browser went away. The route checks the signature. Nothing here trusts an
+// amount or a member from the message alone: the payment is found by its id and read again from Stripe.
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { stripeEvents } from "@/db/schema";
-import { applyStripeSubscriptionEvent } from "./subscription";
+import { paymentMethods, payments, stripeEvents, users } from "@/db/schema";
+import { saveCard } from "@/lib/payments/cards";
+import { finishPayment } from "@/lib/payments/open";
 
-const ACKNOWLEDGED = new Set(["invoice.payment_failed", "invoice.payment_action_required"]);
+export type StripeEvent = { id: string; type: string; data: { object: { id?: string; customer?: string | { id: string } | null } } };
+export type EventResult = "done" | "repeated" | "ignored";
 
-export type AccountStripeEvent = {
-  id: string;
-  type: string;
-  data: { object: Record<string, unknown> };
-};
+/** The events to choose for the webhook endpoint in Stripe. */
+export const STRIPE_EVENTS = ["payment_intent.succeeded", "setup_intent.succeeded", "payment_method.detached"] as const;
 
-export type AccountStripeResult = { updated: boolean; duplicate: boolean };
-
-async function alreadyProcessed(id: string): Promise<boolean> {
-  const [row] = await db().select({ id: stripeEvents.id }).from(stripeEvents).where(eq(stripeEvents.id, id)).limit(1);
-  return Boolean(row);
+/** Every step can run twice without harm. The event is noted after its work, so a failure is sent again by Stripe. */
+export async function receiveStripeEvent(event: StripeEvent): Promise<EventResult> {
+  const [seen] = await db().select({ id: stripeEvents.id }).from(stripeEvents).where(eq(stripeEvents.id, event.id)).limit(1);
+  if (seen) return "repeated";
+  const result = await handle(event);
+  await db().insert(stripeEvents).values({ id: event.id, type: event.type }).onConflictDoNothing();
+  return result;
 }
 
-async function rememberEvent(id: string, type: string): Promise<void> {
-  await db().insert(stripeEvents).values({ id, type }).onConflictDoNothing();
+async function handle(event: StripeEvent): Promise<EventResult> {
+  const { id, customer } = event.data.object;
+  if (!id) return "ignored";
+  if (event.type === "payment_intent.succeeded") return finishPlanPayment(id);
+  if (event.type === "setup_intent.succeeded") {
+    const customerId = typeof customer === "string" ? customer : customer?.id;
+    const [member] = customerId ? await db().select({ id: users.id }).from(users).where(eq(users.stripeCustomerId, customerId)).limit(1) : [];
+    return member && (await saveCard(member.id, id)).ok ? "done" : "ignored";
+  }
+  if (event.type === "payment_method.detached") {
+    const removed = await db().delete(paymentMethods).where(eq(paymentMethods.stripePaymentMethodId, id)).returning({ id: paymentMethods.id });
+    return removed.length > 0 ? "done" : "ignored";
+  }
+  return "ignored";
 }
 
 /**
- * Apply one signed account event. A repeated Stripe event id does not write again.
- * invoice.payment_failed and invoice.payment_action_required are acknowledged and do not
- * change plan access. Whether a failed payment removes discs is still an open policy.
+ * The member paid for a plan and closed the page at the bank. The plan starts now. A Priority Mail payment waits for
+ * the checkout page to come back, and the daily job refunds it if it never does.
  */
-export async function receiveAccountWebhook(event: AccountStripeEvent): Promise<AccountStripeResult> {
-  if (!event.id.startsWith("evt_")) return { updated: false, duplicate: false };
-  if (await alreadyProcessed(event.id)) return { updated: false, duplicate: true };
-
-  if (event.type === "checkout.session.completed" || event.type === "customer.subscription.created") {
-    const result = await applyStripeSubscriptionEvent(event);
-    await rememberEvent(event.id, event.type);
-    return { updated: result.updated, duplicate: false };
-  }
-
-  if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
-    const result = await applyStripeSubscriptionEvent(event);
-    await rememberEvent(event.id, event.type);
-    return { updated: result.updated, duplicate: false };
-  }
-
-  if (ACKNOWLEDGED.has(event.type)) {
-    await rememberEvent(event.id, event.type);
-    return { updated: false, duplicate: false };
-  }
-
-  return { updated: false, duplicate: false };
+async function finishPlanPayment(reference: string): Promise<EventResult> {
+  const [row] = await db().select().from(payments).where(and(eq(payments.reference, reference), eq(payments.gateway, "stripe"))).limit(1);
+  if (!row || row.status !== "started" || !row.idempotencyKey.startsWith("plan:")) return "ignored";
+  await finishPayment(row);
+  return "done";
 }

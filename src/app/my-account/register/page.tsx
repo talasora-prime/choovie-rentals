@@ -1,37 +1,25 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { AuthCase } from "@/components/account/AuthCase";
+import { RegisterForm } from "@/components/account/AuthForms";
+import { WhyHere } from "@/components/account/ChosenPlan";
+import { chosenPlan, nextQuery } from "@/components/account/session";
 import { getSessionMember } from "@/lib/account/member";
-import { safeAccountPath, withPlan } from "@/lib/account/paths";
-import { dollars, planBySlug } from "@/lib/plans";
+import { safeNextPath } from "@/lib/auth/next-path";
+import { planBySlug } from "@/lib/plans";
+import { pageMeta } from "@/lib/seo";
 import { registerAction } from "../actions";
-import { CompactAuth } from "../compact-auth";
-import { RegisterForm } from "../register-form";
 
-export const metadata: Metadata = { title: "Create an account" };
+export const metadata: Metadata = pageMeta({ title: "Create an account", path: "/my-account/register", personal: true });
 
-export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ plan?: string; next?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string | string[]; plan?: string | string[] }> }) {
   const query = await searchParams;
-  const plan = planBySlug(query.plan)?.slug ?? null;
-  const nextPath = safeAccountPath(query.next);
-  const member = await getSessionMember();
-  if (member) redirect(withPlan(nextPath, plan));
-  const selected = planBySlug(plan);
+  const plan = planBySlug(query.plan);
+  const next = safeNextPath(query.next, plan ? `/subscribe/start?plan=${plan.slug}` : "/my-account");
+  if (await getSessionMember()) redirect(next);
   return (
-    <CompactAuth
-      mode="register"
-      plan={plan}
-      nextPath={nextPath}
-      heading="Join Choovie"
-      lede={<span className="font-normal text-white/66">Create your Choovie account.</span>}
-      notice={
-        selected ? (
-          <p>
-            Selected plan: {selected.name} ({dollars(selected.priceCents)}/month). It stays with this account after you sign in.
-          </p>
-        ) : null
-      }
-    >
-      <RegisterForm plan={plan} nextPath={nextPath} action={registerAction} />
-    </CompactAuth>
+    <AuthCase open="register" query={nextQuery(next)} title="Create an account" lede={<WhyHere plan={chosenPlan(next)} next={next} signUp />}>
+      <RegisterForm action={registerAction} next={next} />
+    </AuthCase>
   );
 }
