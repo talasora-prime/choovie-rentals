@@ -70,6 +70,7 @@
   .st-scan-log { margin: 0; padding: 0; list-style: none; color: var(--color-muted); }
   .st-scan-log li { padding: 5px 0; border-bottom: 1px solid var(--color-line); }
   .st-conditions { display: flex; flex-wrap: wrap; gap: 4px 22px; border: 0; padding: 0; margin: 0; }
+  .st-decide { min-width: 260px; padding: 6px 0; }
   .st-conditions legend { font-weight: 620; }
 
   .st-more > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--color-soft); text-decoration: underline; text-decoration-color: var(--color-edge); text-underline-offset: 4px; }
@@ -84,7 +85,29 @@
   /* Paper: packing slips and code labels are black on white, on the screen too */
   .st-paper { max-width: 760px; padding: 32px; background: #fff; color: #000; font-size: 15px; }
   .st-paper h1, .st-paper h2 { color: #000; }
+  .st-paper h1 { font: 740 40px/1 var(--ff-title), sans-serif; }
+  .st-paper h2 { margin-top: 24px; font: 700 22px/1.1 var(--ff-title), sans-serif; }
+  .st-paper address { margin: 22px 0; font-size: 18px; font-style: normal; }
+  .st-paper table { width: 100%; border-collapse: collapse; }
+  .st-paper :is(th, td) { padding: 6px 12px 6px 0; border-bottom: 1px solid #bbb; text-align: left; }
+  .st-paper ol { margin: 8px 0; padding-left: 20px; list-style: decimal; }
+  .st-slip-top { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 16px; }
+  .st-paper + .st-paper { margin-top: 24px; }
   .st-barcode { display: block; }
+
+  /* What waits for a person */
+  .st-tasks { margin: 0; padding: 0; list-style: none; max-width: 860px; }
+  .st-tasks a { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 60px; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--color-line); color: #fff; text-decoration: none; }
+  .st-tasks a:hover { background: #ffffff08; }
+  .st-tasks b { font: 740 32px/1 var(--ff-title), sans-serif; text-align: right; font-variant-numeric: tabular-nums; }
+  .st-tasks strong { font-weight: 640; }
+  .st-tasks small { display: block; color: var(--color-muted); font-size: 15px; }
+
+  /* The discs of a box, one line each */
+  .st-discs { margin: 0; padding: 0; list-style: none; }
+  .st-discs > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; padding: 9px 0; border-bottom: 1px solid var(--color-line); }
+  .st-discs > li > details { grid-column: 1 / -1; }
+  .st-discs strong { font-weight: 640; overflow-wrap: anywhere; }
 
   @media (max-width: 900px) {
     .st-app { display: block; }
@@ -104,5 +127,6 @@
     .st-app { display: block; min-height: 0; }
     .st-main { padding: 0; }
     .st-paper { max-width: none; padding: 0; }
+    .st-paper + .st-paper { margin-top: 0; break-before: page; }
   }
 }
