@@ -25,7 +25,6 @@ services:
     environment:
       <<: *app-env
       AUTH_TRUST_HOST: "true" # Auth.js sits behind our own proxy
-      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
       NODE_OPTIONS: --max-old-space-size=768
     ports: ["${APP_BIND:?missing in .env}:3000:3000"]
     volumes: ["/opt/choovie/media:/media:ro"]

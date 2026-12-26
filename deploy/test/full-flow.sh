@@ -77,6 +77,10 @@ step "From outside"
 same "the page through Caddy" "$(site -o /dev/null -w '%{http_code}' https://choovie.talasoraprime.com/)" 200
 same "http goes to https" "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --resolve "choovie.talasoraprime.com:80:$NET.32" http://choovie.talasoraprime.com/faq/)" "301 https://choovie.talasoraprime.com/faq/"
 same "old address, one redirect" "$(site -L -o /dev/null -w '%{http_code} %{num_redirects} %{url_effective}' https://choovie.talasoraprime.com/shop/)" "200 1 https://choovie.talasoraprime.com/product-type/movies"
+for path in /faq/ /cart /my-account/orders /api/auth/signin; do
+  to=$(site -o /dev/null -w '%{redirect_url}' "https://choovie.talasoraprime.com$path")
+  if [[ $to == https://choovie.talasoraprime.com/* ]]; then ok "$path stays on the public address"; else fail "$path goes to '$to'"; fi
+done
 same "noindex" "$(site -I https://choovie.talasoraprime.com/ | tr -d '\r' | grep -i '^x-robots-tag' | cut -d' ' -f2-)" "noindex, nofollow"
 poster=$(basename "$(find "$MEDIA_DIR/p" -name '*.webp' | head -1)")
 same "a poster" "$(site -o /dev/null -w '%{http_code} %{content_type}' "https://choovie.talasoraprime.com/media/p/$poster")" "200 image/webp"
