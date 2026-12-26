@@ -1,0 +1,95 @@
+# The live stack on the VM. deploy/*.sh runs it: `sudo /opt/choovie/current/deploy/compose.sh <any docker compose command>`.
+# APP_COMMIT chooses the images. Settings and secrets come from /opt/choovie/.env. For a workstation use compose.yaml.
+name: choovie
+
+x-service: &service
+  restart: unless-stopped
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "5" } }
+
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://choovie:${POSTGRES_PASSWORD:?missing in .env}@postgres:5432/choovie
+  TYPESENSE_HOST: typesense
+  TYPESENSE_PORT: "8108"
+  TYPESENSE_PROTOCOL: http
+  MEDIA_DIR: /media
+
+services:
+  app:
+    <<: *service
+    image: choovie-app:${APP_COMMIT:?deploy.sh sets it}
+    pull_policy: never
+    env_file: .env
+    environment:
+      <<: *app-env
+      AUTH_TRUST_HOST: "true" # Auth.js sits behind our own proxy
+      NODE_OPTIONS: --max-old-space-size=768
+    ports: ["${APP_BIND:?missing in .env}:3000:3000"]
+    volumes: ["/opt/choovie/media:/media:ro"]
+    networks: [web, data]
+    depends_on:
+      postgres: { condition: service_healthy }
+      typesense: { condition: service_started } # search down is "degraded", not "down"
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777", "/app/.next/cache:size=256m,uid=1000,gid=1000"]
+    cap_drop: [ALL]
+    mem_limit: 1536m
+    pids_limit: 256
+
+  # Migrations, catalog import, search index: compose.sh run --rm tools scripts/<name>.mjs
+  tools:
+    <<: *service
+    image: choovie-tools:${APP_COMMIT:?deploy.sh sets it}
+    pull_policy: never
+    profiles: [tools]
+    restart: "no"
+    env_file: .env
+    environment: *app-env
+    volumes: ["/opt/choovie/media:/media"]
+    networks: [web, data]
+    depends_on:
+      postgres: { condition: service_healthy }
+    read_only: true
+    tmpfs: ["/tmp:size=256m,mode=1777"]
+    cap_drop: [ALL]
+    mem_limit: 1g
+
+  postgres:
+    <<: *service
+    image: postgres:18-alpine
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=50"]
+    environment: { POSTGRES_USER: choovie, POSTGRES_DB: choovie, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?missing in .env}" }
+    volumes: ["postgres:/var/lib/postgresql", "/opt/choovie/backups:/backups"]
+    networks: [data] # no port: only the app and the tools reach it
+    shm_size: 256m
+    mem_limit: 1536m
+    stop_grace_period: 60s
+    healthcheck: { test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "choovie"], interval: 10s, timeout: 5s, retries: 10, start_period: 60s, start_interval: 1s }
+
+  typesense:
+    <<: *service
+    image: typesense/typesense:30.2
+    environment: { TYPESENSE_DATA_DIR: /data, TYPESENSE_API_KEY: "${TYPESENSE_API_KEY:?missing in .env}" }
+    volumes: ["typesense:/data"]
+    networks: [data]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    cap_drop: [ALL]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8108 && printf 'GET /health HTTP/1.0\r\n\r\n' >&3 && grep -q '\"ok\":true' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+      start_interval: 1s
+
+networks:
+  web:
+  data: { internal: true } # no way out and no way in from outside
+
+volumes:
+  postgres:
+  typesense:

@@ -1,0 +1,8 @@
+# Choovie Rentals preview: VM 3002 (choovie-rentals)
+http://choovie.talasoraprime.com {
+	redir https://{host}{uri} permanent
+}
+
+https://choovie.talasoraprime.com {
+	reverse_proxy 192.168.252.81:3000
+}

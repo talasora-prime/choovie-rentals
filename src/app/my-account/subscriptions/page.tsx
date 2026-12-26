@@ -1,22 +1,41 @@
-import { redirect } from "next/navigation";
-import { getSessionMember } from "@/lib/account/member";
-import { readMemberPlanStatus } from "@/lib/account/plan-status";
-import { planBySlug } from "@/lib/plans";
-import { cancelPlanAction, changePlanAction, pausePlanAction } from "../actions";
-import { SubscriptionsView } from "../subscriptions-view";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { FeeList, PaymentList } from "@/components/account/MoneyList";
+import { PlanPanel } from "@/components/account/PlanPanel";
+import { AccountSkeleton } from "@/components/account/Skeleton";
+import { accountMember } from "@/components/account/session";
+import { listFees, listPayments } from "@/lib/account/records";
+import { monthIsOver } from "@/lib/account/subscription";
+import { now } from "@/lib/clock";
+import { gatewayName } from "@/lib/payments";
+import { readRentalState } from "@/lib/rentals/state";
+import { pageMeta } from "@/lib/seo";
+import { cancelPlanAction, keepPlanAction, pausePlanAction, resumePlanAction } from "../actions";
 
-export default async function SubscriptionsPage({ searchParams }: { searchParams: Promise<{ plan?: string }> }) {
-  const member = await getSessionMember();
-  const queryPlan = planBySlug((await searchParams).plan)?.slug ?? null;
-  if (!member) redirect(queryPlan ? `/my-account?plan=${queryPlan}&next=/my-account/subscriptions` : "/my-account?next=/my-account/subscriptions");
-  const status = await readMemberPlanStatus(member.id);
-  const selectedPlan = status.subscription ? status.selectedPlan : planBySlug(queryPlan) ?? status.selectedPlan;
+export const metadata: Metadata = pageMeta({ title: "Your plan", path: "/my-account/subscriptions", personal: true });
+
+const actions = { pause: pausePlanAction, resume: resumePlanAction, cancel: cancelPlanAction, keep: keepPlanAction };
+
+export default async function Page() {
+  const member = await accountMember("/my-account/subscriptions");
   return (
-    <SubscriptionsView
-      status={{ ...status, selectedPlan }}
-      changeAction={changePlanAction}
-      pauseAction={pausePlanAction}
-      cancelAction={cancelPlanAction}
-    />
+    <>
+      <h1 className="acc-h1">Your plan</h1>
+      <Suspense fallback={<AccountSkeleton />}><Plan memberId={member.id} /></Suspense>
+    </>
+  );
+}
+
+async function Plan({ memberId }: { memberId: string }) {
+  const [state, payments, fees] = await Promise.all([readRentalState(memberId), listPayments(memberId), listFees(memberId)]);
+  return (
+    <>
+      <PlanPanel state={state} monthOver={Boolean(state.subscription && monthIsOver(state.subscription))} preview={gatewayName() === "preview"} today={now()} actions={actions} />
+      <FeeList fees={fees} />
+      <section className="acc-section">
+        <h2 className="ui-h3">Payments</h2>
+        <PaymentList payments={payments} />
+      </section>
+    </>
   );
 }

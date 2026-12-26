@@ -77,6 +77,7 @@ Dedupe keys: `<kind>:<box or order id>`; for fees `<kind>:<fee id>`.
 | `return_reminder`, `return_overdue` | `boxNumber`, `dueDay` |
 | `label_fee_notice`, `purchase_notice`, `damage_notice` | `boxNumber`, `amountCents`, `discs` |
 | `items_returned` | `boxNumber`, `discs` |
+| `contact_copy` | `name`, `email`, `question`. To `staff@choovie.invalid`: for reading at `/staff/emails`, never sent |
 
 ## Access
 
@@ -96,6 +97,8 @@ Use `now()` from `src/lib/clock.ts`, never `new Date()`, in anything a rule depe
   `Authorization: Bearer <JOBS_SECRET>` and no `Origin`. No or a wrong secret, or `JOBS_SECRET` not set: 404. Done: 200 with counts as JSON (no names or addresses, it goes
   to the server log). Failed: 500. Both are safe to repeat and to run at the same time. `npm run jobs -- daily|emails` does the same from a shell.
 - **Scripts on the server**: every `scripts/*.ts` is bundled into the tools image as `scripts/<name>.mjs`. So read files relative to the working directory, not `import.meta`.
+- **Our own address**: on the server `request.url` and `nextUrl.origin` say `https://0.0.0.0:3000`. Redirect to a plain path; for links that leave the site (Stripe, email)
+  use `siteUrl()` from `src/lib/seo.ts`.
 - **Migrations**: the previous release must still run on the new schema, because a failed deploy goes back to the old image and never undoes a migration. Add first; drop or
   rename one release later.
 - **Scripts in the browser**: every page gets a Content-Security-Policy with a fresh nonce. Next adds it to its own scripts. An inline `<script>` of ours needs

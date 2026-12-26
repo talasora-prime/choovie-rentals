@@ -41,7 +41,7 @@ export function Tabs({ path, search, name, current, tabs }: { path: string; sear
 export function SearchForm({ path, search, label, hint, keep = [] }: { path: string; search: Search; label: string; hint?: string; keep?: string[] }) {
   const q = one(search, "q");
   return (
-    <form action={path} role="search" className="st-search">
+    <form action={path} role="search" aria-label={label} className="st-search">
       {keep.map((name) => (one(search, name) ? <input key={name} type="hidden" name={name} value={one(search, name)} /> : null))}
       <TextField key={q} label={label} hint={hint} type="search" name="q" defaultValue={q} autoComplete="off" />
       <Button type="submit">Search</Button>
