@@ -2,7 +2,7 @@ import { posterSrcSet, posterUrl } from "@/lib/media";
 
 /**
  * A film poster from our own files, 2:3, with its place reserved. `sizes` says how wide it is shown.
- * Use alt="" when the name stands next to it. `priority` only for posters on the first screen.
+ * Every current browser takes the AVIF set; the one WebP file is for the few that can't. Use alt="" when the name stands next to it. `priority` only for posters on the first screen.
  */
 export function Poster({
   posterKey, color, alt, sizes, priority = false, className = "",
@@ -21,8 +21,6 @@ export function Poster({
           <source type="image/avif" srcSet={posterSrcSet(posterKey, "avif")} sizes={sizes} />
           <img
             src={posterUrl(posterKey, 360)}
-            srcSet={posterSrcSet(posterKey, "webp")}
-            sizes={sizes}
             alt={alt}
             width={360}
             height={540}
