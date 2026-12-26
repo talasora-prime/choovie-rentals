@@ -1,8 +1,9 @@
 "use server";
 
 import { approveFee, retryFee, waiveFee } from "@/lib/rentals/fees";
-import { refreshPage, requireStaff } from "@/lib/staff/access";
+import { refreshPage } from "@/lib/staff/access";
 import { cents, text, type FormAnswer } from "@/lib/staff/form";
+import { staffAction } from "@/lib/staff/guard";
 
 function shown(result: { ok: boolean; message: string }): FormAnswer {
   refreshPage();
@@ -10,16 +11,19 @@ function shown(result: { ok: boolean; message: string }): FormAnswer {
 }
 
 export async function approveFeeAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
-  const staff = await requireStaff();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   return shown(await approveFee(staff, { feeId: text(form, "feeId"), amountCents: cents(text(form, "amount")) }));
 }
 
 export async function waiveFeeAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
-  const staff = await requireStaff();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   return shown(await waiveFee(staff, { feeId: text(form, "feeId"), reason: text(form, "reason") }));
 }
 
 export async function retryFeeAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
-  const staff = await requireStaff();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   return shown(await retryFee(staff, text(form, "feeId")));
 }

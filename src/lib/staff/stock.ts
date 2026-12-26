@@ -88,7 +88,7 @@ export async function readTitle(slug: string): Promise<TitleStock | null> {
         .from(rentalOrderLines)
         .innerJoin(rentalOrders, eq(rentalOrders.id, rentalOrderLines.orderId))
         .innerJoin(boxes, eq(boxes.id, rentalOrders.boxId))
-        .where(and(inArray(rentalOrderLines.copyId, held), isNull(rentalOrderLines.condition)))
+        .where(and(inArray(rentalOrderLines.copyId, held), isNull(rentalOrderLines.condition), eq(rentalOrders.status, "placed")))
         .orderBy(desc(boxes.openedAt))
     : [];
   const boxOf = (id: string) => holders.find((holder) => holder.copyId === id)?.number ?? null;
