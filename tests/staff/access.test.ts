@@ -7,6 +7,7 @@ import { after, before, beforeEach, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { setClockForTests } from "../../src/lib/clock";
 import { requireStaff, setStaffSessionForTests } from "../../src/lib/staff/access";
+import { setActionHeadersForTests } from "../../src/lib/staff/guard";
 import { boxFor, disc, emptyEverything, finish, migrateTestDatabase, person } from "./fixtures";
 
 // Node cannot read style sheets. They do not matter here.
@@ -24,17 +25,19 @@ let setup: Setup;
 before(migrateTestDatabase);
 beforeEach(async () => {
   await emptyEverything();
+  setActionHeadersForTests(new Headers({ origin: "http://localhost", host: "localhost" }));
   setClockForTests("2027-02-01T16:00:00Z");
   const member = await person();
   const film = await disc("Alien", { copies: 2 });
   const box = await boxFor(member.id, [[film]]);
   setup = {
-    params: { number: String(box.number), slug: film.slug, id: member.id },
+    params: { number: String(box.number), slug: film.slug, id: member.id, code: "20OFF" },
     people: { signedOut: null, member: member.id, gone: "00000000-0000-4000-8000-000000000000", staff: (await person("staff")).id, admin: (await person("admin")).id },
   };
 });
 after(async () => {
   setStaffSessionForTests(undefined);
+  setActionHeadersForTests(undefined);
   await finish();
 });
 
@@ -77,7 +80,7 @@ test("every staff page and the layout", async () => {
     }
     // An id in the address can be of another kind than the one in the test, so "not found" is also right for detail pages.
     setStaffSessionForTests(setup.people.staff);
-    if (!name.includes("[id]")) assert.equal(await outcome(() => page(props)), "in", `${name} as staff`);
+    if (!/\[(id|code)\]/.test(name)) assert.equal(await outcome(() => page(props)), "in", `${name} as staff`);
   }
 });
 

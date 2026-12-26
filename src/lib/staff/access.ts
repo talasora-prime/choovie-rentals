@@ -11,6 +11,8 @@ import type { AnswerLink } from "./form";
 
 export type StaffMember = { id: string; email: string; name: string; role: Exclude<UserRole, "member"> };
 
+export type LoginEnded = { ok: false; message: string; link: AnswerLink };
+
 let testSession: string | null | undefined;
 let testPage = "/staff";
 
@@ -50,15 +52,10 @@ export async function requireStaff(role: "staff" | "admin" = "staff"): Promise<S
   return staff;
 }
 
-export type LoginEnded = { ok: false; message: string; link: AnswerLink };
-
-/**
- * First line of every staff action: who does it, or the answer to give back when the login has ended. That answer has a link to log in
- * in a new tab, so nothing typed or scanned is lost. Members get the normal 404.
- */
-export async function staffInAction(role: "staff" | "admin" = "staff"): Promise<{ staff: StaffMember; ended: null } | { staff: null; ended: LoginEnded }> {
-  if (await sessionId()) return { staff: await requireStaff(role), ended: null };
-  return { staff: null, ended: { ok: false, message: "Your login has ended.", link: { href: await loginHref(), label: "Log in again", newTab: true } } };
+/** What a staff action answers when the login has ended: a link to log in in a new tab, so nothing typed or scanned is lost. Null while signed in. */
+export async function loginEnded(): Promise<LoginEnded | null> {
+  if (await sessionId()) return null;
+  return { ok: false, message: "Your login has ended.", link: { href: await loginHref(), label: "Log in again", newTab: true } };
 }
 
 /** After a change: send the page again with the action's answer. */

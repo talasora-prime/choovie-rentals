@@ -4,6 +4,8 @@ import { shopDay } from "@/lib/clock";
 /** What a staff form shows after a click. */
 export type AnswerLink = { href: string; label: string; newTab?: boolean };
 export type FormAnswer = { ok: boolean; message: string; link?: AnswerLink } | null;
+/** `undo` holds the fields for the action that takes the change back. Missing when that would not be honest any more. */
+export type UndoAnswer = (NonNullable<FormAnswer> & { undo?: Record<string, string> }) | null;
 
 export const text = (form: FormData, key: string): string => {
   const value = form.get(key);

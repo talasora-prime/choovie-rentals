@@ -1,16 +1,17 @@
 // Titles, their discs and the physical copies.
 import { and, asc, count, desc, eq, exists, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
-import { db } from "@/db";
+import { db, type Tx } from "@/db";
 import { boxes, discCopies, discs, rentalOrderLines, rentalOrders, titles } from "@/db/schema";
 import { audit } from "@/lib/audit";
+import { clearCatalogCache } from "@/lib/catalog/cache";
 import { FORMAT_LABEL, FORMATS, isDiscFormat, type DiscFormat } from "@/lib/catalog/types";
 import { now } from "@/lib/clock";
 import { newDiscCode, normalizeDiscCode } from "@/lib/rentals/codes";
 import { COPY_STATUSES, type BoxStatus, type CopyStatus } from "@/lib/rentals/types";
-import { change, holdersOf, isId, lockBox, Refused, type Actor, type Database, type Done, type No } from "./box-tx";
+import { change, holdersOf, isId, lockBox, Refused, type Actor, type Database, type Done, type Holder, type No } from "./box-tx";
 import { contains, PAGE_SIZE, toPage, type Page } from "./paging";
 
-export const TITLE_FILTERS = ["all", "movies", "shows", "coming-soon", "hidden", "none-left", "problems", "preview"] as const;
+export const TITLE_FILTERS = ["all", "movies", "shows", "coming-soon", "hidden", "none-left", "low", "problems", "preview"] as const;
 export type TitleFilter = (typeof TITLE_FILTERS)[number];
 
 export type TitleRow = {
@@ -22,7 +23,13 @@ export type TitleRow = {
 const hasCopy = (condition: SQL) =>
   exists(db().select({ one: sql`1` }).from(discs).innerJoin(discCopies, eq(discCopies.discId, discs.id)).where(and(eq(discs.titleId, titles.id), condition)));
 
-export async function searchTitles(q: string, filter: TitleFilter, page: number): Promise<Page<TitleRow>> {
+/** A format with this many copies on the shelf, or fewer, is low. */
+export const LOW_STOCK = 1;
+
+/** Copies on the shelf in the format that has the fewest. A title without a disc has none. */
+const fewest = sql`(select coalesce(min(n), 0) from (select count(c.id) filter (where c.status = 'available') as n from ${discs} d left join ${discCopies} c on c.disc_id = d.id where d.title_id = ${titles.id} group by d.id) s)`;
+
+export async function searchTitles(q: string, filter: TitleFilter, page: number, { format, lowFirst = false }: { format?: DiscFormat | null; lowFirst?: boolean } = {}): Promise<Page<TitleRow>> {
   const code = normalizeDiscCode(q);
   const matches = q ? or(ilike(titles.name, contains(q)), ilike(titles.slug, contains(q)), code ? hasCopy(eq(discCopies.code, code)) : undefined) : undefined;
   const filters: Record<TitleFilter, SQL | undefined> = {
@@ -32,16 +39,18 @@ export async function searchTitles(q: string, filter: TitleFilter, page: number)
     "coming-soon": eq(titles.comingSoon, true),
     hidden: eq(titles.hidden, true),
     "none-left": and(eq(titles.comingSoon, false), eq(titles.hidden, false), sql`not ${hasCopy(eq(discCopies.status, "available"))}`),
+    low: and(eq(titles.comingSoon, false), eq(titles.hidden, false), sql`${fewest} <= ${LOW_STOCK}`),
     problems: hasCopy(inArray(discCopies.status, ["damaged", "lost"])),
     preview: exists(db().select({ one: sql`1` }).from(discs).where(and(eq(discs.titleId, titles.id), eq(discs.previewData, true)))),
   };
-  const where = and(matches, filters[filter]);
+  const inFormat = format ? exists(db().select({ one: sql`1` }).from(discs).where(and(eq(discs.titleId, titles.id), eq(discs.format, format)))) : undefined;
+  const where = and(matches, filters[filter], inFormat);
   const [rows, [total]] = await Promise.all([
     db()
       .select({ id: titles.id, slug: titles.slug, name: titles.name, year: titles.year, kind: titles.kind, seasonNumber: titles.seasonNumber, discNumber: titles.discNumber, hidden: titles.hidden, comingSoon: titles.comingSoon, posterKey: titles.posterKey, posterColor: titles.posterColor })
       .from(titles)
       .where(where)
-      .orderBy(asc(titles.sortName), asc(titles.seasonNumber), asc(titles.discNumber), asc(titles.id))
+      .orderBy(...(lowFirst ? [asc(sql`(${titles.hidden} or ${titles.comingSoon})`), asc(fewest)] : []), asc(titles.sortName), asc(titles.seasonNumber), asc(titles.discNumber), asc(titles.id))
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
     db().select({ n: count() }).from(titles).where(where),
@@ -79,7 +88,7 @@ export async function readTitle(slug: string): Promise<TitleStock | null> {
         .from(rentalOrderLines)
         .innerJoin(rentalOrders, eq(rentalOrders.id, rentalOrderLines.orderId))
         .innerJoin(boxes, eq(boxes.id, rentalOrders.boxId))
-        .where(and(inArray(rentalOrderLines.copyId, held), isNull(rentalOrderLines.condition)))
+        .where(and(inArray(rentalOrderLines.copyId, held), isNull(rentalOrderLines.condition), eq(rentalOrders.status, "placed")))
         .orderBy(desc(boxes.openedAt))
     : [];
   const boxOf = (id: string) => holders.find((holder) => holder.copyId === id)?.number ?? null;
@@ -93,7 +102,7 @@ export async function readTitle(slug: string): Promise<TitleStock | null> {
 
 export type TitleFacts = {
   name: string; year: number | null; rating: string | null; runtimeMinutes: number | null; director: string | null; cast: string[]; genres: string[];
-  label: string | null; synopsis: string | null; trailerUrl: string | null; releaseDate: string | null; comingSoon: boolean; hidden: boolean;
+  label: string | null; synopsis: string | null; trailerUrl: string | null; releaseDate: string | null; comingSoon: boolean;
 };
 
 const line = (value: string | null, max: number, what: string) => {
@@ -106,10 +115,12 @@ const whole = (value: number | null, min: number, max: number, what: string) => 
   return value;
 };
 
-export function updateTitle(actor: Actor, titleId: string, facts: TitleFacts, database: Database = db()): Promise<Done | No> {
-  return change(database, async (tx) => {
+/** `seen` is the updatedAt the form was made from, so two people cannot undo each other without noticing. */
+export async function updateTitle(actor: Actor, titleId: string, facts: TitleFacts, seen: string, database: Database = db()): Promise<Done | No> {
+  const result = await change(database, async (tx): Promise<Done> => {
     const [before] = isId(titleId) ? await tx.select().from(titles).where(eq(titles.id, titleId)).for("update") : [];
     if (!before) throw new Refused("This title does not exist.");
+    if (seen !== before.updatedAt.toISOString()) throw new Refused("Someone else changed this title while you were typing. Copy what you need, load the page again and save then.");
     const name = line(facts.name, 200, "The name");
     if (!name) throw new Refused("Enter a name.");
     const trailerUrl = line(facts.trailerUrl, 500, "The trailer link");
@@ -120,7 +131,7 @@ export function updateTitle(actor: Actor, titleId: string, facts: TitleFacts, da
     const values = {
       name, sortName: name.toLowerCase().replace(/^(the|a|an) /, ""), year: whole(facts.year, 1880, 2100, "The year"), rating: line(facts.rating, 20, "The rating"),
       runtimeMinutes: whole(facts.runtimeMinutes, 1, 2000, "The runtime"), director: line(facts.director, 200, "The director"), cast: list(facts.cast), genres: list(facts.genres),
-      label: line(facts.label, 100, "The label"), synopsis: line(facts.synopsis, 4000, "The synopsis"), trailerUrl, releaseDate, comingSoon: facts.comingSoon, hidden: facts.hidden,
+      label: line(facts.label, 100, "The label"), synopsis: line(facts.synopsis, 4000, "The synopsis"), trailerUrl, releaseDate, comingSoon: facts.comingSoon,
     };
     const changed = (Object.keys(values) as (keyof typeof values)[]).filter((key) => JSON.stringify(values[key]) !== JSON.stringify(before[key]));
     if (changed.length === 0) return { ok: true, repeat: true, message: "Nothing changed." };
@@ -128,6 +139,8 @@ export function updateTitle(actor: Actor, titleId: string, facts: TitleFacts, da
     await audit(tx, { actorId: actor.id, action: "title.edited", entity: "title", entityId: titleId, data: { title: name, changed } });
     return { ok: true, message: "Saved." };
   });
+  clearCatalogCache();
+  return result;
 }
 
 export function addFormat(actor: Actor, input: { titleId: string; format: string; replacementCents: number }, database: Database = db()): Promise<Done | No> {
@@ -147,11 +160,15 @@ function cost(cents: number): number {
   return cents;
 }
 
+/** What the disc form was made from. Discs keep no time of change. */
+export const discStamp = (disc: Pick<typeof discs.$inferSelect, "replacementCents" | "features">) => JSON.stringify([disc.replacementCents, disc.features]);
+
 /** Sound and dynamic range, and the replacement cost. Saving means a person checked it, so the "preview data" mark goes. */
-export function updateDisc(actor: Actor, input: { discId: string; replacementCents: number; features: string[] }, database: Database = db()): Promise<Done | No> {
+export function updateDisc(actor: Actor, input: { discId: string; replacementCents: number; features: string[]; seen?: string }, database: Database = db()): Promise<Done | No> {
   return change(database, async (tx) => {
     const [before] = isId(input.discId) ? await tx.select().from(discs).where(eq(discs.id, input.discId)).for("update") : [];
     if (!before) throw new Refused("This disc does not exist.");
+    if (input.seen !== undefined && input.seen !== discStamp(before)) throw new Refused("Someone else changed this disc while you were typing. Load the page again and save then.");
     const features = [...new Set(input.features.map((item) => item.trim()).filter(Boolean))].slice(0, 12);
     if (features.some((item) => item.length > 40)) throw new Refused("A sound or picture feature is too long.");
     const replacementCents = cost(input.replacementCents);
@@ -181,8 +198,6 @@ export async function addCopies(actor: Actor, input: { discId: string; count: nu
   });
 }
 
-const BEFORE_SHIPPING: BoxStatus[] = ["open", "ready", "packed"];
-
 /** What a person may do by hand. Reserved, out and sold belong to the box steps. */
 export const COPY_MOVES: Record<CopyStatus, readonly CopyStatus[]> = {
   available: ["damaged", "lost", "retired"],
@@ -194,28 +209,41 @@ export const COPY_MOVES: Record<CopyStatus, readonly CopyStatus[]> = {
   retired: ["available"],
 };
 
-export function moveCopy(actor: Actor, input: { copyId: string; to: string; note: string }, database: Database = db()): Promise<Done | No> {
+const BEFORE_SHIPPING: BoxStatus[] = ["open", "ready", "packed"];
+
+/** The copy, locked, and the box that still needs it. Boxes are locked before copies, as everywhere, so that box cannot be packed or changed meanwhile. */
+export async function lockCopy(tx: Tx, copyId: string): Promise<{ copy: typeof discCopies.$inferSelect; holder: Holder | undefined }> {
+  const before = isId(copyId) ? await holdersOf(tx, copyId) : [];
+  for (const boxId of [...new Set(before.map((holder) => holder.boxId))].sort()) await lockBox(tx, boxId);
+  const [copy] = isId(copyId) ? await tx.select().from(discCopies).where(eq(discCopies.id, copyId)).for("update") : [];
+  if (!copy) throw new Refused("This copy does not exist.");
+  const holders = await holdersOf(tx, copy.id);
+  if (holders.some((holder) => !before.some((one) => one.boxId === holder.boxId))) throw new Refused(`${copy.code} was just put in a box. Try again.`);
+  const holder = holders[0];
+  if (copy.status === "out" || (holder && !BEFORE_SHIPPING.includes(holder.status))) throw new Refused(`${copy.code} is out with a member. Use check-in.`);
+  return { copy, holder };
+}
+
+export type CopyMoved = Done & { undo?: { copyId: string; stamp: string } };
+
+/** `from` is the state the person saw. `undo` is what undoCopyMove needs to take exactly this change back. */
+export function moveCopy(actor: Actor, input: { copyId: string; from?: string; to: string; note: string }, database: Database = db()): Promise<CopyMoved | No> {
   return change(database, async (tx) => {
-    // Boxes before copies, as everywhere. A box that still needs this copy cannot be packed or changed meanwhile.
-    const before = isId(input.copyId) ? await holdersOf(tx, input.copyId) : [];
-    for (const boxId of [...new Set(before.map((holder) => holder.boxId))].sort()) await lockBox(tx, boxId);
-    const [copy] = isId(input.copyId) ? await tx.select().from(discCopies).where(eq(discCopies.id, input.copyId)).for("update") : [];
-    if (!copy) throw new Refused("This copy does not exist.");
-    const holders = await holdersOf(tx, copy.id);
-    if (holders.some((holder) => !before.some((one) => one.boxId === holder.boxId))) throw new Refused(`${copy.code} was just put in a box. Try again.`);
+    const { copy, holder } = await lockCopy(tx, input.copyId);
     const wanted = COPY_STATUSES.find((status) => status === input.to);
     if (!wanted) throw new Refused("Choose what happened to the copy.");
     if (copy.status === wanted) return { ok: true, repeat: true, message: `${copy.code} is already ${wanted}.` };
-    const holder = holders[0];
-    if (copy.status === "out" || (holder && !BEFORE_SHIPPING.includes(holder.status))) throw new Refused(`${copy.code} is out with a member. Use check-in.`);
+    if (input.from !== undefined && input.from !== copy.status) throw new Refused(`Someone else changed ${copy.code}. It is ${copy.status} now. Look again before you change it.`);
     if (!COPY_MOVES[copy.status].includes(wanted)) throw new Refused(`${copy.code} is ${copy.status}, so it cannot be set to ${wanted}.`);
     // An order may still point to a copy that was set aside. Good again means: for that order, not for the next member.
     const to: CopyStatus = wanted === "available" && holder ? "reserved" : wanted;
     const note = input.note.trim().slice(0, 300) || null;
-    await tx.update(discCopies).set({ status: to, note, updatedAt: now() }).where(eq(discCopies.id, copy.id));
-    await audit(tx, { actorId: actor.id, action: "copy.changed", entity: "copy", entityId: copy.id, data: { code: copy.code, from: copy.status, to, ...(note ? { note } : {}) } });
-    if (to === "reserved") return { ok: true, message: `${copy.code} is good again. It is promised to box ${holder!.number}.` };
+    const at = now();
+    await tx.update(discCopies).set({ status: to, note, updatedAt: at }).where(eq(discCopies.id, copy.id));
+    await audit(tx, { actorId: actor.id, action: "copy.changed", entity: "copy", entityId: copy.id, data: { code: copy.code, from: copy.status, to, ...(note ? { note } : {}), ...(copy.note ? { noteBefore: copy.note } : {}) } });
+    const undo = { copyId: copy.id, stamp: at.toISOString() };
+    if (to === "reserved") return { ok: true, message: `${copy.code} is good again. It is promised to box ${holder!.number}.`, undo };
     const swap = holder ? ` It was promised to box ${holder.number}: scan another copy when you pack it.` : "";
-    return { ok: true, message: `${copy.code} is ${to === "available" ? "back on the shelf" : to}.${swap}` };
+    return { ok: true, message: `${copy.code} is ${to === "available" ? "back on the shelf" : to}.${swap}`, undo };
   });
 }
