@@ -2,12 +2,12 @@
 // The sign-up steps. Every amount is worked out on the server; the browser only says which plan, which code and what it showed.
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { signOut } from "@/auth";
 import { startHref } from "@/components/plans/words";
 import { getSessionMember } from "@/lib/account/member";
 import { changePlan, startPlan, type PlanResult } from "@/lib/account/subscription";
 import { identifierError } from "@/lib/auth/identifiers";
 import { logIn } from "@/lib/auth/login";
+import { logOut } from "@/lib/auth/logout";
 import { EMAIL_TAKEN, registerMember } from "@/lib/auth/users";
 import { planBySlug } from "@/lib/plans";
 import { quotePlan, readPlanOf } from "./read";
@@ -47,7 +47,7 @@ export async function logInForPlan(_before: AccountState, form: FormData): Promi
 }
 
 export async function useAnotherAccount(form: FormData): Promise<void> {
-  await signOut({ redirect: false });
+  await logOut();
   redirect(next(form));
 }
 

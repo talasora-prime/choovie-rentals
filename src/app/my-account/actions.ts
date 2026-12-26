@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { signOut } from "@/auth";
 import { bad, badFields, done, type FormState } from "@/components/account/form-state";
 import { listAddresses, parseAddress, saveAddress } from "@/lib/account/addresses";
 import { askForSingleOrder, reportDamagedDisc } from "@/lib/account/box-requests";
@@ -13,6 +12,7 @@ import { getSessionMember } from "@/lib/account/member";
 import { cancelPlan, keepPlan, pausePlan, payUnpaidMonth, resumePlan, type PlanResult } from "@/lib/account/subscription";
 import { emailError } from "@/lib/auth/identifiers";
 import { logIn } from "@/lib/auth/login";
+import { logOut, logOutEverywhere } from "@/lib/auth/logout";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { completePasswordReset, requestPasswordReset, RESET_REQUEST_MESSAGE } from "@/lib/auth/reset";
 import { registerMember } from "@/lib/auth/users";
@@ -76,7 +76,16 @@ export async function newPasswordAction(_before: FormState, form: FormData): Pro
 }
 
 export async function logoutAction(): Promise<void> {
-  await signOut({ redirect: false });
+  await logOut();
+  redirect("/my-account");
+}
+
+export async function logoutEverywhereAction(): Promise<FormState> {
+  const state = await forMember(async (memberId) => {
+    await logOutEverywhere(memberId);
+    return done("");
+  });
+  if (state.status !== "done") return state;
   redirect("/my-account");
 }
 

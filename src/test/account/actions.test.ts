@@ -4,7 +4,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn((url: string) => { throw Obj
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
-vi.mock("@/auth", () => ({ signOut: vi.fn() }));
+vi.mock("@/lib/auth/logout", () => ({ logOut: vi.fn(), logOutEverywhere: vi.fn() }));
 vi.mock("@/lib/account/member", () => ({ getSessionMember: vi.fn() }));
 vi.mock("@/lib/account/addresses", async (original) => ({ ...(await original<object>()), listAddresses: vi.fn(), saveAddress: vi.fn() }));
 vi.mock("@/lib/account/box-requests", () => ({ askForSingleOrder: vi.fn(), reportDamagedDisc: vi.fn() }));
@@ -24,6 +24,7 @@ import { changeEmail, changePassword, saveName } from "@/lib/account/details";
 import { getSessionMember } from "@/lib/account/member";
 import { cancelPlan, keepPlan, pausePlan, payUnpaidMonth, resumePlan } from "@/lib/account/subscription";
 import { logIn } from "@/lib/auth/login";
+import { logOut, logOutEverywhere } from "@/lib/auth/logout";
 import { requestPasswordReset } from "@/lib/auth/reset";
 import { registerMember } from "@/lib/auth/users";
 import { makeDefaultCard, removeCard } from "@/lib/payments/cards";
@@ -55,6 +56,7 @@ const CHANGES = [
   ["name", () => actions.saveNameAction(idle, form({ displayName: "Ada" })), saveName],
   ["email", () => actions.changeEmailAction(idle, form({ email: "a@example.com", currentPassword: "x" })), changeEmail],
   ["password", () => actions.changePasswordAction(idle, form({ currentPassword: "x", newPassword: "a longer one" })), changePassword],
+  ["log out on all devices", () => actions.logoutEverywhereAction(), logOutEverywhere],
   ["address", () => actions.saveAddressAction(idle, form(home)), saveAddress],
 ] as const;
 
@@ -131,6 +133,19 @@ describe("addresses and details", () => {
     expect((await actions.changeEmailAction(idle, form({ email: "a@example.com", currentPassword: "x" }))).fields).toEqual({ currentPassword: "That is not your password." });
     expect((await actions.changePasswordAction(idle, form({ newPassword: "a longer one" }))).fields).toHaveProperty("currentPassword");
     expect(changePassword).not.toHaveBeenCalled();
+  });
+});
+
+describe("logging out", () => {
+  it("goes to the log-in page, here and on all devices", async () => {
+    await expect(actions.logoutAction()).rejects.toThrow(/^\/my-account$/);
+    expect(logOut).toHaveBeenCalledOnce();
+    expect(logOutEverywhere).not.toHaveBeenCalled();
+    await expect(actions.logoutEverywhereAction()).rejects.toThrow(/^\/my-account$/);
+  });
+  it("never looks done when the login could not be ended", async () => {
+    vi.mocked(logOut).mockRejectedValueOnce(new Error("database away"));
+    await expect(actions.logoutAction()).rejects.toThrow("database away");
   });
 });
 
