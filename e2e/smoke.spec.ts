@@ -1,15 +1,6 @@
 // Every public page works in every browser. Tests look for roles and visible words, never for class names.
 import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./helpers";
 
-// Pages the first team built, with faults these tests found. The lane that replaces a page removes its line here.
-const WAITING: Record<string, string> = {
-  "/my-account": "lane C: no h1 on a phone, and the small button in the password field is under 24 px",
-  "/movie-que": "lane C: a signed-out visitor lands on the login page above",
-  "/faq": "lane E: two landmarks of the same kind without a name",
-  "/cart": "lane C: a signed-out visitor lands on the login page above",
-  "missing page": "lane E: no way back in the page itself",
-};
-
 const PAGES = [
   ["/", /choovie|rentals by mail/i], ["/product-type/movies", /movies/i], ["/product-type/tv-shows", /shows/i], ["/product-type/coming-soon", /coming soon/i],
   ["/subscribe", /plan|subscri/i], ["/20off", /20%/], ["/faq", /faq|questions/i], ["/movie-que", /queue|account|log in/i], ["/cart", /cart|account|log in/i],
@@ -18,7 +9,6 @@ const PAGES = [
 
 for (const [path, title] of PAGES) {
   test(`${path} works`, async ({ page }) => {
-    test.fixme(path in WAITING, WAITING[path]);
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
     await expect(page).toHaveTitle(title);
@@ -52,7 +42,6 @@ test("posters load", async ({ page }) => {
 test.describe("missing pages", () => {
   test.use({ allowErrors: [/404/] });
   test("say so with status 404 and a way back", async ({ page }) => {
-    test.fixme("missing page" in WAITING, WAITING["missing page"]);
     for (const path of ["/no-such-page", "/product/no-such-title"]) {
       expect((await page.goto(path))?.status(), path).toBe(404);
       await expect(page.getByRole("main").getByRole("link").first()).toBeVisible();
