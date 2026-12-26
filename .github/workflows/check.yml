@@ -1,0 +1,47 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      # The tests refuse port 5432 and the database name "choovie", so they can never touch a real database.
+      framework-postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: framework_test, POSTGRES_PASSWORD: framework_test, POSTGRES_DB: choovie_framework_test }
+        ports: ["55432:5432"]
+        options: --health-cmd "pg_isready -U framework_test" --health-interval 5s --health-timeout 5s --health-retries 12
+      auth-postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: auth_test, POSTGRES_PASSWORD: auth_test, POSTGRES_DB: choovie_auth_test }
+        ports: ["55431:5432"]
+        options: --health-cmd "pg_isready -U auth_test" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      FRAMEWORK_TEST_DATABASE_URL: postgres://framework_test:framework_test@127.0.0.1:55432/choovie_framework_test
+      DATABASE_URL: postgres://auth_test:auth_test@127.0.0.1:55431/choovie_auth_test
+      AUTH_SECRET: ci-only-auth-secret-not-a-deployment-key
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

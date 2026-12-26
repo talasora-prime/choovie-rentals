@@ -1,5 +1,9 @@
 # Choovie Rentals
 
+> **New phase (December 2026):** this GitHub repository continues the team's Forgejo work toward https://choovie.talasoraprime.com.
+> Start with [docs/PLAN.md](docs/PLAN.md). The untouched original is the tag `original-forgejo-staging`.
+> Where the text below disagrees with `docs/PLAN.md`, `docs/WORKFLOW.md` or `docs/DEPLOY.md`, those files are right.
+
 4K Blu-ray and DVD rentals by mail, rebuilt by TalaSora Prime. The live site today is WordPress and
 WooCommerce at choovierentals.com. This repository is the rebuild.
 
