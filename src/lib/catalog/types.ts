@@ -59,7 +59,8 @@ export type TitleDetail = TitleCard & {
 };
 
 export type CatalogSection = "movies" | "shows" | "coming-soon";
-export const SORTS = ["newest", "oldest", "name", "year-new", "year-old", "release"] as const;
+/** "match" is best match first. It is the default while someone searches and means nothing without words. */
+export const SORTS = ["match", "newest", "oldest", "name", "year-new", "year-old", "release"] as const;
 export type CatalogSort = (typeof SORTS)[number];
 
 /** All of it lives in the URL. See parseCatalogQuery. */

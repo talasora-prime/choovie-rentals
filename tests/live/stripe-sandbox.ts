@@ -8,6 +8,7 @@ import { changePlan, startPlan } from "../../src/lib/account/subscription";
 import { chargeMember } from "../../src/lib/payments";
 import { ensureStripeCustomer, listCards, removeCard, saveCard, startCardSetup } from "../../src/lib/payments/cards";
 import { finishPayment } from "../../src/lib/payments/open";
+import { stripeCards } from "../../src/lib/payments/stripe-charge";
 import { stripe, stripeTestConfigured } from "../../src/lib/stripe";
 import { finishDatabase, migrateLoginDatabase } from "../auth/db";
 import { addCode, addMember, emptyShop, paymentsOf, plansOf } from "../support/shop";
@@ -88,6 +89,17 @@ async function main() {
   assert.equal(await finishPayment(lost!), "refunded");
   assert.equal((await stripe().refunds.list({ payment_intent: lost!.reference! })).data[0]!.amount, 499);
   done("a Priority Mail payment without an order is refunded: $4.99");
+
+  const shipping = { ...renewal, purpose: "shipping", amountCents: 499, idempotencyKey: `shipping:${first.id}` } as const;
+  assert.equal((await stripe().paymentIntents.retrieve(lost!.reference!)).status, "succeeded");
+  assert.equal(await stripeCards.open(shipping, null), lost!.reference);
+  assert.equal((await stripeCards.read(lost!.reference!)).state, "refunded");
+  done("Stripe still calls the refunded payment succeeded and gives it back for the same key. We read it as refunded");
+  assert.ok((await chargeMember(shipping)).ok);
+  const fresh = (await paymentsOf(ada)).find((row) => row.idempotencyKey === shipping.idempotencyKey)!;
+  assert.notEqual(fresh.reference, lost!.reference);
+  assert.deepEqual([fresh.status, (await stripeCards.read(fresh.reference!)).state], ["succeeded", "paid"]);
+  done("trying again after the refund takes a new payment of $4.99");
 
   // 3155: needs the bank when it is saved. Here nobody answers the bank, so it is not saved.
   const threeDS = await putCard(ada, "pm_card_authenticationRequiredOnSetup");

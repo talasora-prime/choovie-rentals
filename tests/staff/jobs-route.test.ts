@@ -91,7 +91,7 @@ test("make-staff writes the password to a private file and never prints it", asy
     const [promoted] = await db().select().from(users).where(eq(users.id, member.id));
     assert.deepEqual([promoted!.role, promoted!.passwordHash], ["staff", member.passwordHash]);
     await assert.rejects(script("make-staff", "new@example.com"), /needs --out/);
-    await assert.rejects(script("make-staff", "not-an-email", "--out", join(folder, "x")), /email address/);
+    await assert.rejects(script("make-staff", "not-an-email", "--out", join(folder, "x")), /email address like/);
     await assert.rejects(script("make-staff"), /Use:/);
   } finally {
     await rm(folder, { recursive: true });

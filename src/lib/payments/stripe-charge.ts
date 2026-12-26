@@ -19,6 +19,8 @@ async function cardOf(memberId: string, reader: DbOrTx): Promise<{ customer: str
 
 function answerOf(intent: Stripe.PaymentIntent): CardAnswer {
   if (intent.livemode) throw new Error("Live payments are not accepted.");
+  // An intent stays "succeeded" after a refund. Its charge knows.
+  if (intent.latest_charge && typeof intent.latest_charge === "object" && intent.latest_charge.amount_refunded > 0) return { state: "refunded" };
   if (intent.status === "succeeded") return { state: "paid", amountCents: intent.currency === "usd" ? intent.amount_received : -1, details: intent.metadata };
   if (intent.status === "canceled") return { state: "cancelled" };
   if (intent.status === "requires_action" && intent.client_secret) return { state: "confirm", clientSecret: intent.client_secret };
@@ -44,7 +46,7 @@ export function declineMessage(code: string | null | undefined): string {
 }
 
 export const stripeCards: CardGateway = {
-  async open(charge, cancelledReference) {
+  async open(charge, closed) {
     const card = await cardOf(charge.memberId, db());
     if (!card) return null;
     const intent = await stripe().paymentIntents.create(
@@ -56,13 +58,13 @@ export const stripeCards: CardGateway = {
         description: charge.description,
         metadata: { ...charge.details, memberId: charge.memberId, purpose: charge.purpose, key: charge.idempotencyKey },
       },
-      { idempotencyKey: ["choovie", charge.idempotencyKey, cancelledReference].filter(Boolean).join(":") },
+      { idempotencyKey: ["choovie", charge.idempotencyKey, closed].filter(Boolean).join(":") },
     );
     return intent.id;
   },
 
   async read(reference) {
-    const answer = answerOf(await stripe().paymentIntents.retrieve(reference));
+    const answer = answerOf(await stripe().paymentIntents.retrieve(reference, { expand: ["latest_charge"] }));
     // Waiting for the bank is not an answer about the money. A new try starts the confirmation again.
     return answer.state === "confirm" ? { state: "unpaid" } : answer;
   },
@@ -75,7 +77,7 @@ export const stripeCards: CardGateway = {
     } catch (error) {
       if (error instanceof Stripe.errors.StripeCardError) return { state: "declined", error: declineMessage(error.decline_code ?? error.code) };
       if (error instanceof Stripe.errors.StripeInvalidRequestError) {
-        if (error.code === "payment_intent_unexpected_state") return answerOf(await stripe().paymentIntents.retrieve(reference));
+        if (error.code === "payment_intent_unexpected_state") return answerOf(await stripe().paymentIntents.retrieve(reference, { expand: ["latest_charge"] }));
         if (error.param === "payment_method") return { state: "declined", error: "This card can't be used anymore. Add it again, or use another one." };
       }
       throw error;

@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../../src/db";
 import { payments, users } from "../../src/db/schema";
 import { chargeMember, payFor, setStripeCharger, type Charge } from "../../src/lib/payments";
-import { finishOpenPayments } from "../../src/lib/payments/open";
+import { finishOpenPayments, finishPayment } from "../../src/lib/payments/open";
 import { finishDatabase, migrateLoginDatabase } from "../auth/db";
 import { useFakeCards, usePreviewGateway } from "../support/fake-cards";
 import { addMember, emptyShop, paymentsOf } from "../support/shop";
@@ -141,6 +141,91 @@ test("a Priority Mail payment without an order goes back, a fee stays with its o
   const rows = await db().select().from(payments).where(eq(payments.purpose, "shipping"));
   assert.deepEqual(rows.map((row) => row.status).sort(), ["failed", "refunded"]);
   assert.deepEqual(await finishOpenPayments(new Date(Date.now() + 2 * 3_600_000)), { applied: 0, refunded: 0, dropped: 0, waiting: 0 });
+});
+
+const priority = (memberId: string) => fee(memberId, { purpose: "shipping", amountCents: 499, idempotencyKey: "shipping:a:1" });
+const later = () => new Date(Date.now() + 2 * 3_600_000);
+
+test("two that finish the same payment at once refund it once, and nothing stays open", async () => {
+  const cards = useFakeCards();
+  const ada = await addMember();
+  cards.mood = "pays, then silence";
+  await chargeMember(priority(ada));
+  cards.mood = "ok";
+  const [row] = await paymentsOf(ada);
+  assert.deepEqual((await Promise.all([finishPayment(row!), finishPayment(row!), finishPayment(row!)])).sort(), ["dropped", "dropped", "refunded"]);
+  assert.equal(cards.refunds, 1);
+  assert.deepEqual((await paymentsOf(ada)).map((one) => one.status), ["refunded"]);
+});
+
+test("refunded money never pays for the next try: a new payment is made", async () => {
+  const cards = useFakeCards();
+  const ada = await addMember();
+  for (const round of [1, 2]) {
+    cards.mood = "pays, then silence";
+    await chargeMember(priority(ada));
+    cards.mood = "ok";
+    assert.equal((await finishOpenPayments(later())).refunded, 1, `round ${round}`);
+    assert.deepEqual(cards.taken, []);
+  }
+  assert.ok((await chargeMember(priority(ada))).ok);
+  assert.deepEqual(cards.taken, [499]);
+  assert.deepEqual((await paymentsOf(ada)).map((one) => one.status).sort(), ["refunded", "refunded", "succeeded"]);
+});
+
+test("a refund whose answer was lost is noted, not made twice", async () => {
+  const cards = useFakeCards();
+  const ada = await addMember();
+  cards.mood = "pays, then silence";
+  await chargeMember(priority(ada));
+  cards.mood = "ok";
+  const [row] = await paymentsOf(ada);
+  await cards.refund(row!.reference!);
+  assert.equal(await finishPayment(row!), "refunded");
+  assert.equal(cards.refunds, 1);
+});
+
+test("the job comes by while an old payment is being tried again: the member gets what they pay for", async () => {
+  const cards = useFakeCards();
+  const ada = await addMember();
+  cards.mood = "silence";
+  await payFor(priority(ada), rename(ada, "Placed"));
+  cards.mood = "ok";
+  let job: Promise<unknown> | null = null;
+  cards.beforePay = async () => {
+    job ??= finishOpenPayments(later());
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  };
+  assert.ok((await payFor(priority(ada), rename(ada, "Placed"))).ok);
+  await job;
+  assert.deepEqual([cards.taken, cards.refunds, await nameOf(ada)], [[499], 0, "Placed"]);
+});
+
+test("the job closes a payment just before the member's turn: a new one is opened and paid once", async () => {
+  const cards = useFakeCards();
+  const ada = await addMember();
+  cards.mood = "declined";
+  await chargeMember(priority(ada));
+  cards.mood = "ok";
+  const [row] = await paymentsOf(ada);
+  // The payment is open again, the member's request has read it, and the job is faster.
+  cards.afterRead = async () => {
+    cards.afterRead = null;
+    await finishPayment(row!);
+  };
+  assert.ok((await chargeMember(priority(ada))).ok);
+  assert.deepEqual(cards.taken, [499]);
+  assert.deepEqual((await paymentsOf(ada)).map((one) => one.status), ["succeeded"]);
+});
+
+test("a card company that can't be reached is not a declined card: nothing stays behind", async () => {
+  const cards = useFakeCards();
+  const ada = await addMember();
+  cards.mood = "unreachable";
+  const result = await chargeMember(priority(ada));
+  assert.ok(!result.ok && result.reason === "no_answer");
+  assert.equal((await finishOpenPayments(later())).dropped, 1);
+  assert.deepEqual(await paymentsOf(ada), []);
 });
 
 test("the simple stand-in for other lanes answers yes and no", async () => {
