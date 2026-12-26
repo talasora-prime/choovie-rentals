@@ -14,6 +14,8 @@ it.each([
   const box = screen.getByRole("searchbox", { name: "Search movies and shows" });
   expect(box).toHaveAttribute("name", "s");
   expect(box.closest("form")).toHaveAttribute("action", "/product-type/movies");
+  // The header has a search too, so this one needs its own name.
+  expect(screen.getByRole("search", { name: "Movies and shows" })).toContainElement(box);
   expect(screen.getByRole("link", { name: "Movies" })).toHaveAttribute("href", "/product-type/movies");
 });
 

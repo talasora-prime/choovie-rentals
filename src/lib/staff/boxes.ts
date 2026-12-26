@@ -1,7 +1,7 @@
 // What the staff pages read about boxes. Changes are in src/lib/rentals/fulfilment.ts.
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { auditLog, boxes, discCopies, discIssues, emailOutbox, fees, jobRuns, payments, rentalOrderLines, rentalOrders, subscriptions, users } from "@/db/schema";
+import { auditLog, boxes, discCopies, discIssues, emailOutbox, fees, jobRuns, rentalOrderLines, rentalOrders, subscriptions, users } from "@/db/schema";
 import { now, shopDay } from "@/lib/clock";
 import { planBySlug } from "@/lib/plans";
 import { normalizeDiscCode } from "@/lib/rentals/codes";
@@ -133,10 +133,11 @@ export async function boxesFor(task: "newLabels" | "lostReturns", at: Date = now
 /** Plans whose month is over and that could not be charged. */
 export async function failedRenewals(at: Date = now()): Promise<{ memberId: string; member: string; tries: number; givenUp: boolean }[]> {
   const rows = await db()
-    .select({ memberId: users.id, name: users.name, username: users.username, tries: count(payments.id) })
+    .select({ memberId: users.id, name: users.name, username: users.username, tries: count(auditLog.id) })
     .from(subscriptions)
     .innerJoin(users, eq(users.id, subscriptions.userId))
-    .innerJoin(payments, sql`${payments.idempotencyKey} like 'renewal:' || ${subscriptions.id} || ':%' and ${payments.status} = 'failed' and ${payments.createdAt} >= ${subscriptions.currentPeriodEnd}`)
+    // The daily job writes down every refusal with the month it was for.
+    .innerJoin(auditLog, and(eq(auditLog.action, "plan.renewal_failed"), sql`${auditLog.entityId} = ${subscriptions.id}::text and (${auditLog.data} ->> 'month')::timestamp = ${subscriptions.currentPeriodEnd}`))
     .where(and(eq(subscriptions.status, "active"), sql`${subscriptions.currentPeriodEnd} <= ${at.toISOString()}::timestamp`))
     .groupBy(users.id)
     .limit(50);
