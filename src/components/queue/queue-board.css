@@ -17,6 +17,7 @@
   .qb-shelf { order: 2; display: grid; gap: 14px; }
   .qb-shelf ul { display: grid; grid-auto-flow: column; grid-auto-columns: 124px; justify-content: start; gap: 14px; margin: 0; padding: 0 0 10px; list-style: none; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--color-edge) transparent; }
   .qb-shelf .ui-card-name { font-size: 18px; }
+  .qb-shelf .ui-card-facts > span:last-child:not(.ui-format) { margin-left: 0; }
   .qb-add { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #0b0828e0; color: #fff; cursor: pointer; }
   .qb-add:disabled { cursor: progress; }
 

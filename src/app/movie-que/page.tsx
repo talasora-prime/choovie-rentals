@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { boxWords, trayOrders } from "@/components/account/box-words";
-import { plural } from "@/components/account/format";
 import { QueueBoard } from "@/components/queue/QueueBoard";
+import { QueueCount } from "@/components/queue/QueueCount";
 import { QueueSkeleton } from "@/components/queue/QueueSkeleton";
 import { BoxTray, ButtonLink, EmptyState } from "@/components/ui";
 import { getSessionMember } from "@/lib/account/member";
@@ -31,7 +31,7 @@ async function Queue({ memberId }: { memberId: string }) {
     <>
       <div className="qb-title">
         <h1 className="ui-h1">Movie Queue</h1>
-        {queue.length > 0 ? <p>{plural(queue.length, "disc")}</p> : null}
+        <QueueCount count={queue.length} />
       </div>
       <QueueBoard queue={queue} next={next} status={orderStatus(state, unpaid)} placed={trayOrders(open, next.size).slice(0, open?.orders.length ?? 0)} boxes={boxes} shelf={shelf} />
     </>
