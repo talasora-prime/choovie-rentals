@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
   // A tab opened before a deploy loads the new version instead of asking for files that are gone.
   deploymentId: process.env.APP_COMMIT || undefined,
+  // A page fetched before the click is used for at most this long, so its stock is never old.
+  experimental: { staleTimes: { static: 30, dynamic: 0 } },
   // Fixed headers for everything, also hashed files. The content security policy and noindex are in src/proxy.ts.
   async headers() {
     return [

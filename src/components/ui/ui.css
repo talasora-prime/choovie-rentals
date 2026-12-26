@@ -82,6 +82,8 @@
   @media (hover: hover) { .ui-card-action > button:not([data-queued]):hover::before { background: #fff; } }
   .ui-card .ui-poster { transition: filter var(--motion-base) var(--ease-out); }
   @media (hover: hover) { .ui-card:hover .ui-poster { filter: brightness(1.12); } }
+  /* Keeps the footer below the screen until the rest of a list is drawn (Rest.tsx). */
+  .ui-rest { display: block; grid-column: 1 / -1; height: 100vh; }
   @media (max-width: 480px) { .ui-grid { grid-template-columns: 1fr 1fr; gap: 26px 14px; } }
 
   /* Box */
