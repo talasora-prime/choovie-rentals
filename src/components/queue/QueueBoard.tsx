@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { BoxTray, Button, ButtonLink, Dialog, EmptyState, Notice, useToast, type BoxOrderView } from "@/components/ui";
+import { BoxTray, Button, ButtonLink, catchFocus, Dialog, EmptyState, Notice, useToast, type BoxOrderView } from "@/components/ui";
 import { plural } from "@/components/account/format";
 import type { OrderSize } from "@/lib/cart/service";
 import { startOrderAction } from "@/lib/cart/actions";
@@ -78,11 +78,18 @@ export function QueueBoard({ queue, next, status, placed, boxes, shelf, formats 
   }
 
   function remove(disc: DiscView) {
+    setNews("");
     const place = board.ids.indexOf(disc.discId);
     const near = board.ids[place + 1] ?? board.ids[place - 1];
     focus.current = near ? gripOf(near) : null;
     board.remove(disc.discId);
-    toast({ text: `${discName(disc)} is out of your queue`, action: { label: "Undo", run: () => board.putBack(disc.discId, place) } });
+    if (!focus.current) catchFocus(".qb > .ui-empty h2");
+    const undo = () => {
+      focus.current = gripOf(disc.discId);
+      board.putBack(disc.discId, place);
+      setNews(`${discName(disc)} is back in your queue, number ${place + 1}.`);
+    };
+    toast({ text: `${discName(disc)} is out of your queue`, action: { label: "Undo", run: undo } });
   }
 
   /** The same title in another format, in the same place. Undo also brings back the format they liked before. */
@@ -100,8 +107,9 @@ export function QueueBoard({ queue, next, status, placed, boxes, shelf, formats 
     });
   }
 
-  function add(disc: DiscView) {
+  function add(disc: DiscView, next: string[]) {
     board.add(disc);
+    catchFocus(...next, ".qb-bar .ui-btn");
     const note = playerNote(disc.format);
     if (note) toast({ text: `${discName(disc)} is in your queue${note}` });
     setNews(`${discName(disc)} is in your queue.`);
@@ -169,7 +177,7 @@ export function QueueBoard({ queue, next, status, placed, boxes, shelf, formats 
                 dragged={drag.dragging === disc.discId}
                 onGrip={(event) => drag.start(event, disc.discId)}
                 onMove={(place) => move(disc.discId, place, true)}
-                onTop={() => move(disc.discId, 0)}
+                onTop={() => move(disc.discId, 0, true)}
                 onMenu={() => setMenu(disc)}
                 onRemove={() => remove(disc)}
                 onFormat={disc.state !== "gone" && (formats[disc.slug]?.length ?? 0) > 1 ? () => setChoosing(disc) : undefined}

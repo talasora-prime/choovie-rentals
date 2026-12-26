@@ -10,7 +10,7 @@ import { LABEL_FEE_DAY, PURCHASE_DAY, RETURN_DAY } from "@/lib/rentals/rules";
 import type { LiveSubscription } from "@/lib/rentals/state";
 
 const router = { replace: vi.fn(), refresh: vi.fn(), push: vi.fn(), prefetch: vi.fn() };
-vi.mock("next/navigation", () => ({ useRouter: () => router, redirect: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => router, redirect: vi.fn() }));
 vi.mock("@/app/subscribe/actions", () => ({}));
 vi.mock("@/lib/payments/card-actions", () => ({}));
 vi.mock("next/form", () => ({ default: ({ replace: _replace, scroll: _scroll, ...rest }: Record<string, unknown>) => <form {...rest} /> }));

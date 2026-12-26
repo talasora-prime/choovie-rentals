@@ -15,7 +15,7 @@ export function PasswordField({ autoComplete, ...rest }: Omit<ComponentProps<typ
       autoCapitalize="none"
       spellCheck={false}
       trailing={
-        <button type="button" className="acc-show" aria-pressed={shown} aria-label="Show password" onClick={() => setShown(!shown)}>
+        <button type="button" className="acc-show" aria-label={shown ? "Hide password" : "Show password"} onClick={() => setShown(!shown)}>
           {shown ? "Hide" : "Show"}
         </button>
       }
@@ -27,7 +27,7 @@ export function PasswordField({ autoComplete, ...rest }: Omit<ComponentProps<typ
 export function FormMessage({ state }: { state: FormState }) {
   if (!state.message) return null;
   return (
-    <div tabIndex={-1} data-form-message="" className="acc-message">
+    <div tabIndex={-1} data-form-message="" className="acc-message" role={state.status === "error" ? undefined : "status"}>
       <Notice tone={state.status === "error" ? "bad" : "good"} title={state.message} />
     </div>
   );

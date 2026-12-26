@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CardFields, type CardFieldsHandle } from "@/components/commerce/CardFields";
 import { payWithBank } from "@/components/commerce/stripe-browser";
-import { BoxMeter, Button, ButtonLink, Choice, FormatMark, Notice, Poster, TextArea } from "@/components/ui";
+import { BoxMeter, Button, ButtonLink, catchFocus, Choice, FormatMark, Notice, Poster, TextArea } from "@/components/ui";
 import type { AddressRecord } from "@/lib/account/addresses";
 import { plural } from "@/components/account/format";
 import type { OrderSize } from "@/lib/cart/service";
@@ -52,10 +52,10 @@ export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email
   const noPriority = paymentsOff && priorityCents > 0;
   const needsCard = cents > 0 && payment !== null;
 
-  // After a refused order the first wrong field gets the cursor.
+  // After a refused order the first wrong field gets the cursor. When no field is wrong, the message does.
   useEffect(() => {
-    if (Object.keys(errors).length > 0) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [errors]);
+    if (problem) form.current?.querySelector<HTMLElement>(Object.keys(errors).length > 0 ? '[aria-invalid="true"]' : ".ck-problem")?.focus();
+  }, [errors, problem]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -150,20 +150,20 @@ export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email
             <div><dt>{plural(cart.length, "disc")}</dt><dd>$0.00</dd></div>
             <div><dt>{SHIPPING[service].name}</dt><dd>{cents > 0 ? dollars(cents) : "Free"}</dd></div>
           </dl>
-          <p className="ck-total"><strong>{dollars(cents)} today</strong><span>{cents > 0 ? "Discs are included in your plan" : "Included in your plan"}</span></p>
+          <p className="ck-total" role="status"><strong>{dollars(cents)} today</strong><span>{cents > 0 ? "Discs are included in your plan" : "Included in your plan"}</span></p>
           <div className="ck-terms">
             <Choice name="terms" aria-invalid={errors.terms ? true : undefined} aria-describedby={errors.terms ? "terms-error" : undefined} disabled={busy} label={<>I accept the <Link href="/terms-and-conditions" target="_blank">terms and conditions</Link></>} />
             {errors.terms ? <p id="terms-error" className="ui-error" role="alert">{errors.terms}</p> : null}
           </div>
           {problem ? (
-            <Notice
+            <div className="ck-problem" tabIndex={-1}><Notice
               tone="bad"
               action={cartProblem
                 ? <ButtonLink size="sm" href="/cart">Open your order</ButtonLink>
-                : cardProblem && !newCard ? <Button size="sm" onClick={() => { setProblem(null); setNewCard(true); }}>Use another card</Button> : null}
+                : cardProblem && !newCard ? <Button size="sm" onClick={() => { setProblem(null); setNewCard(true); catchFocus(".ck fieldset .ui-btn"); }}>Use another card</Button> : null}
             >
               {problem.text}
-            </Notice>
+            </Notice></div>
           ) : null}
           {order.slot === 1 ? <p className="ck-small">Your box ships when order 2 is in.</p> : null}
           <Button type="submit" look="primary" block busy={busy}>Place order {order.slot}</Button>

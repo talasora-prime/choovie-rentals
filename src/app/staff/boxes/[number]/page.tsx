@@ -50,7 +50,7 @@ export default async function BoxPage({ params }: Props) {
       <div className="st-split">
         <div>
           <Notes box={box} />
-          <Step box={box} />
+          <div className="st-step"><Step box={box} /></div>
           <h2 className="st-h2">Discs</h2>
           <ul className="st-discs">{box.items.map((item) => <Disc key={item.id} item={item} box={box} />)}</ul>
           {box.items.length === 0 ? <p className="st-dim">No order is in this box.</p> : null}

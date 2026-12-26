@@ -4,7 +4,7 @@ import { OrderDone } from "@/components/cart/OrderDone";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
 
 const { router, refresh } = vi.hoisted(() => ({ router: { refresh: vi.fn() }, refresh: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/checkout/placed/1", useRouter: () => router }));
 vi.mock("@/components/queue/QueueProvider", () => ({ useQueue: () => ({ refresh }) }));
 
 function PutBack() {

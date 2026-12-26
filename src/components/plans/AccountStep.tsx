@@ -76,7 +76,7 @@ export function AccountStep({ plan, code, mode: first }: { plan: string; code: s
         value={password}
         onChange={(event) => setPassword(event.target.value)}
         error={fields?.password}
-        trailing={<button type="button" className="su-show" aria-pressed={shown} onClick={() => setShown(!shown)}>Show<span className="sr-only"> password</span></button>}
+        trailing={<button type="button" className="su-show" onClick={() => setShown(!shown)}>{shown ? "Hide" : "Show"}<span className="sr-only"> password</span></button>}
       />
       {mode === "login" ? (
         <div className="su-login">
