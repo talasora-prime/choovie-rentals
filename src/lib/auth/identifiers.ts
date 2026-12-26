@@ -18,26 +18,28 @@ export function isEmailIdentifier(value: string): boolean {
  * Format check only. It does not prove the mailbox exists or that the person owns it.
  * Plus tags and subdomains are accepted. Provider and TLD allow-lists are not used.
  */
+const BAD_EMAIL = "Enter an email address like name@example.com.";
+
 export function emailError(value: string): string | null {
   const email = normalizeEmail(value);
   if (!email) return "Enter your email address.";
-  if (email.length > 254) return "Enter an email address like name@example.com.";
+  if (email.length > 254) return BAD_EMAIL;
   const at = email.indexOf("@");
-  if (at <= 0 || at !== email.lastIndexOf("@")) return "Enter an email address like name@example.com.";
+  if (at <= 0 || at !== email.lastIndexOf("@")) return BAD_EMAIL;
   const local = email.slice(0, at);
   const domain = email.slice(at + 1);
-  if (local.length > 64 || domain.length > 253) return "Enter an email address like name@example.com.";
+  if (local.length > 64 || domain.length > 253) return BAD_EMAIL;
   if (!LOCAL_PART.test(local) || local.startsWith(".") || local.endsWith(".") || local.includes("..")) {
-    return "Enter an email address like name@example.com.";
+    return BAD_EMAIL;
   }
   const labels = domain.split(".");
-  if (labels.length < 2) return "Enter an email address like name@example.com.";
+  if (labels.length < 2) return BAD_EMAIL;
   for (const label of labels) {
     if (!label || label.length > 63 || !DOMAIN_LABEL.test(label) || label.startsWith("-") || label.endsWith("-")) {
-      return "Enter an email address like name@example.com.";
+      return BAD_EMAIL;
     }
   }
-  if (!/^[a-z]{2,63}$/i.test(labels[labels.length - 1] ?? "")) return "Enter an email address like name@example.com.";
+  if (!/^[a-z]{2,63}$/i.test(labels[labels.length - 1] ?? "")) return BAD_EMAIL;
   return null;
 }
 
@@ -47,7 +49,7 @@ export function identifierError(value: string): string | null {
   if (!identifier) return "Enter your email address or username.";
   if (isEmailIdentifier(identifier)) {
     const problem = emailError(identifier);
-    return problem === "Enter your email address." ? "Enter an email address like name@example.com." : problem;
+    return problem === "Enter your email address." ? BAD_EMAIL : problem;
   }
   if (usernameError(identifier)) return "Enter an email address like name@example.com, or your username.";
   return null;

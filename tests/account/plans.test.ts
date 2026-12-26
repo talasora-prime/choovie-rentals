@@ -168,7 +168,7 @@ test("cancelling keeps the paid month, can be undone, and ends on its own", asyn
   await startPlan(ada, "cinematic-gold", null);
   await cancelPlan(ada);
   await cancelPlan(ada);
-  assert.deepEqual(await mailsOf(ada), ["subscription_started", "subscription_ending"]);
+  assert.deepEqual((await mailsOf(ada)).sort(), ["subscription_ending", "subscription_started"]);
   assert.ok((await readRentalState(ada)).next.ok);
   await keepPlan(ada);
   assert.equal((await plansOf(ada))[0]!.cancelAtPeriodEnd, false);

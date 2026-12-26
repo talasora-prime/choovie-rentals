@@ -1,44 +1,65 @@
 // Payments that were started and never finished: the server stopped, or the member closed the page at their bank.
 import { and, eq, like, lt, ne, or } from "drizzle-orm";
-import { db } from "@/db";
+import { db, type Tx } from "@/db";
 import { payments } from "@/db/schema";
 import { applyRenewal } from "@/lib/account/renewal";
 import { applyPaidPlan, PlanError } from "@/lib/account/subscription";
 import { audit } from "@/lib/audit";
 import { now } from "@/lib/clock";
-import { ask, markFailed, payFor } from "./index";
+import { lockMember } from "@/lib/rentals/lock";
+import { ask, checkAmount, refundedKey } from "./index";
 
 type PaymentRow = typeof payments.$inferSelect;
 export type Finished = "applied" | "refunded" | "dropped";
 
 /**
  * Bring one started payment to an end. Money that was taken gets what it was for, or goes back.
- * Money that was not taken can't be taken later. Safe to repeat.
+ * Money that was not taken can't be taken later. Safe to repeat, and safe beside a member who pays right now: both hold
+ * the member lock, and whoever comes second finds the payment closed.
  */
-export async function finishPayment(row: PaymentRow): Promise<Finished> {
-  const seen = row.reference ? await ask((cards) => cards.read(row.reference!)) : null;
-  if (seen?.state !== "paid") {
-    if (row.reference && seen?.state !== "cancelled") await ask((cards) => cards.cancel(row.reference!));
-    await markFailed(row.id);
-    return "dropped";
-  }
-  if (row.purpose === "subscription") {
-    const { memberId, purpose, amountCents, description, idempotencyKey } = row;
-    try {
-      await payFor({ memberId, purpose, amountCents, description, idempotencyKey }, async (tx, paid) => {
-        if (!idempotencyKey.startsWith("renewal:")) return applyPaidPlan(tx, memberId, seen.details, amountCents, paid);
-        if (!(await applyRenewal(tx, memberId, idempotencyKey))) throw new PlanError("This month is not due anymore.");
-      });
-      return "applied";
-    } catch (error) {
-      if (!(error instanceof PlanError)) throw error;
+export async function finishPayment({ id, memberId }: Pick<PaymentRow, "id" | "memberId">): Promise<Finished> {
+  return db().transaction(async (tx) => {
+    await lockMember(tx, memberId);
+    const [row] = await tx.select().from(payments).where(and(eq(payments.id, id), eq(payments.status, "started"))).for("update");
+    if (!row) return "dropped";
+    const { reference } = row;
+    if (!reference) {
+      // The card company was never reached. That is not a declined card, so nothing stays behind.
+      await tx.delete(payments).where(eq(payments.id, id));
+      return "dropped";
     }
+    const seen = await ask((cards) => cards.read(reference));
+    if (seen.state === "paid") {
+      checkAmount(seen.amountCents, row.amountCents, row.idempotencyKey);
+      if (await applied(tx, row, seen.details)) {
+        await tx.update(payments).set({ status: "succeeded" }).where(eq(payments.id, id));
+        return "applied";
+      }
+      await ask((cards) => cards.refund(reference));
+    }
+    if (seen.state === "paid" || seen.state === "refunded") {
+      await tx.update(payments).set({ status: "refunded", idempotencyKey: refundedKey(row.idempotencyKey, reference) }).where(eq(payments.id, id));
+      await audit(tx, { actorId: null, action: "payment.refunded", entity: "payment", entityId: id, data: { amountCents: row.amountCents, why: "Paid, but the change could not be made" } });
+      return "refunded";
+    }
+    if (seen.state !== "cancelled") await ask((cards) => cards.cancel(reference));
+    await tx.update(payments).set({ status: "failed" }).where(eq(payments.id, id));
+    return "dropped";
+  });
+}
+
+/** Give the member the plan or the month they paid for. False when that is not possible anymore. */
+async function applied(tx: Tx, row: PaymentRow, details: Record<string, string>): Promise<boolean> {
+  if (row.purpose !== "subscription") return false;
+  if (row.idempotencyKey.startsWith("renewal:")) return applyRenewal(tx, row.memberId, row.idempotencyKey);
+  try {
+    // A savepoint, so a refused change leaves nothing behind.
+    await tx.transaction((inner) => applyPaidPlan(inner, row.memberId, details, row.amountCents, true));
+    return true;
+  } catch (error) {
+    if (error instanceof PlanError) return false;
+    throw error;
   }
-  await ask((cards) => cards.refund(row.reference!));
-  // The key becomes free again, and the refund stays in the member's records.
-  await db().update(payments).set({ status: "refunded", idempotencyKey: `${row.idempotencyKey}:refunded:${row.reference}` }).where(and(eq(payments.id, row.id), eq(payments.status, "started")));
-  await audit(db(), { actorId: null, action: "payment.refunded", entity: "payment", entityId: row.id, data: { amountCents: row.amountCents, why: "Paid, but the change could not be made" } });
-  return "refunded";
 }
 
 const HOUR = 3_600_000;
