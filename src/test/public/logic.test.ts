@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { pageNumbers } from "@/components/catalog/Pages";
 import { groupSeasons } from "@/components/catalog/seasons";
 import { chipsOf, clearAll, hrefOf, sortsFor, toggle, valuesOf } from "@/components/catalog/state";
-import { runtimeText, stockNote } from "@/components/site/format";
+import { discDate, runtimeText, stockNote } from "@/components/site/format";
 import { reviewsLink, youtubeId } from "@/components/title/trailer";
 import { parseCatalogQuery } from "@/lib/catalog/url";
 import { remember } from "@/lib/catalog/cache";
@@ -38,6 +38,12 @@ describe("filters in the address", () => {
     const chips = chipsOf(read(`${PATH}?s=alien&format=blu-ray&decade=1980&stock=1`));
     expect(chips.map((chip) => chip.label)).toEqual(["“alien”", "Blu-ray", "1980s", "In stock"]);
     expect(hrefOf(PATH, chips[1]!.without, "grid")).toBe(`${PATH}?s=alien&decade=1980&stock=1`);
+  });
+
+  it("on the search page the words stand in the field: no chip, and clear all keeps them", () => {
+    const query = parseCatalogQuery("all", { s: "alien", format: "4k" });
+    expect(chipsOf(query).map((chip) => chip.label)).toEqual(["4K UHD"]);
+    expect(hrefOf("/search", clearAll(query), "grid")).toBe("/search?s=alien");
   });
 
   it("stay in the list when they match nothing", () => {
@@ -81,4 +87,10 @@ it("remembers an answer for its time, but never a failure", async () => {
   await remember("test", 60, load);
   expect(load).toHaveBeenCalledTimes(3);
   vi.useRealTimers();
+});
+
+it("the date of a disc says that it is the disc's, and is left out when unknown", () => {
+  expect(discDate("2026-10-20", "2026-12-26")).toBe("Disc released Oct 20, 2026");
+  expect(discDate("2027-01-05", "2026-12-26")).toBe("Disc comes out Jan 5, 2027");
+  expect(discDate(null, "2026-12-26")).toBe("");
 });

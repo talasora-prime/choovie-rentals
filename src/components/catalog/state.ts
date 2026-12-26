@@ -42,8 +42,12 @@ export function toggle(query: CatalogQuery, group: Group, value: string): Catalo
   return { ...query, [group]: next, page: 1 };
 }
 
+/** On the search page the words stand in the search field, so they are not a filter there. */
+const wordsInField = ({ section, q }: CatalogQuery) => section === "all" && q !== "";
+
 export function clearAll(query: CatalogQuery): CatalogQuery {
-  return { ...withoutWords(query), formats: [], features: [], genres: [], ratings: [], labels: [], decades: [], availableOnly: false };
+  const base = wordsInField(query) ? { ...query, page: 1 } : withoutWords(query);
+  return { ...base, formats: [], features: [], genres: [], ratings: [], labels: [], decades: [], availableOnly: false };
 }
 
 /** The value as it stands in the address bar. */
@@ -64,6 +68,6 @@ export type Chip = { key: string; label: string; without: CatalogQuery };
 export function chipsOf(query: CatalogQuery): Chip[] {
   const chips = GROUPS.flatMap(({ key }) => chosen(query, key).map((value) => ({ key: `${key}:${value}`, label: nameOf(key, value), without: toggle(query, key, value) })));
   if (query.availableOnly) chips.push({ key: "stock", label: "In stock", without: { ...query, availableOnly: false, page: 1 } });
-  if (query.q) chips.unshift({ key: "s", label: `“${query.q}”`, without: withoutWords(query) });
+  if (query.q && !wordsInField(query)) chips.unshift({ key: "s", label: `“${query.q}”`, without: withoutWords(query) });
   return chips;
 }
