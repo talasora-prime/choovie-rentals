@@ -40,7 +40,7 @@ async function Checkout({ member }: { member: SessionMember }) {
       </div>
     );
   }
-  if (cart.length !== order.size) {
+  if (cart.length < order.fewest || cart.length > order.size) {
     return (
       <div className="ck-stop">
         <h1 className="ui-h1">Checkout</h1>

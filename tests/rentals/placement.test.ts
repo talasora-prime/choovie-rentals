@@ -14,7 +14,7 @@ import { placeOrderInBox, PlacementError, type OrderRequest } from "../../src/li
 import { readRentalState } from "../../src/lib/rentals/state";
 import { finishDatabase, migrateLoginDatabase } from "../auth/db";
 import { useFakeCards, usePreviewGateway } from "../support/fake-cards";
-import { addDisc, addDiscs, addMember, ADDRESS, emptyShop, mailsOf, plansOf } from "../support/shop";
+import { addDisc, addDiscs, addMember, ADDRESS, emptyShop, mailsOf, plansOf, fullOrder } from "../support/shop";
 
 before(() => migrateLoginDatabase());
 beforeEach(async () => {
@@ -55,24 +55,27 @@ test("order 1 opens a box that waits, order 2 joins it and the box is ready", as
   assert.ok(box!.readyAt);
   assert.deepEqual((await copiesOf(discs)).map((copy) => copy.status), Array(12).fill("reserved"));
   assert.deepEqual(await mailsOf(ada), ["subscription_started", "order_waiting", "order_preparing"]);
-  await assert.rejects(() => place(ada, discs.slice(0, 1)), refused("month_used"));
+  await assert.rejects(async () => place(ada, await fullOrder()), refused("month_used"));
 });
 
-test("one to six discs fit on Cinematic Gold, eight on The Masterpiece Collection", async () => {
+test("an order is full: six discs on Cinematic Gold, eight on The Masterpiece Collection", async () => {
   const ada = await subscriber();
   const discs = await addDiscs(10);
   await assert.rejects(() => place(ada, []), refused("no_discs"));
   await assert.rejects(() => place(ada, discs.slice(0, 7)), refused("too_many_discs"));
   await assert.rejects(() => place(ada, [discs[0]!, discs[0]!]), refused("same_disc_twice"));
-  assert.ok(await place(ada, discs.slice(0, 1)));
+  await assert.rejects(() => place(ada, discs.slice(0, 4)), (error: PlacementError) => refused("order_not_full")(error) && error.message === "Order 1 needs 6 discs. Add 2 more.");
   const bey = await subscriber("bey", "masterpiece");
+  await assert.rejects(() => place(bey, discs.slice(0, 6)), refused("order_not_full"));
   assert.ok(await place(bey, discs.slice(2)));
+  assert.ok(await place(ada, await fullOrder(discs.slice(0, 2))));
 });
 
 test("the last copy goes to one of two members who ask at the same moment", async () => {
   const members = [await subscriber("ada"), await subscriber("bey")];
   const last = await addDisc({ name: "Made", copies: 1 });
-  const results = await Promise.allSettled(members.map((id) => place(id, [last])));
+  const order = await fullOrder([last]);
+  const results = await Promise.allSettled(members.map((id) => place(id, order)));
   const lost = results.find((result) => result.status === "rejected");
   assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
   assert.ok(refused("out_of_stock")(lost?.reason));
@@ -84,15 +87,16 @@ test("the last copy goes to one of two members who ask at the same moment", asyn
 test("one disc out of stock stops the whole order and names it", async () => {
   const ada = await subscriber();
   const [ready, out] = [await addDisc(), await addDisc({ name: "Heat", copies: 0 })];
-  await assert.rejects(() => place(ada, [ready, out]), (error: PlacementError) => refused("out_of_stock")(error) && error.discIds.join() === out && /Heat/.test(error.message));
+  const order = await fullOrder([ready, out]);
+  await assert.rejects(() => place(ada, order), (error: PlacementError) => refused("out_of_stock")(error) && error.discIds.join() === out && /Heat/.test(error.message));
   assert.equal((await copiesOf([ready]))[0]!.status, "available");
 });
 
 test("two orders for slot 2 at the same moment: one gets it", async () => {
   const ada = await subscriber();
-  const discs = await addDiscs(3);
-  await place(ada, [discs[0]!]);
-  const results = await Promise.allSettled([place(ada, [discs[1]!]), place(ada, [discs[2]!])]);
+  const [one, two, three] = [await fullOrder(), await fullOrder(), await fullOrder()];
+  await place(ada, one);
+  const results = await Promise.allSettled([place(ada, two), place(ada, three)]);
   assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
   assert.ok(refused("month_used")(results.find((result) => result.status === "rejected")?.reason));
   assert.deepEqual((await db().select().from(rentalOrders)).map((order) => order.slot).sort(), [1, 2]);
@@ -100,21 +104,21 @@ test("two orders for slot 2 at the same moment: one gets it", async () => {
 
 test("a double click places one order, and the key can't be used for other discs", async () => {
   const ada = await subscriber();
-  const [one, two] = await addDiscs(2, { copies: 3 });
+  const [one, two] = [await fullOrder(), await fullOrder()];
   const idempotencyKey = randomUUID();
-  const results = await Promise.all([1, 2, 3].map(() => place(ada, [one!], { idempotencyKey })));
+  const results = await Promise.all([1, 2, 3].map(() => place(ada, one, { idempotencyKey })));
   assert.equal(new Set(results.map((result) => result.orderId)).size, 1);
   assert.equal(results.filter((result) => !result.replayed).length, 1);
-  assert.equal((await db().select().from(rentalOrderLines)).length, 1);
-  await assert.rejects(() => place(ada, [two!], { idempotencyKey }), refused("different_order"));
+  assert.equal((await db().select().from(rentalOrderLines)).length, 6);
+  await assert.rejects(() => place(ada, two, { idempotencyKey }), refused("different_order"));
 });
 
 test("Priority Mail costs $4.99 once per box, whichever order asks", async () => {
-  const discs = await addDiscs(2, { copies: 9 });
+  const orders = [await addDiscs(6, { copies: 9 }), await addDiscs(6, { copies: 9 })];
   const cents = async (name: string, services: ("ground" | "priority")[]) => {
     const member = await subscriber(name);
     const result = [];
-    for (const [i, service] of services.entries()) result.push((await place(member, [discs[i]!], { service })).shippingCents);
+    for (const [i, service] of services.entries()) result.push((await place(member, orders[i]!, { service })).shippingCents);
     const [box] = await db().select().from(boxes).where(eq(boxes.memberId, member));
     return [...result, box!.service];
   };
@@ -126,65 +130,64 @@ test("Priority Mail costs $4.99 once per box, whichever order asks", async () =>
 
 test("Infinite Cinema Pass fills two boxes at once", async () => {
   const ada = await subscriber("ada", "infinite");
-  const discs = await addDiscs(5);
   const placed = [];
-  for (const disc of discs.slice(0, 4)) placed.push(await place(ada, [disc]));
+  for (let i = 0; i < 4; i += 1) placed.push(await place(ada, await fullOrder([], 8)));
   assert.deepEqual(placed.map((order) => order.slot), [1, 2, 1, 2]);
   assert.equal(new Set(placed.map((order) => order.boxId)).size, 2);
-  await assert.rejects(() => place(ada, [discs[4]!]), PlacementError);
+  await assert.rejects(() => place(ada, []), refused("month_used"));
 });
 
 test("no plan, a paused plan and an ended plan can't order", async () => {
-  const [disc] = await addDiscs(1);
-  await assert.rejects(async () => place(await addMember("none"), [disc!]), refused("no_plan"));
+  const order = await fullOrder();
+  await assert.rejects(async () => place(await addMember("none"), order), refused("no_plan"));
   const ada = await subscriber();
   await pausePlan(ada);
-  await assert.rejects(() => place(ada, [disc!]), refused("plan_paused"));
+  await assert.rejects(() => place(ada, order), refused("plan_paused"));
   const bey = await subscriber("bey");
   await cancelPlan(bey);
   setClockForTests("2027-02-14T18:00:01Z");
-  await assert.rejects(() => place(bey, [disc!]), refused("no_plan"));
+  await assert.rejects(() => place(bey, order), refused("no_plan"));
 });
 
 test("an unpaid month stops new orders until it is paid, and is paid once", async () => {
   const cards = useFakeCards();
   const ada = await subscriber();
-  const [disc] = await addDiscs(1);
+  const order = await fullOrder();
   setClockForTests("2027-02-15T12:00:00Z");
   assert.equal(await readUnpaidMonth(ada), null, "the job has not tried yet");
   const [plan] = await plansOf(ada);
   cards.mood = "declined";
   await chargeMember({ memberId: ada, purpose: "subscription", amountCents: 4999, description: "Cinematic Gold, monthly plan", idempotencyKey: `renewal:${plan!.id}:${plan!.currentPeriodEnd!.toISOString()}:2027-02-15` });
   assert.equal((await readUnpaidMonth(ada))!.amountCents, 4999);
-  await assert.rejects(() => place(ada, [disc!]), refused("payment_due"));
+  await assert.rejects(() => place(ada, order), refused("payment_due"));
   assert.equal((await payUnpaidMonth(ada)).ok, false);
   cards.mood = "ok";
   const results = await Promise.all([payUnpaidMonth(ada), payUnpaidMonth(ada)]);
   assert.ok(results.every((result) => result.ok));
   assert.deepEqual(cards.taken, [4999, 4999]);
   assert.equal((await plansOf(ada))[0]!.currentPeriodEnd!.toISOString(), "2027-03-14T18:00:00.000Z");
-  assert.equal((await place(ada, [disc!])).slot, 1);
+  assert.equal((await place(ada, order)).slot, 1);
   setStripeCharger(null);
 });
 
 test("a month nobody renewed stops orders too, and starts on the day it is paid", async () => {
   const ada = await subscriber();
-  const [disc] = await addDiscs(1);
+  const order = await fullOrder();
   setClockForTests("2027-02-16T12:00:00Z");
   assert.equal(await readUnpaidMonth(ada), null, "the job has two days");
   setClockForTests("2027-04-30T12:00:00Z");
-  await assert.rejects(() => place(ada, [disc!]), refused("payment_due"));
+  await assert.rejects(() => place(ada, order), refused("payment_due"));
   assert.ok((await resumePlan(ada)).ok, "resume pays, it does not just say yes");
   const [plan] = await plansOf(ada);
   assert.equal(plan!.currentPeriodEnd!.toISOString(), "2027-05-30T12:00:00.000Z");
-  assert.ok(await place(ada, [disc!]));
+  assert.ok(await place(ada, order));
 });
 
 test("a disc that is not out yet or left the catalog can't be ordered", async () => {
   const ada = await subscriber();
   const soon = await addDisc({ name: "Soon", comingSoon: true, releaseDate: new Date("2027-03-03T00:00:00Z") });
   const hidden = await addDisc({ name: "Hidden", hidden: true });
-  for (const id of [soon, hidden, randomUUID()]) await assert.rejects(() => place(ada, [id]), refused("not_available"));
+  for (const id of [soon, hidden, randomUUID()]) await assert.rejects(async () => place(ada, await fullOrder([id])), refused("not_available"));
 });
 
 test("placing an order empties the cart of its discs and leaves the rest", async () => {
@@ -192,6 +195,6 @@ test("placing an order empties the cart of its discs and leaves the rest", async
   const [one, two] = await addDiscs(2);
   await addToCart(ada, one!);
   await addToCart(ada, two!);
-  await place(ada, [one!]);
+  await place(ada, await fullOrder([one!]));
   assert.deepEqual((await readCart(ada)).map((disc) => disc.discId), [two]);
 });

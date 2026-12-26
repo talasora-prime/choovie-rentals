@@ -78,3 +78,16 @@ test("jobs cannot be started from outside", async ({ request }) => {
     expect((await request.post(`/api/jobs/${job}`, { headers: { authorization: "Bearer wrong" } })).status()).toBe(404);
   }
 });
+
+test("every page reaches the visitor as we sent it, and compressed", async ({ request }) => {
+  for (const [path, status] of [["/", 200], ["/faq", 200], ["/my-account", 200], ["/no-such-page", 404]] as const) {
+    const response = await request.get(path, { headers: { "accept-encoding": "gzip, br, zstd" } });
+    expect(response.status(), path).toBe(status);
+    const headers = response.headers();
+    expect(headers["cache-control"], path).toMatch(/private.*no-store.*no-transform/);
+    expect(headers["content-encoding"], path).toMatch(/gzip|br|zstd/);
+    // Cloudflare adds these when it may change a page.
+    expect(await response.text(), path).not.toContain("/cdn-cgi/");
+  }
+  expect((await request.get("/api/health")).headers()["cache-control"]).toBe("no-store");
+});

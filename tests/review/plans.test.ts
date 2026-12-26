@@ -34,6 +34,8 @@ async function cartOf(memberId: string, films: TestDisc[]) {
   await db().delete(cartLines).where(eq(cartLines.memberId, memberId));
   for (const film of films) await db().insert(cartLines).values({ memberId, slug: film.slug, title: film.name, format: film.format });
 }
+/** This film and five others: an order must be full. */
+const orderWith = async (film: TestDisc) => [film, ...(await Promise.all(Array.from({ length: 5 }, (_, i) => disc(`Filler ${i}`, { copies: 3 }))))];
 const checkout = (films: TestDisc[], over: Partial<CheckoutInput> = {}): CheckoutInput => ({ key: randomUUID(), discIds: films.map((one) => one.id), service: "priority", shipping: address, billing: null, notes: "", termsAccepted: true, ...over });
 
 test("live keys are refused everywhere", () => {
@@ -148,7 +150,7 @@ test("the bank asks: webhook, a repeated webhook and the member's page together 
 });
 
 test("Priority Mail: ten clicks are one order and one $4.99; another member's order is not touched", async () => {
-  const [stand, member, films] = [stripeStandIn(), await person(), [await disc("Alien", { copies: 3 })]];
+  const [stand, member, films] = [stripeStandIn(), await person(), await orderWith(await disc("Alien", { copies: 3 }))];
   await subscribe(member.id, { currentPeriodStart: new Date("2027-02-01T00:00:00Z"), currentPeriodEnd: new Date("2027-03-01T00:00:00Z"), ordersCountedFrom: new Date("2027-02-01T00:00:00Z") });
   await cartOf(member.id, films);
   const input = checkout(films);
@@ -159,16 +161,16 @@ test("Priority Mail: ten clicks are one order and one $4.99; another member's or
 });
 
 test("Priority Mail paid at the bank, then the last copy is gone: no order, and the money goes back", async () => {
-  const [stand, a, b, film] = [stripeStandIn(), await person(), await person(), await disc("Alien", { copies: 1 })];
+  const [stand, a, b, films] = [stripeStandIn(), await person(), await person(), await orderWith(await disc("Alien", { copies: 1 }))];
   for (const one of [a, b]) {
     await subscribe(one.id, { currentPeriodStart: new Date("2027-02-01T00:00:00Z"), currentPeriodEnd: new Date("2027-03-01T00:00:00Z"), ordersCountedFrom: new Date("2027-02-01T00:00:00Z") });
-    await cartOf(one.id, [film]);
+    await cartOf(one.id, films);
   }
   stand.mode = "confirm";
-  const input = checkout([film]);
+  const input = checkout(films);
   const asked = await placeOrder(a, input);
   assert.equal(!asked.ok && asked.code, "confirm");
-  assert.ok((await placeOrder(b, checkout([film], { service: "ground" }))).ok, "nothing stays reserved while the bank asks");
+  assert.ok((await placeOrder(b, checkout(films, { service: "ground" }))).ok, "nothing stays reserved while the bank asks");
   stand.confirm(stand.all()[0]!.id);
   const late = await placeOrder(a, input);
   assert.equal(!late.ok && late.code, "out_of_stock");
@@ -190,11 +192,12 @@ test("a renewal whose answer got lost is not charged again the next day", async 
 // ---- findings, fixed since: they stay as a guard
 
 test("the daily job refunds Priority Mail that was paid at the bank without an order", async () => {
-  const [stand, member, film] = [stripeStandIn(), await person(), await disc("Alien", { copies: 1 })];
+  const [stand, member, films] = [stripeStandIn(), await person(), await orderWith(await disc("Alien", { copies: 1 }))];
   await subscribe(member.id, { currentPeriodStart: new Date("2027-02-01T00:00:00Z"), currentPeriodEnd: new Date("2027-03-01T00:00:00Z"), ordersCountedFrom: new Date("2027-02-01T00:00:00Z") });
-  await cartOf(member.id, [film]);
+  await cartOf(member.id, films);
   stand.mode = "confirm";
-  await placeOrder(member, checkout([film]));
+  const asked = await placeOrder(member, checkout(films));
+  assert.equal(!asked.ok && asked.code, "confirm");
   stand.confirm(stand.all()[0]!.id); // and then the browser is closed
   stand.mode = "ok";
   await daily("2027-02-11T17:00:00Z");
@@ -339,15 +342,15 @@ test("FINDING: Stripe is away for five days, that counts as four declined tries,
 });
 
 test("FINDING: a refunded payment buys Priority Mail when the member tries again from the same page", async () => {
-  const [stand, a, b, film] = [stripeStandIn(), await person(), await person(), await disc("Alien", { copies: 1 })];
+  const [stand, a, b, films] = [stripeStandIn(), await person(), await person(), await orderWith(await disc("Alien", { copies: 1 }))];
   for (const one of [a, b]) {
     await subscribe(one.id, { currentPeriodStart: new Date("2027-02-01T00:00:00Z"), currentPeriodEnd: new Date("2027-03-01T00:00:00Z"), ordersCountedFrom: new Date("2027-02-01T00:00:00Z") });
-    await cartOf(one.id, [film]);
+    await cartOf(one.id, films);
   }
   stand.mode = "confirm";
-  const input = checkout([film]);
+  const input = checkout(films);
   await placeOrder(a, input);
-  const other = await placeOrder(b, checkout([film], { service: "ground" }));
+  const other = await placeOrder(b, checkout(films, { service: "ground" }));
   stand.confirm(stand.all()[0]!.id);
   assert.equal((await placeOrder(a, input)).ok, false, "out of stock");
   setClockForTests("2027-02-10T18:00:00Z");
