@@ -28,12 +28,12 @@ function pagePolicy(nonce: string, https: boolean): string {
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const moved = newAddress(pathname, search);
-  const response = moved ? NextResponse.redirect(new URL(moved, request.nextUrl.origin), 308) : next(request, pathname);
+  const response = moved ? NextResponse.redirect(new URL(moved, request.nextUrl.origin), 308) : next(request, pathname, search);
   if (process.env.SITE_INDEXABLE !== "1") response.headers.set("X-Robots-Tag", "noindex, nofollow");
   return response;
 }
 
-function next(request: NextRequest, pathname: string): NextResponse {
+function next(request: NextRequest, pathname: string, search: string): NextResponse {
   if (/^\/(api|media)\//.test(pathname)) {
     const response = NextResponse.next();
     response.headers.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
@@ -43,6 +43,7 @@ function next(request: NextRequest, pathname: string): NextResponse {
   const policy = pagePolicy(nonce, request.headers.get("x-forwarded-proto") === "https");
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
+  headers.set("x-page", pathname + search); // So a page can send a visitor to the login and back. Set here, never taken from the browser.
   headers.set("Content-Security-Policy", policy); // Next reads the nonce from here and puts it on its own scripts.
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);

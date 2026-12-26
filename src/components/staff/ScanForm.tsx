@@ -4,8 +4,10 @@ import Link from "next/link";
 import { startTransition, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Choice } from "@/components/ui/Field";
+import type { AnswerLink } from "@/lib/staff/form";
+import { AnswerLinkText } from "./AnswerLink";
 
-export type ScanAnswer = { ok: boolean; message: string; repeat?: boolean; box?: number };
+export type ScanAnswer = { ok: boolean; message: string; repeat?: boolean; box?: number; link?: AnswerLink };
 type Entry = ScanAnswer & { id: number; code: string };
 
 /** With an action, React keeps an Enter that comes before the page is ready, instead of loading the page again. */
@@ -107,7 +109,8 @@ export function ScanForm({ scan, label = "Scan a disc code", conditions, autoFoc
 function Line({ entry }: { entry: Entry }) {
   return (
     <span>
-      {entry.ok ? "" : "Not accepted: "}{entry.message}{" "}
+      {entry.ok ? "" : entry.link ? `${entry.code} not saved: ` : "Not accepted: "}{entry.message}{" "}
+      {entry.link ? <AnswerLinkText link={entry.link} /> : null}
       {entry.box ? <Link className="underline" href={`/staff/boxes/${entry.box}`}>Open box {entry.box}</Link> : null}
     </span>
   );

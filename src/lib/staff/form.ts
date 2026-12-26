@@ -2,7 +2,8 @@
 import { shopDay } from "@/lib/clock";
 
 /** What a staff form shows after a click. */
-export type FormAnswer = { ok: boolean; message: string; link?: { href: string; label: string } } | null;
+export type AnswerLink = { href: string; label: string; newTab?: boolean };
+export type FormAnswer = { ok: boolean; message: string; link?: AnswerLink } | null;
 
 export const text = (form: FormData, key: string): string => {
   const value = form.get(key);
