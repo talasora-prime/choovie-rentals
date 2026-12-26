@@ -56,7 +56,7 @@ export async function readDiscs(ids: readonly string[], reader: DbOrTx = db()): 
 /** Release dates are stored as midnight UTC of the day. Noon keeps the same calendar day in Milwaukee. */
 const noon = (date: Date) => new Date(date.getTime() + 12 * 3_600_000);
 
-function labelOf(kind: string, season: number | null, number: number | null): string | null {
+export function labelOf(kind: string, season: number | null, number: number | null): string | null {
   if (kind !== "show" || season === null) return null;
   return number === null ? `Season ${season}` : `Season ${season}, disc ${number}`;
 }
