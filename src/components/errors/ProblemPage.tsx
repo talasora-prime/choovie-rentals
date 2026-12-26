@@ -20,8 +20,8 @@ function GapShelf() {
   );
 }
 
-/** Not found and error pages. The search is a plain form, so it works when scripts don't. */
-export function ProblemPage({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+/** Not found and error pages. The search is a plain form, so it works when scripts don't. `words` fill it in. */
+export function ProblemPage({ title, children, action, words }: { title: string; children: ReactNode; action?: ReactNode; words?: string }) {
   return (
     <div className="ui-wrap problem">
       <GapShelf />
@@ -31,7 +31,7 @@ export function ProblemPage({ title, children, action }: { title: string; childr
       <form className="problem-search" action="/product-type/movies" role="search" aria-label="Movies and shows">
         <div className="ui-field">
           <label htmlFor="problem-search">Search movies and shows</label>
-          <span className="ui-control"><input id="problem-search" type="search" name="s" autoComplete="off" enterKeyHint="search" required /></span>
+          <span className="ui-control"><input id="problem-search" type="search" name="s" autoComplete="off" enterKeyHint="search" defaultValue={words} required /></span>
         </div>
         <button className="ui-btn ui-btn-secondary ui-btn-md">Search</button>
       </form>
