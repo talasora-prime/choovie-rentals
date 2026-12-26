@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, test } from "node:test";
 import { NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
+import { decode } from "next-auth/jwt";
 import { GET as authGet, POST as authPost } from "../../src/app/api/auth/[...nextauth]/route";
-import { db } from "../../src/db";
-import { emailOutbox, passwordResetTokens, users } from "../../src/db/schema";
+import { closeDb, db } from "../../src/db";
+import { emailOutbox, endedLogins, passwordResetTokens, users } from "../../src/db/schema";
 import { changeEmail, changePassword, saveName } from "../../src/lib/account/details";
 import { memberOfSession } from "../../src/lib/account/member";
 import { setClockForTests } from "../../src/lib/clock";
+import { endLogin, forgetEndedLogins } from "../../src/lib/auth/ended-logins";
 import { safeNextPath } from "../../src/lib/auth/next-path";
 import { completePasswordReset, requestPasswordReset, resetLinkWorks, waitForResetDeliveries } from "../../src/lib/auth/reset";
 import { BROWSER_SESSION_MAX_AGE_SECONDS, jwtMaxAgeSeconds, REMEMBER_MAX_AGE_SECONDS, rewriteSetCookie } from "../../src/lib/auth/session-duration";
@@ -164,7 +167,7 @@ test("one visitor can't open many accounts in an hour", async () => {
   assert.ok((await registerMember({ email: "other@example.com", password: "password-1" }, from("198.51.100.8"))).ok);
 });
 
-test("remember me sets a 30-day cookie and logout clears it", async () => {
+test("remember me sets a 30-day cookie", async () => {
   await registerMember({ email: "ada@example.com", password: "password-1" });
   const remembered = await signIn("ada", "password-1", true);
   const rememberedCookie = sessionCookie(remembered.response);
@@ -176,34 +179,87 @@ test("remember me sets a 30-day cookie and logout clears it", async () => {
   assert.ok(browserCookie);
   assert.equal(/expires=/i.test(browserCookie), false);
   assert.equal(/max-age=/i.test(browserCookie), false);
+});
 
-  const { token, jar } = await csrf(browser.jar);
-  const logout = await authPost(
-    new NextRequest(`${origin}/api/auth/signout`, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded", cookie: jar },
-      body: new URLSearchParams({ csrfToken: token, callbackUrl: `${origin}/my-account` }),
-    }),
-  );
-  const cleared = sessionCookie(logout);
-  assert.ok(cleared);
-  assert.match(cleared, /Max-Age=0|authjs\.session-token=;/);
-  const session = await authGet(new NextRequest(`${origin}/api/auth/session`, { headers: { cookie: cookieHeader(logout) } }));
-  const body = (await session.json()) as { user?: unknown } | null;
-  assert.equal(body?.user ?? null, null);
+/** What the signed cookie in this jar says, the way src/auth.ts hands it to the site. */
+async function loginOf(jar: string) {
+  const value = jar.split("; ").filter((one) => one.startsWith("authjs.session-token=")).at(-1)!.split("=")[1];
+  const token = (await decode({ token: value, secret: process.env.AUTH_SECRET!, salt: "authjs.session-token" }))!;
+  return { id: token.sub!, version: token.version!, loginId: token.loginId!, ends: token.exp! };
+}
+
+test("log out ends this login, also in a copied cookie, and no other", async () => {
+  const id = await register();
+  const [phone, laptop] = [await loginOf((await signIn("ada", "password-1", true)).jar), await loginOf((await signIn("ada", "password-1")).jar)];
+  assert.notEqual(phone.loginId, laptop.loginId);
+  await endLogin(phone.loginId, phone.ends);
+  await endLogin(phone.loginId, phone.ends);
+  assert.equal(await memberOfSession(id, phone), null);
+  assert.ok(await memberOfSession(id, laptop), "the other device stays logged in");
+  assert.ok(await memberOfSession(id, await loginOf((await signIn("ada", "password-1")).jar)), "and a new login works");
+});
+
+test("a cookie from before logins had an id must log in again", async () => {
+  const id = await register();
+  assert.equal(await memberOfSession(id, { version: 0, loginId: "" }), null);
+});
+
+test("an ended login is remembered until its cookie has expired, for 12 hours and for 30 days", async () => {
+  await register();
+  for (const [remember, seconds] of [[false, BROWSER_SESSION_MAX_AGE_SECONDS], [true, REMEMBER_MAX_AGE_SECONDS]] as const) {
+    const login = await loginOf((await signIn("ada", "password-1", remember)).jar);
+    assert.ok(Math.abs(login.ends - Date.now() / 1000 - seconds) < 60);
+    await endLogin(login.loginId, login.ends);
+    await forgetEndedLogins(new Date(login.ends * 1000));
+    assert.equal((await db().select().from(endedLogins)).length, 1, "still there at the last second");
+    await forgetEndedLogins(new Date(login.ends * 1000 + 25 * 60 * 60_000));
+    assert.equal((await db().select().from(endedLogins)).length, 0);
+  }
+});
+
+test("without the database nobody is a member", async () => {
+  const id = await register();
+  const login = await loginOf((await signIn("ada", "password-1")).jar);
+  const right = process.env.DATABASE_URL;
+  await closeDb();
+  process.env.DATABASE_URL = "postgres://nobody:nothing@127.0.0.1:1/choovie_test_down";
+  try {
+    await assert.rejects(memberOfSession(id, login), /Database select failed/);
+    await assert.rejects(endLogin(login.loginId, login.ends), /Database insert failed/, "log out doesn't pretend either");
+  } finally {
+    await closeDb();
+    process.env.DATABASE_URL = right;
+  }
+});
+
+test("the Auth.js routes can't renew a login, or forget a cookie without ending its login", async () => {
+  await register();
+  const { jar } = await signIn("ada", "password-1", true);
+  const { token, jar: full } = await csrf(jar);
+  for (const path of ["session", "session/", "/session", "signout"]) {
+    const url = `${origin}/api/auth/${path}`;
+    const answers = [
+      await authGet(new NextRequest(url, { headers: { cookie: full } })),
+      await authPost(new NextRequest(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", cookie: full }, body: new URLSearchParams({ csrfToken: token }) })),
+    ];
+    for (const answer of answers) {
+      assert.equal(answer.status, 404, path);
+      assert.deepEqual(answer.headers.getSetCookie(), [], path);
+    }
+  }
 });
 
 test("a new password ends every session, a changed name does not", async () => {
   const id = await register();
   const { jar } = await signIn("ada", "password-1", true);
-  const session = (await (await authGet(new NextRequest(`${origin}/api/auth/session`, { headers: { cookie: jar } }))).json()) as { user: { id: string; version: number } };
-  assert.deepEqual([session.user.id, session.user.version], [id, 0]);
-  assert.ok(await memberOfSession(session.user.id, session.user.version));
+  const login = await loginOf(jar);
+  assert.deepEqual([login.id, login.version], [id, 0]);
+  assert.ok(await memberOfSession(id, login));
   assert.ok((await saveName(id, "Ada L.")).ok);
-  assert.ok(await memberOfSession(session.user.id, session.user.version));
+  assert.ok(await memberOfSession(id, login));
   assert.ok((await changePassword(id, { currentPassword: "password-1", newPassword: "password-2" })).ok);
-  assert.equal(await memberOfSession(session.user.id, session.user.version), null);
-  assert.equal(await memberOfSession(session.user.id, -1), null, "a session from before this rule");
+  assert.equal(await memberOfSession(id, login), null);
+  assert.equal(await memberOfSession(id, { ...login, version: -1 }), null, "a session from before this rule");
   assert.equal(await authenticate("ada", "password-1"), null);
   assert.ok(await authenticate("ada", "password-2"));
 });
@@ -243,7 +299,7 @@ test("a reset link works once, for an hour, and logs out every device", async ()
   assert.equal(results.filter((result) => result.ok).length, 1);
   assert.equal(await resetLinkWorks(token), false);
   assert.equal(await authenticate("ada", "password-1"), null);
-  assert.equal(await memberOfSession(id, 0), null);
+  assert.equal(await memberOfSession(id, { version: 0, loginId: randomUUID() }), null);
 
   setClockForTests(new Date(Date.now() + 2 * 60_000));
   await requestPasswordReset("ada", from("198.51.100.1"));

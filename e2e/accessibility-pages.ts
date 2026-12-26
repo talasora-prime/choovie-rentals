@@ -125,6 +125,7 @@ export const ENTRIES: Entry[] = [
   { route: "/my-account/payment-methods/add", path: "/my-account/payment-methods/add", as: "ready-1" },
   { route: "/my-account/account-details", path: "/my-account/account-details", as: "long-names" },
   { route: "/my-account/account-details", path: "/my-account/account-details", as: "waiting", state: "password with errors", act: submit("Change password") },
+  { route: "/my-account/account-details", path: "/my-account/account-details", as: "waiting", state: "log out everywhere dialog open", act: press("Log out on all devices") },
   { route: "/my-account/log-out", path: "/my-account/log-out", as: "waiting" },
   // Staff
   { route: "/staff", path: "/staff", as: "staff" },

@@ -92,8 +92,8 @@ async function main() {
     await db().delete(users).where(inArray(users.id, ids));
     if (used.length > 0) await db().update(discCopies).set({ status: "available" }).where(inArray(discCopies.id, used.map((row) => row.id!)));
   }
-  // A new member has no used-up login tries.
-  await db().delete(rateLimits).where(or(...emails.map((email) => like(rateLimits.key, `login%:${email}`))));
+  // A new member has no used-up login tries. A full run also forgets what all visitors of this computer used up together.
+  await db().delete(rateLimits).where(or(...emails.map((email) => like(rateLimits.key, `login%:${email}`)), only.length > 0 ? undefined : or(like(rateLimits.key, "login-ip:%"), like(rateLimits.key, "register:%"))));
   const passwordHash = await hashPassword(PASSWORD);
   for (const [state, setup] of states) await addMember(`${prefix}${state}`, setup, passwordHash);
   console.log(`${emails.length} members ready. Password: ${PASSWORD}`);

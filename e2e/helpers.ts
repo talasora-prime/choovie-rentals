@@ -1,14 +1,22 @@
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
 import axe, { type AxeResults } from "axe-core";
+
+export function collectErrors(context: BrowserContext, errors: string[]): void {
+  const add = (text: string) => {
+    // Chrome drops running requests when any network of this machine changes, such as a Docker container that starts. Not the site's fault.
+    if (!text.includes("ERR_NETWORK_CHANGED")) errors.push(text);
+  };
+  context.on("weberror", (error) => add(`thrown: ${error.error().message}`));
+  context.on("console", (message) => { if (message.type() === "error") add(`logged: ${message.text()}`); });
+}
 
 /** Use this `test`: it also fails when a page throws, logs an error or breaks the content security policy. */
 export const test = base.extend<{ allowErrors: RegExp[]; watchErrors: void }>({
   allowErrors: [[], { option: true }],
   watchErrors: [
-    async ({ page, allowErrors }, use) => {
+    async ({ context, allowErrors }, use) => {
       const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(`thrown: ${error.message}`));
-      page.on("console", (message) => { if (message.type() === "error") errors.push(`logged: ${message.text()}`); });
+      collectErrors(context, errors);
       await use();
       expect(errors.filter((text) => !allowErrors.some((allowed) => allowed.test(text))), "errors in the browser").toEqual([]);
     },
@@ -17,10 +25,20 @@ export const test = base.extend<{ allowErrors: RegExp[]; watchErrors: void }>({
 });
 export { expect };
 
+/** Both checks on the page as it is now. Reports what it finds and lets the test go on. */
+export async function look(page: Page): Promise<void> {
+  const where = new URL(page.url()).pathname;
+  for (const check of [() => expectAccessible(page), () => expectNoSidewaysScroll(page)]) {
+    const found = await check().then(() => null, (error: Error) => error.message);
+    expect.soft(found, `the page ${where}`).toBeNull();
+  }
+}
+
 /** WCAG 2.2 A and AA, plus axe's best practices for headings and landmarks. Pass a selector to check one part. */
 export async function expectAccessible(page: Page, selector?: string): Promise<void> {
   // In a scrolled page a bar that stays on the screen can cover half of a button, and axe then calls the button too small.
   await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page).toHaveTitle(/./); // The title of the next page comes a moment after its content.
   await page.evaluate(axe.source);
   const results = await page.evaluate(async (part) => {
     const axe = (window as unknown as { axe: { run: (context: unknown, options: unknown) => Promise<AxeResults> } }).axe;

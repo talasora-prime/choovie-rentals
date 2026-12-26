@@ -77,7 +77,7 @@
   /* A 44px target with a smaller mark, so the poster stays the picture. */
   .ui-card-action > button { position: relative; isolation: isolate; background: none !important; }
   .ui-card-action > button::before { content: ""; position: absolute; z-index: -1; inset: 5px; border-radius: 50%; background: #0b0828d9; transition: background-color var(--motion-fast); }
-  .ui-card-action > button[data-queued]::before { background: var(--color-gold); }
+  .ui-card-action > button[data-queued]::before { background: var(--color-gold); box-shadow: 0 0 0 2.5px #0b0828; }
   .ui-card-action > button svg { width: 20px; height: 20px; }
   @media (hover: hover) { .ui-card-action > button:not([data-queued]):hover::before { background: #fff; } }
   .ui-card .ui-poster { transition: filter var(--motion-base) var(--ease-out); }

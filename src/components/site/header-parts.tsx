@@ -67,13 +67,18 @@ export function SearchButton() {
   );
 }
 
+/** The number everyone sees, with the word for a screen reader. */
+export const DiscCount = ({ count }: { count: number }) => (
+  <> <b className="site-count">{count}</b> <i className="sr-only">{count === 1 ? "disc" : "discs"}</i></>
+);
+
 /** `known` is the count from the server, until the browser has its own. */
 export function QueueLink({ known }: { known: number }) {
   const queue = useQueue();
   const count = queue.ready ? queue.count : known;
   return (
-    <Link href={QUEUE} prefetch={false} className="site-tool site-queue" aria-label={count ? `Movie Queue, ${count} ${count === 1 ? "disc" : "discs"}` : "Movie Queue"}>
-      <QueueIcon /><span>Movie Queue</span>{" "}{count ? <b className="site-count">{count}</b> : null}
+    <Link href={QUEUE} prefetch={false} className="site-tool site-queue">
+      <QueueIcon /><span>Movie Queue</span>{count ? <DiscCount count={count} /> : null}
     </Link>
   );
 }

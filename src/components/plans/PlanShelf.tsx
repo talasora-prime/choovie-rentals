@@ -1,4 +1,4 @@
-import { ButtonLink } from "@/components/ui";
+import { ButtonLink } from "@/components/ui/Button";
 import { firstMonthCents, type Discount } from "@/lib/payments/discounts";
 import { dollars, plans, type Plan } from "@/lib/plans";
 import { boxesPerMonth } from "@/lib/rentals/rules";
@@ -21,11 +21,12 @@ function Choose({ plan, current, discount }: { plan: Plan; current: Plan | null;
   return <ButtonLink look="primary" href={startHref(plan.slug, discount?.code)}>Choose this plan<span className="sr-only">: {plan.name}</span></ButtonLink>;
 }
 
-/** The three plans as boxes on one shelf, all drawn to the same scale: more discs is a longer box. */
-export function PlanShelf({ discs, current, discount }: { discs: SpineDisc[]; current: Plan | null; discount: Discount | null }) {
+/** The three plans as boxes on one shelf, all drawn to the same scale: more discs is a longer box. `onlyShow` is for the home page: under its own heading, without the buttons. */
+export function PlanShelf({ discs, current = null, discount = null, onlyShow = false }: { discs: SpineDisc[]; current?: Plan | null; discount?: Discount | null; onlyShow?: boolean }) {
+  const Heading = onlyShow ? "h3" : "h2";
   let used = 0;
   return (
-    <ul id="plans" className="pl-plans" aria-label="Plans">
+    <ul id={onlyShow ? undefined : "plans"} className="pl-plans" aria-label="Plans">
       {plans.map((plan) => {
         const start = used;
         used += plan.discsPerMonth;
@@ -34,17 +35,17 @@ export function PlanShelf({ discs, current, discount }: { discs: SpineDisc[]; cu
         return (
           <li key={plan.slug} className="pl-plan" data-plan={plan.slug}>
             <PlanBoxes plan={plan} discs={mine} />
-            <h2>
+            <Heading>
               <span className="pl-count"><b>{plan.discsPerMonth}</b> discs a month</span>
               <span className="pl-name">{plan.name}{plan.popular ? <small>Popular</small> : null}</span>
-            </h2>
+            </Heading>
             <Price plan={plan} discount={discount} />
             <p className="pl-facts">
               <span>{facts.orders}</span>
               <span>{facts.boxes}</span>
               {boxesPerMonth(plan) > 1 ? <span>Place all {plan.ordersPerMonth} orders at once, or 2 at a time</span> : null}
             </p>
-            <Choose plan={plan} current={current} discount={discount} />
+            {onlyShow ? null : <Choose plan={plan} current={current} discount={discount} />}
           </li>
         );
       })}

@@ -113,7 +113,7 @@ function Backdrop({ id }: { id: string }) {
   return (
     <picture className="title-backdrop" aria-hidden="true">
       <source type="image/avif" srcSet={backdropSrcSet(id, "avif")} sizes={BACKDROP_SIZES} />
-      <img src={backdropUrl(id, 1280)} srcSet={backdropSrcSet(id, "webp")} sizes={BACKDROP_SIZES} alt="" width={1280} height={720} fetchPriority="low" decoding="async" />
+      <img src={backdropUrl(id, 1280)} srcSet={backdropSrcSet(id, "webp")} sizes={BACKDROP_SIZES} alt="" width={1280} height={720} decoding="async" />
     </picture>
   );
 }
@@ -123,7 +123,7 @@ function Related({ title, related }: { title: TitleDetail; related: TitleCard[] 
   return (
     <section className="title-related" aria-labelledby="related">
       <h2 id="related" className="ui-wrap ui-h2">{title.kind === "show" ? "More shows like this" : "More like this"}</h2>
-      <Shelf titles={related} faceOut={faceOut} label={`Titles like ${title.name}`} />
+      <Shelf titles={related} faceOut={faceOut} label={`Titles like ${title.name}`} sizes="(max-width: 800px) 170px, 16vw" />
     </section>
   );
 }

@@ -44,6 +44,7 @@
   .st-table .st-right { text-align: right; white-space: nowrap; }
   .st-table tbody tr:hover td { background: #ffffff08; }
   .st-code { font: 600 15px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: nowrap; }
+  @media (max-width: 480px) { .st-code { white-space: normal; overflow-wrap: anywhere; } }
 
   /* Filter tabs and pages */
   .st-tabs { display: flex; gap: 4px; margin: 0 0 14px; padding: 0; list-style: none; overflow-x: auto; border-bottom: 1px solid var(--color-line); }
@@ -125,7 +126,7 @@
   @media (max-width: 900px) {
     .st-app { display: block; }
     .st-side { position: static; height: auto; gap: 8px; padding: 10px 16px 0; border-right: 0; border-bottom: 1px solid var(--color-line); overflow: visible; }
-    .st-nav { display: flex; overflow-x: auto; margin-inline: -16px; padding-inline: 10px; }
+    .st-nav { display: flex; overflow-x: auto; margin-inline: -16px; padding-inline: 10px; scroll-padding-inline: 48px; }
     .st-nav a { white-space: nowrap; border-radius: 5px 5px 0 0; }
     .st-nav a:focus-visible { outline-offset: -3px; }
     .st-me { display: none; }
