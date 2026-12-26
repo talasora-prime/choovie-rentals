@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSyn
 import { join } from "node:path";
 import type { Cookie, Locator, Page } from "@playwright/test";
 import { E2E, ENTRIES, JOURNEY, STAFF_CATALOG } from "./accessibility-pages";
-import { expect, expectAccessible, test as base } from "./helpers";
+import { expect, expectAccessible, expectOneScrollbar, test as base } from "./helpers";
 import { makeMembers, PASSWORD } from "./members";
 
 const loginFile = (member: string) => join(process.env.E2E_LOGINS!, `${member}.json`);
@@ -27,7 +27,8 @@ const test = base.extend<{ login: (member: string) => Promise<void>; as: (state:
         await page.getByLabel("Email or username").fill(`${member}@example.com`);
         await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
         await page.getByRole("main").getByRole("button", { name: "Log in" }).click();
-        await expect(page.getByRole("main").getByRole("button", { name: "Log out" }), `${member} can't log in`).toBeVisible();
+        const inside = member === "e2e-staff" ? page.getByRole("heading", { level: 1, name: "Today" }) : page.getByRole("main").getByRole("button", { name: "Log out" });
+        await expect(inside, `${member} can't log in`).toBeVisible();
         const own = `${file}.${info.workerIndex}`;
         writeFileSync(own, JSON.stringify(await other.cookies()));
         renameSync(own, file); // Whole or not there, also for a worker that reads it now.
@@ -81,6 +82,13 @@ test.describe("axe and 320 px", () => {
       await entry.act?.(page);
       await expect(page).toHaveTitle(/\S/);
       await expectAccessible(page);
+      const usual = page.viewportSize()!;
+      // A small laptop, a window with the page zoomed in, and a phone on its side.
+      for (const size of [usual, ...(phone ? [{ width: 844, height: 390 }] : [{ width: 1280, height: 640 }, { width: 1000, height: 560 }])]) {
+        await page.setViewportSize(size);
+        await expectOneScrollbar(page);
+      }
+      await page.setViewportSize(usual);
       if (!phone) return;
       // 320 px is a phone of the smallest size, and a window of 1280 px at 400 % zoom.
       await page.setViewportSize({ width: 320, height: 640 });
@@ -392,6 +400,24 @@ test("backwards through the staff menu on a phone, the link with the focus is on
     await expect(link(name)).toBeFocused();
     await expect(link(name)).toBeInViewport({ ratio: 0.75 });
   }
+});
+
+test("staff find the staff area in the header, and everything fits beside it", async ({ page, as }) => {
+  await as("staff");
+  for (const width of [390, 900, 1299, 1300, 1479, 1480]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/product-type/movies", { waitUntil: "networkidle" });
+    const outside = await page.getByRole("banner").getByRole("link").evaluateAll((links) => links.filter((link) => {
+      const box = link.getBoundingClientRect();
+      return box.width > 0 && (box.right > document.documentElement.clientWidth || link.scrollWidth > link.clientWidth + 1);
+    }).map((link) => link.textContent));
+    expect(outside, `cut off at ${width} px`).toEqual([]);
+    const tools = page.locator(".site-tools");
+    const nav = page.locator(".site-nav");
+    if (width >= 900) expect((await nav.boundingBox())!.x + (await nav.boundingBox())!.width, `the menu touches the buttons at ${width} px`).toBeLessThan((await tools.boundingBox())!.x);
+  }
+  await page.getByRole("banner").getByRole("link", { name: "Staff area" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today");
 });
 
 test("forced colors and more contrast", async ({ page, as }) => {

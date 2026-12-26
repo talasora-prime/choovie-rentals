@@ -5,8 +5,8 @@ import { queueItems } from "@/db/schema";
 import { getSessionMember } from "@/lib/account/member";
 import { getHeaderCartCount } from "@/lib/cart/service";
 
-export type HeaderState = { signedIn: boolean; name: string; queue: number; cart: number };
-const VISITOR: HeaderState = { signedIn: false, name: "", queue: 0, cart: 0 };
+export type HeaderState = { signedIn: boolean; staff: boolean; name: string; queue: number; cart: number };
+const VISITOR: HeaderState = { signedIn: false, staff: false, name: "", queue: 0, cart: 0 };
 
 /** What the header knows about the reader. Without a session cookie it asks the database nothing. */
 export async function readHeaderState(): Promise<HeaderState> {
@@ -19,7 +19,7 @@ export async function readHeaderState(): Promise<HeaderState> {
       db().select({ n: count() }).from(queueItems).where(eq(queueItems.userId, member.id)),
       getHeaderCartCount(member.id),
     ]);
-    return { signedIn: true, name: member.name?.trim() || member.username, queue: queue?.n ?? 0, cart };
+    return { signedIn: true, staff: member.staff, name: member.name?.trim() || member.username, queue: queue?.n ?? 0, cart };
   } catch (error) {
     // The page itself may still work, so the header must not take it down.
     console.error(`Header state could not be read: ${error instanceof Error ? error.message : "unknown error"}`);

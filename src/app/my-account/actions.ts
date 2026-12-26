@@ -46,7 +46,8 @@ export async function loginAction(_before: FormState, form: FormData): Promise<F
   if (Object.keys(fields).length > 0) return badFields(fields);
   const result = await logIn({ identifier, password, remember: text(form, "remember") === "1" });
   if (!result.ok) return bad(result.error);
-  redirect(safeNextPath(text(form, "next")));
+  const next = safeNextPath(text(form, "next"));
+  redirect(result.staff && next === "/my-account" ? "/staff" : next);
 }
 
 export async function registerAction(_before: FormState, form: FormData): Promise<FormState> {

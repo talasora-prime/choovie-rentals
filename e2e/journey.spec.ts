@@ -74,7 +74,7 @@ test("one box, from the first search to the check-in", async ({ page, person, si
     await openCheckout(page, 1);
     await look(page);
     await page.getByRole("link", { name: "Change discs" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Order 1" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Cart" })).toBeVisible();
     await look(page);
     await placeOrder(page, 1);
     await expect(main).toContainText("Waiting for order 2");
