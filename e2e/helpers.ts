@@ -88,3 +88,25 @@ export async function expectOneScrollbar(page: Page): Promise<void> {
   });
   expect(report, `${page.url()} at ${size.width}x${size.height}`).toEqual([]);
 }
+
+/** Every link and button in the header is whole: inside the window, no word cut or shortened, and none touches the next one. */
+export async function expectHeaderWhole(page: Page): Promise<void> {
+  const found = await page.getByRole("banner").evaluate((header) => {
+    const wrong: string[] = [];
+    const items = [...header.querySelectorAll<HTMLElement>("a, button")].filter((item) => item.getBoundingClientRect().width > 0);
+    const contents = items.map((item) => {
+      // Words hidden for the eye are 1 px wide.
+      const right = Math.max(0, ...[...item.querySelectorAll("*")].map((part) => part.getBoundingClientRect()).filter((part) => part.width > 1).map((part) => part.right));
+      return { item, name: item.textContent!.trim() || "the logo", box: item.getBoundingClientRect(), right };
+    });
+    contents.forEach(({ item, name, box, right }, at) => {
+      if (right > box.right + 1) wrong.push(`${name} is wider than its place`);
+      if (box.left < -1 || box.right > document.documentElement.clientWidth + 11) wrong.push(`${name} is outside the window`);
+      for (const word of item.querySelectorAll<HTMLElement>("span")) if (word.clientWidth > 1 && word.scrollWidth > word.clientWidth + 1) wrong.push(`"${word.textContent}" is cut`);
+      const next = contents[at + 1];
+      if (next && next.box.left < box.right - 1) wrong.push(`${name} touches ${next.name} by ${Math.round(box.right - next.box.left)} px`);
+    });
+    return wrong;
+  });
+  expect(found, `the header at ${page.viewportSize()!.width} px`).toEqual([]);
+}
