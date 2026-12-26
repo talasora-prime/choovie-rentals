@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /** How many discs are in the order being built. */
 export async function GET() {
   const member = await getSessionMember();
-  return Response.json({ count: member ? await getHeaderCartCount(member.id) : 0 });
+  return Response.json({ count: member ? await getHeaderCartCount(member.id) : 0 }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 /** Add one disc: `{ discId }`, or `{ slug, format }`. */

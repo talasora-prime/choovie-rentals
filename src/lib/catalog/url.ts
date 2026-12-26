@@ -1,4 +1,5 @@
 // The catalog state in the address bar. Every filter, sort, page and view is a plain query parameter.
+import { cleanText } from "@/lib/text";
 import { FORMATS, SORTS, type CatalogQuery, type CatalogSection, type CatalogSort, type DiscFormat } from "./types";
 
 export type RawSearchParams = Record<string, string | string[] | undefined>;
@@ -14,10 +15,10 @@ export function defaultSort(section: CatalogSection | "all", q: string): Catalog
 }
 
 function many(value: string | string[] | undefined): string[] {
-  const list = (Array.isArray(value) ? value : value ? [value] : []).flatMap((item) => item.split(",")).map((item) => item.trim()).filter(Boolean);
+  const list = (Array.isArray(value) ? value : value ? [value] : []).flatMap((item) => item.split(",")).map(cleanText).filter(Boolean);
   return [...new Set(list)].slice(0, 30).map((item) => item.slice(0, 60));
 }
-const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
+const one = (value: string | string[] | undefined) => cleanText(Array.isArray(value) ? value[0] : value);
 
 /** ?s= search, format, sound, genre, rating, label, decade (comma lists), stock=1, orderby, page, view=list. */
 export function parseCatalogQuery(section: CatalogSection | "all", params: RawSearchParams): CatalogQuery {
