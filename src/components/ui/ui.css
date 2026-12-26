@@ -160,3 +160,7 @@
   .ui-skeleton-card i { display: block; height: 14px; width: 80%; margin-top: 12px; border-radius: 3px; background: var(--color-raised); }
   .ui-skeleton-card i + i { width: 45%; }
 }
+
+/* The box around a field shows the focus. Outside the layer, because globals.css gives every element a ring there. */
+.ui-control :is(input, select):focus-visible { outline: 0; }
+.ui-control:has(button:focus-visible) { outline: 0; }

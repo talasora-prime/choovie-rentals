@@ -25,7 +25,9 @@ type Props = {
 export function Overview({ state, queued, queueCount, reported, actions, before }: Props) {
   const { subscription } = state;
   const step = nextStep(state, queued[0]?.length ?? 0);
-  const { box, words } = step;
+  const { box } = step;
+  // Orders are closed until the payment is settled, so no words that ask for one.
+  const words = before && !box ? { ...step.words, text: "Your discs stay in your queue. You can place this order once your payment goes through." } : step.words;
   const size = state.next.ok ? state.next.discsPerOrder : (box?.discsPerOrder ?? subscription?.plan.atATime ?? 6);
   const tray = trayOrders(box, size, queued.map((order) => order.map((disc) => ({ ...disc, key: disc.discId }))));
   const others = state.live.filter((other) => other.id !== box?.id);

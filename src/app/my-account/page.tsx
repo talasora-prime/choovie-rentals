@@ -39,6 +39,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
 
 async function OverviewPage({ memberId }: { memberId: string }) {
   const [state, queue, issues, unpaid] = await Promise.all([readRentalState(memberId), readQueue(memberId), listDiscIssues(memberId), readUnpaidMonth(memberId)]);
-  const queued = state.next.ok ? splitQueue(queue, { slot: state.next.slot, size: state.next.discsPerOrder }).filter((part) => part.slot !== null).map((part) => part.ready) : [];
+  // Without a plan, or while it is paused, the drawing still shows the discs already lined up.
+  const open = state.live.find((box) => box.status === "open");
+  const next = state.next.ok ? { slot: state.next.slot, size: state.next.discsPerOrder } : { slot: open?.orders.length ? (2 as const) : (1 as const), size: open?.discsPerOrder ?? state.subscription?.plan.atATime ?? 6 };
+  const queued = splitQueue(queue, next).filter((part) => part.slot !== null).map((part) => part.ready);
   return <Overview before={unpaid ? <UnpaidMonthNotice unpaid={unpaid} pay={payMonthAction} /> : null} state={state} queued={queued} queueCount={queue.length} reported={new Set(issues.map((issue) => issue.lineId))} actions={{ report: reportDamageAction, shipSingle: shipSingleAction }} />;
 }
