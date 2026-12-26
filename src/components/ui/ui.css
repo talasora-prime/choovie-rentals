@@ -130,7 +130,7 @@
   .ui-dialog-body > footer { display: flex; flex-wrap: wrap; gap: 12px; padding: 14px 22px; border-top: 1px solid var(--color-line); }
   .ui-dialog-sheet { width: min(420px, 100vw); height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; border-width: 0 0 0 1px; border-radius: 0; }
   @media (max-width: 800px) {
-    .ui-dialog-sheet { width: 100vw; max-width: 100vw; height: auto; max-height: 88dvh; margin: auto 0 0; border-width: 1px 0 0; border-radius: 14px 14px 0 0; }
+    .ui-dialog-sheet { width: 100vw; max-width: 100vw; height: fit-content; max-height: 88dvh; margin: auto 0 0; border-width: 1px 0 0; border-radius: 14px 14px 0 0; }
   }
   @media (prefers-reduced-motion: no-preference) {
     .ui-dialog[open] { animation: ui-rise var(--motion-base) var(--ease-out); }
