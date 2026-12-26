@@ -1,4 +1,4 @@
-import { formatTone } from "@/components/ui";
+import { formatTone } from "@/components/ui/FormatMark";
 import type { TitleCard } from "@/lib/catalog/types";
 import type { Plan } from "@/lib/plans";
 import { boxesPerMonth, ORDERS_PER_BOX } from "@/lib/rentals/rules";

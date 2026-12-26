@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { titles } from "@/db/schema";
-import { remember } from "@/lib/remember";
+import { remember } from "@/lib/catalog/cache";
 
 /** TMDB asks for a credit line wherever its data is shown. */
 export function hasTmdbTitles(): Promise<boolean> {

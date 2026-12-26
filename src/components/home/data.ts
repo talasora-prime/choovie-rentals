@@ -1,8 +1,8 @@
-import { groupSeasons } from "@/components/catalog/Results";
+import { groupSeasons } from "@/components/catalog/seasons";
 import { listTitles, shelf } from "@/lib/catalog/queries";
 import type { TitleCard } from "@/lib/catalog/types";
 import { parseCatalogQuery } from "@/lib/catalog/url";
-import { remember } from "@/lib/remember";
+import { remember } from "@/lib/catalog/cache";
 
 export type Decade = { year: number; count: number; titles: TitleCard[] };
 export type Home = {

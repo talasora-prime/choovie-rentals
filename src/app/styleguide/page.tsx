@@ -33,7 +33,7 @@ export default async function Styleguide() {
     <>
       <div className="pt-6">
         <h1 className="ui-wrap ui-h1 pb-8">The shelf</h1>
-        <Shelf titles={movies} faceOut={new Set([0, 3, 6, 9, 11, 14].map((i) => movies[i]?.slug ?? ""))} label="Newest discs" priority={3} />
+        <Shelf titles={movies} faceOut={new Set([0, 3, 6, 9, 11, 14].map((i) => movies[i]?.slug ?? ""))} label="Newest discs" sizes="(max-width: 800px) 195px, 18.5vw" priority={3} />
       </div>
       <Part name="Box">
         <div className="grid items-start gap-10 lg:grid-cols-2">

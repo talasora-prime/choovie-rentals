@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { PlanShelf } from "@/components/plans/PlanShelf";
 import { QueueSlot } from "@/components/site/QueueSlot";
 import { dayText, plural, runtimeText, splitDiscLabel } from "@/components/site/format";
 import { COMING_SOON, MOVIES, SHOWS } from "@/components/site/nav";
-import { BoxMeter, BoxTray, type BoxItem } from "@/components/ui/Box";
+import { BoxTray, type BoxItem } from "@/components/ui/Box";
 import { ButtonLink } from "@/components/ui/Button";
 import { FormatMark } from "@/components/ui/FormatMark";
 import { Poster } from "@/components/ui/Poster";
@@ -11,7 +12,7 @@ import { DiscCase, Shelf, Spine } from "@/components/ui/Shelf";
 import { ShelfArrows } from "@/components/ui/ShelfArrows";
 import type { TitleCard } from "@/lib/catalog/types";
 import { dollars, plans } from "@/lib/plans";
-import { boxesPerMonth, LABEL_FEE_CENTS, LABEL_FEE_DAY, ORDERS_PER_BOX, PURCHASE_DAY, REMINDER_DAY, RETURN_DAY, RETURN_WINDOW_STARTS } from "@/lib/rentals/rules";
+import { LABEL_FEE_CENTS, LABEL_FEE_DAY, PURCHASE_DAY, REMINDER_DAY, RETURN_DAY, RETURN_WINDOW_STARTS } from "@/lib/rentals/rules";
 import { BoxFill } from "./BoxFill";
 import type { Home } from "./data";
 
@@ -30,7 +31,7 @@ export function Hero({ titles }: { titles: TitleCard[] }) {
           <ButtonLink href="/subscribe" look="primary">See plans from {dollars(cheapest)}</ButtonLink>
         </div>
       </div>
-      {titles.length ? <Shelf titles={titles} faceOut={new Set(FACE_OUT.flatMap((index) => titles[index]?.slug ?? []))} label="Movies on our shelf" priority={1} /> : null}
+      {titles.length ? <Shelf titles={titles} faceOut={new Set(FACE_OUT.flatMap((index) => titles[index]?.slug ?? []))} label="Movies on our shelf" sizes="(max-width: 800px) 195px, 18.5vw" priority={1} /> : null}
     </section>
   );
 }
@@ -120,7 +121,7 @@ export function ShowSets({ sets }: { sets: Home["sets"] }) {
           <li key={key}>
             <Link href={`/product/${discs[0]!.slug}`} prefetch={false}>
               <span className="home-set" aria-hidden="true">
-                <Poster posterKey={discs[0]!.posterKey} color={discs[0]!.posterColor} alt="" sizes="(max-width: 899px) 180px, 15vw" />
+                <Poster posterKey={discs[0]!.posterKey} color={discs[0]!.posterColor} alt="" sizes="(max-width: 899px) 155px, 14vw" />
                 {discs.slice(0, 4).map((disc) => <Spine key={disc.slug} name={splitDiscLabel(disc.discLabel).disc} format={disc.discs[0]?.format ?? "Blu-Ray"} color={disc.posterColor} />)}
               </span>
               <strong>{discs[0]!.name}</strong>
@@ -161,26 +162,12 @@ export function ComingSoonList({ titles }: { titles: TitleCard[] }) {
   );
 }
 
+/** The same shelf of boxes as on the plans page. */
 export function Plans({ discs }: { discs: TitleCard[] }) {
-  const items = discs.map(toItem);
   return (
     <section className="ui-wrap" aria-labelledby="plans">
       <h2 id="plans" className="ui-h2">How many discs a month?</h2>
-      <ul className="home-plans">
-        {plans.map((plan) => {
-          const boxes = boxesPerMonth(plan);
-          const orders = [0, 1].map((order) => ({ title: `Order ${order + 1}`, size: plan.atATime, note: `${plan.atATime} discs`, discs: Array.from({ length: plan.atATime }, (_, index) => items[(order * plan.atATime + index) % items.length]).filter((item) => item !== undefined) }));
-          return (
-            <li key={plan.slug}>
-              <h3>{plan.name}{plan.popular ? <small>Popular</small> : null}</h3>
-              <p className="home-price"><b>{dollars(plan.priceCents)}</b> a month</p>
-              <p><strong>{plan.discsPerMonth} discs a month</strong></p>
-              <p className="home-facts">{plan.ordersPerMonth} orders of {plan.atATime}, {plural(boxes, "box", "boxes")} of {plan.atATime * ORDERS_PER_BOX}</p>
-              <div className="home-boxes">{Array.from({ length: boxes }, (_, index) => <BoxMeter key={index} orders={orders} label={`Box ${index + 1}`} />)}</div>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="home-plans"><PlanShelf discs={discs} onlyShow /></div>
       <ButtonLink href="/subscribe" look="primary">Compare the plans</ButtonLink>
     </section>
   );
