@@ -8,7 +8,7 @@ import { FORMAT_LABEL, type DiscFormat } from "@/lib/catalog/types";
 import { now, shopDay } from "@/lib/clock";
 import { queueEmail } from "@/lib/outbox";
 import { dayText } from "@/lib/staff/format";
-import { boxItems, change, closeBoxIfDone, emailDiscs, emailOf, isId, lockBox, Refused, replacementsDue, setCopyStatus, type Actor, type Box, type BoxItem, type Database, type Done, type No } from "@/lib/staff/box-tx";
+import { boxItems, change, closeBoxIfDone, emailDiscs, emailOf, freeCopies, holdersOf, isId, lockBox, Refused, replacementsDue, setCopyStatus, type Actor, type Box, type BoxItem, type Database, type Done, type No } from "@/lib/staff/box-tx";
 import { normalizeDiscCode } from "./codes";
 import { openReplacementFees, proposeDamageFee, waiveForReturn } from "./fees";
 import { lockMember } from "./lock";
@@ -66,25 +66,6 @@ async function copyByCode(tx: Tx, typed: string) {
   return copy!;
 }
 
-/** The box where a copy is packed or promised, newest first. Boxes that are finished do not count. */
-async function boxHolding(tx: Pick<Tx, "select">, copyId: string): Promise<{ id: string; number: number } | null> {
-  const live = inArray(boxes.status, ["open", "ready", "packed", "shipped", "delivered", "returning"]);
-  const [ordered] = await tx
-    .select({ id: boxes.id, number: boxes.number })
-    .from(rentalOrderLines)
-    .innerJoin(rentalOrders, eq(rentalOrders.id, rentalOrderLines.orderId))
-    .innerJoin(boxes, eq(boxes.id, rentalOrders.boxId))
-    .where(and(eq(rentalOrderLines.copyId, copyId), sql`${rentalOrderLines.condition} is null`, eq(rentalOrders.status, "placed"), live))
-    .orderBy(desc(boxes.openedAt));
-  if (ordered) return ordered;
-  const [extra] = await tx
-    .select({ id: boxes.id, number: boxes.number })
-    .from(discIssues)
-    .innerJoin(boxes, eq(boxes.id, discIssues.replacementBoxId))
-    .where(and(eq(discIssues.replacementCopyId, copyId), eq(discIssues.status, "replacing"), live));
-  return extra ?? null;
-}
-
 export type PackResult = Done & { packed: number; total: number; complete: boolean };
 
 /** What is still to scan. A replacement with no copy on the shelf waits for a later box. */
@@ -113,11 +94,13 @@ export function packScan(actor: Actor, input: { boxId: string; code: string }, d
     let replacement = false;
     if (mine) {
       if (copy.status !== "reserved" && copy.status !== "available") throw new Refused(`${copy.code} ${COPY_PROBLEM[copy.status]}. Scan another copy of ${label(copy)}.`);
+      const other = (await holdersOf(tx, copy.id)).find((holder) => holder.id !== mine.id);
+      if (other) throw new Refused(`${copy.code} is also promised to box ${other.number}. Scan another copy of ${label(copy)}.`);
       await tx.update(rentalOrderLines).set({ packedAt: at }).where(eq(rentalOrderLines.lineId, mine.id));
       await setCopyStatus(tx, [copy.id], "reserved", at);
     } else {
       if (copy.status !== "available") {
-        const other = await boxHolding(tx, copy.id);
+        const [other] = await holdersOf(tx, copy.id);
         throw new Refused(other ? `${copy.code} belongs to box ${other.number}, not to this one.` : `${copy.code} ${COPY_PROBLEM[copy.status]}.`);
       }
       const sameDisc = items.filter((item) => item.kind === "order" && item.discId === copy.discId);
@@ -126,7 +109,7 @@ export function packScan(actor: Actor, input: { boxId: string; code: string }, d
       if (line) {
         swappedFrom = line.code;
         await tx.update(rentalOrderLines).set({ copyId: copy.id, packedAt: at }).where(eq(rentalOrderLines.lineId, line.id));
-        if (line.copyId && line.copyStatus === "reserved") await setCopyStatus(tx, [line.copyId], "available", at);
+        if (line.copyId && line.copyStatus === "reserved") await freeCopies(tx, [line.copyId], at);
       } else if (due) {
         replacement = true;
         await tx.update(discIssues).set({ status: "replacing", replacementCopyId: copy.id, replacementBoxId: box.id }).where(eq(discIssues.id, due.issueId));
@@ -175,8 +158,8 @@ export function unpackBox(actor: Actor, boxId: string, database: Database = db()
     if (box.status === "ready" && lineIds.length === 0 && extras.length === 0) return { ok: true, repeat: true, message: `Box ${box.number} is empty.` };
     if (lineIds.length) await tx.update(rentalOrderLines).set({ packedAt: null }).where(inArray(rentalOrderLines.lineId, lineIds));
     if (extras.length) {
-      await setCopyStatus(tx, extras.filter((item) => item.copyStatus === "reserved").map((item) => item.copyId!), "available", at);
       await tx.update(discIssues).set({ status: "open", replacementCopyId: null, replacementBoxId: null }).where(inArray(discIssues.id, extras.map((item) => item.id)));
+      await freeCopies(tx, extras.filter((item) => item.copyStatus === "reserved").map((item) => item.copyId!), at);
     }
     await tx.update(boxes).set({ status: "ready", packedAt: null }).where(eq(boxes.id, box.id));
     await audit(tx, { actorId: actor.id, action: "box.unpacked", entity: "box", entityId: box.id, data: { box: box.number } });
@@ -317,11 +300,11 @@ export async function checkInDisc(actor: Actor, input: { code: string; condition
   if (!code) return { ok: false, message: `"${input.code.trim().slice(0, 40)}" is not a disc code. A code looks like CH-7K3QF.` };
   const [known] = await database.select({ id: discCopies.id }).from(discCopies).where(eq(discCopies.code, code));
   if (!known) return { ok: false, message: `${code} is not in the system.` };
-  const holder = (await boxHolding(database, known.id)) ?? (await lastBoxOf(database, known.id));
-  if (!holder) return { ok: false, message: `${code} has not been sent to anyone.` };
+  const boxId = (await holdersOf(database, known.id))[0]?.boxId ?? (await lastBoxOf(database, known.id))?.id;
+  if (!boxId) return { ok: false, message: `${code} has not been sent to anyone.` };
   return change(database, async (tx) => {
     const at = now();
-    const box = await lockBox(tx, holder.id);
+    const box = await lockBox(tx, boxId);
     const copy = await copyByCode(tx, code);
     const items = await boxItems(tx, box.id);
     const item = items.find((one) => one.copyId === copy.id && !one.settled) ?? items.find((one) => one.copyId === copy.id);

@@ -1,6 +1,6 @@
 // Shared by the staff actions and the scheduled jobs: transactions, refusals, and the discs inside a box.
 // Lock order everywhere: member (advisory), box, copy or line, fee. The box lock guards its lines and replacements.
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
 import { boxes, discCopies, discIssues, discs, rentalOrderLines, rentalOrders, users } from "@/db/schema";
 import type { DiscFormat } from "@/lib/catalog/types";
@@ -148,4 +148,30 @@ export async function closeBoxIfDone(tx: Tx, box: Box, at: Date): Promise<boolea
 
 export async function setCopyStatus(tx: Tx, copyIds: string[], status: CopyStatus, at: Date): Promise<void> {
   if (copyIds.length) await tx.update(discCopies).set({ status, updatedAt: at }).where(inArray(discCopies.id, copyIds));
+}
+
+export type Holder = { boxId: string; number: number; status: BoxStatus; /** The order line or the replacement issue. */ id: string };
+
+/** The boxes a copy is promised to, packed in or out with, newest first. More than one means that two members wait for the same disc. */
+export async function holdersOf(tx: Pick<Tx, "select">, copyId: string): Promise<Holder[]> {
+  const live = ne(boxes.status, "closed");
+  const box = { boxId: boxes.id, number: boxes.number, status: boxes.status };
+  const ordered = await tx
+    .select({ ...box, id: rentalOrderLines.lineId })
+    .from(rentalOrderLines)
+    .innerJoin(rentalOrders, eq(rentalOrders.id, rentalOrderLines.orderId))
+    .innerJoin(boxes, eq(boxes.id, rentalOrders.boxId))
+    .where(and(eq(rentalOrderLines.copyId, copyId), isNull(rentalOrderLines.condition), eq(rentalOrders.status, "placed"), live))
+    .orderBy(desc(boxes.openedAt));
+  const extra = await tx
+    .select({ ...box, id: discIssues.id })
+    .from(discIssues)
+    .innerJoin(boxes, eq(boxes.id, discIssues.replacementBoxId))
+    .where(and(eq(discIssues.replacementCopyId, copyId), eq(discIssues.status, "replacing"), live));
+  return [...ordered, ...extra];
+}
+
+/** Back on the shelf, unless another box still needs the copy. Call it after the old line lets go of it. */
+export async function freeCopies(tx: Tx, copyIds: string[], at: Date): Promise<void> {
+  for (const id of copyIds) if ((await holdersOf(tx, id)).length === 0) await setCopyStatus(tx, [id], "available", at);
 }

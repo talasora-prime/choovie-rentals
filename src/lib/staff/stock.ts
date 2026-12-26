@@ -6,8 +6,8 @@ import { audit } from "@/lib/audit";
 import { FORMAT_LABEL, FORMATS, isDiscFormat, type DiscFormat } from "@/lib/catalog/types";
 import { now } from "@/lib/clock";
 import { newDiscCode, normalizeDiscCode } from "@/lib/rentals/codes";
-import { COPY_STATUSES, type CopyStatus } from "@/lib/rentals/types";
-import { change, isId, Refused, type Actor, type Database, type Done, type No } from "./box-tx";
+import { COPY_STATUSES, type BoxStatus, type CopyStatus } from "@/lib/rentals/types";
+import { change, holdersOf, isId, lockBox, Refused, type Actor, type Database, type Done, type No } from "./box-tx";
 import { contains, PAGE_SIZE, toPage, type Page } from "./paging";
 
 export const TITLE_FILTERS = ["all", "movies", "shows", "coming-soon", "hidden", "none-left", "problems", "preview"] as const;
@@ -181,6 +181,8 @@ export async function addCopies(actor: Actor, input: { discId: string; count: nu
   });
 }
 
+const BEFORE_SHIPPING: BoxStatus[] = ["open", "ready", "packed"];
+
 /** What a person may do by hand. Reserved, out and sold belong to the box steps. */
 export const COPY_MOVES: Record<CopyStatus, readonly CopyStatus[]> = {
   available: ["damaged", "lost", "retired"],
@@ -194,18 +196,26 @@ export const COPY_MOVES: Record<CopyStatus, readonly CopyStatus[]> = {
 
 export function moveCopy(actor: Actor, input: { copyId: string; to: string; note: string }, database: Database = db()): Promise<Done | No> {
   return change(database, async (tx) => {
+    // Boxes before copies, as everywhere. A box that still needs this copy cannot be packed or changed meanwhile.
+    const before = isId(input.copyId) ? await holdersOf(tx, input.copyId) : [];
+    for (const boxId of [...new Set(before.map((holder) => holder.boxId))].sort()) await lockBox(tx, boxId);
     const [copy] = isId(input.copyId) ? await tx.select().from(discCopies).where(eq(discCopies.id, input.copyId)).for("update") : [];
     if (!copy) throw new Refused("This copy does not exist.");
-    const to = COPY_STATUSES.find((status) => status === input.to);
-    if (!to) throw new Refused("Choose what happened to the copy.");
-    if (copy.status === to) return { ok: true, repeat: true, message: `${copy.code} is already ${to}.` };
-    if (!COPY_MOVES[copy.status].includes(to)) {
-      throw new Refused(copy.status === "out" ? `${copy.code} is out with a member. Use check-in.` : `${copy.code} is ${copy.status}, so it cannot be set to ${to}.`);
-    }
+    const holders = await holdersOf(tx, copy.id);
+    if (holders.some((holder) => !before.some((one) => one.boxId === holder.boxId))) throw new Refused(`${copy.code} was just put in a box. Try again.`);
+    const wanted = COPY_STATUSES.find((status) => status === input.to);
+    if (!wanted) throw new Refused("Choose what happened to the copy.");
+    if (copy.status === wanted) return { ok: true, repeat: true, message: `${copy.code} is already ${wanted}.` };
+    const holder = holders[0];
+    if (copy.status === "out" || (holder && !BEFORE_SHIPPING.includes(holder.status))) throw new Refused(`${copy.code} is out with a member. Use check-in.`);
+    if (!COPY_MOVES[copy.status].includes(wanted)) throw new Refused(`${copy.code} is ${copy.status}, so it cannot be set to ${wanted}.`);
+    // An order may still point to a copy that was set aside. Good again means: for that order, not for the next member.
+    const to: CopyStatus = wanted === "available" && holder ? "reserved" : wanted;
     const note = input.note.trim().slice(0, 300) || null;
     await tx.update(discCopies).set({ status: to, note, updatedAt: now() }).where(eq(discCopies.id, copy.id));
     await audit(tx, { actorId: actor.id, action: "copy.changed", entity: "copy", entityId: copy.id, data: { code: copy.code, from: copy.status, to, ...(note ? { note } : {}) } });
-    const swap = copy.status === "reserved" ? " It is promised to a box: scan another copy when you pack it." : "";
+    if (to === "reserved") return { ok: true, message: `${copy.code} is good again. It is promised to box ${holder!.number}.` };
+    const swap = holder ? ` It was promised to box ${holder.number}: scan another copy when you pack it.` : "";
     return { ok: true, message: `${copy.code} is ${to === "available" ? "back on the shelf" : to}.${swap}` };
   });
 }
