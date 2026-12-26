@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // HTML reaches the visitor with this gzip (src/lib/no-transform.ts). Cloudflare turns the rest into Brotli.
   compress: true,
+  // The site makes its own picture sizes. This closes /_next/image, where anyone could make the server resize pictures.
+  images: { unoptimized: true },
   // src/proxy.ts removes the last slash together with other old-address changes, so a link needs one redirect and not two.
   skipTrailingSlashRedirect: true,
   // A tab opened before a deploy loads the new version instead of asking for files that are gone.

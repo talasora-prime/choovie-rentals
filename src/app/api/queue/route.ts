@@ -3,12 +3,15 @@ import { readMemberRequest } from "@/lib/auth/member-request";
 import { findDisc, isUuid } from "@/lib/queue/discs";
 import { addToQueue, moveInQueue, QUEUE_LIMIT, queuedIds, QueueError, removeFromQueue } from "@/lib/queue/queue";
 
-const answer = (ids: string[], more: object = {}) => Response.json({ signedIn: true, ids, count: ids.length, limit: QUEUE_LIMIT, ...more });
+// The answer is about one member, so nothing on the way may keep it.
+const PRIVATE = { "Cache-Control": "private, no-store" };
+const answer = (ids: string[], more: object = {}) =>
+  Response.json({ signedIn: true, ids, count: ids.length, limit: QUEUE_LIMIT, ...more }, { headers: PRIVATE });
 
 /** Which discs are queued, first disc first. Public pages ask this too, so a visitor gets an empty queue, not an error. */
 export async function GET() {
   const member = await getSessionMember();
-  if (!member) return Response.json({ signedIn: false, ids: [], count: 0, limit: QUEUE_LIMIT });
+  if (!member) return Response.json({ signedIn: false, ids: [], count: 0, limit: QUEUE_LIMIT }, { headers: PRIVATE });
   return answer(await queuedIds(member.id));
 }
 

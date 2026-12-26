@@ -57,6 +57,7 @@ jobs:
       - run: npm run test:disposable
       - run: npm run test:catalog
       - run: npm run test:account
+      - run: npm run test:security
 
   # The tests of an independent reviewer who tried to break stock, money, return rules and access.
   review-tests:

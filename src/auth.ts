@@ -1,7 +1,7 @@
 import NextAuth, { CredentialsSignin, type DefaultSession } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { decode as defaultDecode, encode as defaultEncode } from "next-auth/jwt";
-import { allowLogin, forgetLoginTries } from "@/lib/auth/limits";
+import { allowLogin, forgetLoginTries, rememberHome } from "@/lib/auth/limits";
 import { authenticate } from "@/lib/auth/users";
 import { jwtMaxAgeSeconds, REMEMBER_MAX_AGE_SECONDS } from "@/lib/auth/session-duration";
 
@@ -60,6 +60,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const user = await authenticate(identifier, password);
         if (!user) return null;
         await forgetLoginTries(identifier, request.headers);
+        await rememberHome(user, request.headers);
         return {
           id: user.id,
           email: user.email,
