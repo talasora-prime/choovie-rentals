@@ -393,7 +393,7 @@ export async function checkInDisc(actor: Actor, input: { code: string; condition
       current = { ...box, ...seen };
     }
     const damageFee = condition === "damaged" && (await proposeDamageFee(tx, box, item, at));
-    await audit(tx, { actorId: actor.id, action: "disc.checked_in", entity: "box", entityId: box.id, data: { box: box.number, code, condition } });
+    await audit(tx, { actorId: actor.id, action: "disc.checked_in", entity: "box", entityId: box.id, data: { box: box.number, code, condition, ...(item.kind === "replacement" && arrived ? { arrivedAt: at.toISOString() } : {}) } });
     const closed = await closeBoxIfDone(tx, current, at);
     if (closed) await audit(tx, { actorId: actor.id, action: "box.closed", entity: "box", entityId: box.id, data: { box: box.number } });
     const said = { ok: "checked in", damaged: "checked in as damaged", damaged_reported: "checked in as damaged, reported by the member", lost: "marked as lost" }[condition];
@@ -456,7 +456,7 @@ export function chargeMissingDiscs(actor: Actor, boxId: string, database: Databa
       throw new Refused(`Missing discs can be charged from day ${PURCHASE_DAY} after delivery, when the return was scanned but did not arrive.`);
     }
     const { opened, withoutCost } = await openReplacementFees(tx, actor, box, at, true);
-    if (opened === 0) return { ok: true, repeat: true, message: withoutCost ? "These discs have no replacement cost." : "The missing discs were charged before." };
+    if (opened === 0) return { ok: true, repeat: true, message: withoutCost ? "These discs have no replacement cost." : "The missing discs were charged or waived before." };
     return { ok: true, message: `${opened} missing ${opened === 1 ? "disc" : "discs"}: the member is emailed first, the charge follows later.` };
   });
 }

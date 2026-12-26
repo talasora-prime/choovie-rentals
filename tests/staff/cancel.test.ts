@@ -41,7 +41,7 @@ async function fillCart(memberId: string, films: TestDisc[]) {
 
 async function order(member: { id: string; email: string }, films: TestDisc[], service = "ground", key: string = randomUUID()) {
   await fillCart(member.id, films);
-  const done = await placeOrder(member, { key, discIds: films.map((film) => film.id), service, shipping: address, billing: null, notes: "", termsAccepted: true });
+  const done = await placeOrder(member, { key, discIds: films.map((film) => film.id), service, shownCents: 499, shipping: address, billing: null, notes: "", termsAccepted: true });
   assert.ok(done.ok, JSON.stringify(done));
   return done.orderId;
 }
@@ -167,7 +167,7 @@ test("a page that already paid for a cancelled order says so instead of showing 
   await order(member, films, "priority", key);
   await cancelBeforeShipping(staff, { boxId: (await readRentalState(member.id)).live[0]!.id, reason: "x" });
   await fillCart(member.id, films);
-  const again = await placeOrder(member, { key, discIds: ids(films), service: "priority", shipping: address, billing: null, notes: "", termsAccepted: true });
+  const again = await placeOrder(member, { key, discIds: ids(films), service: "priority", shownCents: 499, shipping: address, billing: null, notes: "", termsAccepted: true });
   assert.deepEqual(again, { ok: false, error: "Reload this page and try again." });
   assert.equal((await db().select().from(payments)).length, 1);
 });
@@ -203,7 +203,7 @@ test("at the same moment: cancelling and shipping, two people cancelling, a memb
     const id = (await readRentalState(member.id)).live[0]!.id;
     const next = await six(brazil);
     await fillCart(member.id, next);
-    const input = { key: randomUUID(), discIds: ids(next), service: "ground", shipping: address, billing: null, notes: "", termsAccepted: true };
+    const input = { key: randomUUID(), discIds: ids(next), service: "ground", shownCents: 0, shipping: address, billing: null, notes: "", termsAccepted: true };
     const [mine, theirs, placed] = await Promise.all([cancelBeforeShipping(packer, { boxId: id, reason: "a" }), cancelBeforeShipping(packer, { boxId: id, reason: "b" }, other.database), placeOrder(member, input)]);
     assert.ok(mine.ok && theirs.ok && placed.ok);
     assert.equal((await audits("box.cancelled")).length, 1);
