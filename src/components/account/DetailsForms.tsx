@@ -35,9 +35,9 @@ export function EmailForm({ action, email }: { action: FormAction; email: string
 
 export function PasswordForm({ action, username }: { action: FormAction; username: string }) {
   const toast = useToast();
-  const { form, state, busy, errorOf } = useForm(action, (answer) => {
+  const { form, state, busy, errorOf } = useForm(action, () => {
     form.ref.current?.reset();
-    toast({ text: answer.message });
+    toast({ text: "Password changed. Your other devices are logged out." });
   });
   return (
     <form {...form} className="acc-form">

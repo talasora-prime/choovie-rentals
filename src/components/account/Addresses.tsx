@@ -7,11 +7,6 @@ import { FormMessage, SubmitButton } from "./fields";
 import type { FormAction } from "./form-state";
 import { useForm } from "./useForm";
 
-export const ADDRESS_WORDS = {
-  shipping: { title: "Shipping address", use: "Your boxes go here." },
-  billing: { title: "Billing address", use: "This goes with your card." },
-} satisfies Record<AddressKind, { title: string; use: string }>;
-
 export function AddressLines({ address }: { address: AddressRecord }) {
   return (
     <address className="acc-address">
