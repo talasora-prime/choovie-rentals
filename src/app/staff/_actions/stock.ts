@@ -15,7 +15,8 @@ function shown(result: { ok: boolean; message: string }): NonNullable<FormAnswer
 }
 
 export async function updateTitleAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
-  const staff = await staffAction();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   const facts = {
     name: text(form, "name"), year: wholeOrNull(form, "year"), rating: text(form, "rating"), runtimeMinutes: wholeOrNull(form, "runtimeMinutes"), director: text(form, "director"),
     cast: list(form, "cast"), genres: list(form, "genres"), label: text(form, "label"), synopsis: text(form, "synopsis"), trailerUrl: text(form, "trailerUrl"),
@@ -27,7 +28,8 @@ export async function updateTitleAction(_: FormAnswer, form: FormData): Promise<
 }
 
 export async function hideTitleAction(_: UndoAnswer, form: FormData): Promise<UndoAnswer> {
-  const staff = await staffAction();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   const titleId = text(form, "titleId");
   const hidden = text(form, "hidden") === "yes";
   const result = await setTitleHidden(staff, { titleId, hidden });
@@ -35,23 +37,27 @@ export async function hideTitleAction(_: UndoAnswer, form: FormData): Promise<Un
 }
 
 export async function addFormatAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
-  const staff = await staffAction();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   return shown(await addFormat(staff, { titleId: text(form, "titleId"), format: text(form, "format"), replacementCents: cents(text(form, "cost")) }));
 }
 
 export async function updateDiscAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
-  const staff = await staffAction();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   const result = await updateDisc(staff, { discId: text(form, "discId"), replacementCents: cents(text(form, "cost")), features: list(form, "features"), seen: text(form, "seen") });
   return result.ok ? shown(result) : { ok: false, message: result.message };
 }
 
 export async function confirmDiscAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
-  const staff = await staffAction();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   return shown(await confirmDisc(staff, text(form, "discId")));
 }
 
 export async function addCopiesAction(_: UndoAnswer, form: FormData): Promise<UndoAnswer> {
-  const staff = await staffAction();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   const discId = text(form, "discId");
   const result = await addCopies(staff, { discId, count: wholeOrNull(form, "count") ?? 0 });
   if (!result.ok) return shown(result);
@@ -61,12 +67,14 @@ export async function addCopiesAction(_: UndoAnswer, form: FormData): Promise<Un
 }
 
 export async function undoAddCopiesAction(_: UndoAnswer, form: FormData): Promise<UndoAnswer> {
-  const staff = await staffAction();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   return shown(await undoAddCopies(staff, { discId: text(form, "discId"), codes: list(form, "codes") }));
 }
 
 export async function moveCopyAction(_: UndoAnswer, form: FormData): Promise<UndoAnswer> {
-  const staff = await staffAction();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   const note = text(form, "note");
   if (!note) return { ok: false, message: "Write a short reason, such as \"cracked at the center\"." };
   const result = await moveCopy(staff, { copyId: text(form, "copyId"), from: text(form, "from"), to: text(form, "to"), note });
@@ -74,6 +82,7 @@ export async function moveCopyAction(_: UndoAnswer, form: FormData): Promise<Und
 }
 
 export async function undoCopyAction(_: UndoAnswer, form: FormData): Promise<UndoAnswer> {
-  const staff = await staffAction();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   return shown(await undoCopyMove(staff, { copyId: text(form, "copyId"), stamp: text(form, "stamp") }));
 }

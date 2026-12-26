@@ -48,6 +48,7 @@ function next(request: NextRequest, pathname: string, words = ""): NextResponse 
   const policy = pagePolicy(nonce, request.headers.get("x-forwarded-proto") === "https");
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
+  headers.set("x-page", pathname + request.nextUrl.search); // So a page can send a visitor to the login and back. Set here, never taken from the browser.
   headers.set("x-old-title", encodeURIComponent(words)); // For the search field of the not-found page.
   headers.set("Content-Security-Policy", policy); // Next reads the nonce from here and puts it on its own scripts.
   const response = NextResponse.next({ request: { headers } });
