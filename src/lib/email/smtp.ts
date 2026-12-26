@@ -1,4 +1,5 @@
 import { createTransport, type Transporter } from "nodemailer";
+import { refusedRecipient } from "./recipient";
 import type { EmailMessage, EmailSender, EmailSendOptions, EmailSendResult } from "./index";
 
 export type SmtpConfig = {
@@ -60,6 +61,8 @@ export class SmtpSender implements EmailSender {
 
   async send(message: EmailMessage, _options?: EmailSendOptions): Promise<EmailSendResult> {
     void _options;
+    const refused = refusedRecipient(message.to);
+    if (refused) return { ok: false, error: refused };
     try {
       const info = await this.transport.sendMail({
         from: this.config.from,
