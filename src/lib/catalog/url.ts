@@ -8,6 +8,11 @@ export const FORMAT_SLUG: Record<DiscFormat, string> = { "4K UHD": "4k", "Blu-Ra
 
 export const DEFAULT_SORT: Record<CatalogSection | "all", CatalogSort> = { movies: "newest", shows: "newest", "coming-soon": "release", all: "newest" };
 
+/** Without a choice in the address: best match while searching, otherwise the section's own order. */
+export function defaultSort(section: CatalogSection | "all", q: string): CatalogSort {
+  return q.trim() ? "match" : DEFAULT_SORT[section];
+}
+
 function many(value: string | string[] | undefined): string[] {
   const list = (Array.isArray(value) ? value : value ? [value] : []).flatMap((item) => item.split(",")).map((item) => item.trim()).filter(Boolean);
   return [...new Set(list)].slice(0, 30).map((item) => item.slice(0, 60));
@@ -17,10 +22,12 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 /** ?s= search, format, sound, genre, rating, label, decade (comma lists), stock=1, orderby, page, view=list. */
 export function parseCatalogQuery(section: CatalogSection | "all", params: RawSearchParams): CatalogQuery {
   const wanted = many(params.format).map((item) => item.toLowerCase());
+  const q = one(params.s).slice(0, 100).trim();
   const sort = one(params.orderby) as CatalogSort;
+  const known = SORTS.includes(sort) && (sort !== "match" || q !== "");
   return {
     section,
-    q: one(params.s).slice(0, 100),
+    q,
     formats: FORMATS.filter((format) => wanted.includes(FORMAT_SLUG[format]) || wanted.includes(format.toLowerCase())),
     features: many(params.sound),
     genres: many(params.genre),
@@ -28,7 +35,7 @@ export function parseCatalogQuery(section: CatalogSection | "all", params: RawSe
     labels: many(params.label),
     decades: many(params.decade).map((item) => Number.parseInt(item, 10)).filter((year) => year >= 1900 && year < 2100 && year % 10 === 0),
     availableOnly: one(params.stock) === "1",
-    sort: SORTS.includes(sort) ? sort : DEFAULT_SORT[section],
+    sort: known ? sort : defaultSort(section, q),
     page: Math.min(1000, Math.max(1, Number.parseInt(one(params.page), 10) || 1)),
     pageSize: PAGE_SIZE,
   };
@@ -46,7 +53,7 @@ export function catalogSearch(query: CatalogQuery, view: "grid" | "list" = "grid
   put("label", query.labels);
   put("decade", query.decades);
   if (query.availableOnly) params.set("stock", "1");
-  if (query.sort !== DEFAULT_SORT[query.section]) params.set("orderby", query.sort);
+  if (query.sort !== defaultSort(query.section, query.q)) params.set("orderby", query.sort);
   if (query.page > 1) params.set("page", String(query.page));
   if (view === "list") params.set("view", "list");
   const text = params.toString().replaceAll("%2C", ",");
