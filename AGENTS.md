@@ -14,7 +14,7 @@ Client rebuild of choovierentals.com by TalaSora Prime. Start with `docs/PLAN.md
 Older files (`docs/ui-figma-implementation.md`, `docs/ci.md`, `docs/staging-merge-verification.md`) are history from the first team.
 
 - `docs/WORKFLOW.md` is the truth for business rules. Don't invent titles, prices, reviews, numbers or policies.
-- Checks before every merge: `npm run typecheck`, `npm test`, `npm run build`. Tests need the two throwaway databases in `.github/workflows/check.yml`.
+- Checks before every merge: `npm run typecheck`, `npm test`, `npm run build`. The database tests need the throwaway database and the search server of `database-tests` in `.github/workflows/check.yml`.
 - Never edit a migration that is already on `main`. Add a new one. Only one lane changes the schema at a time.
 - Secrets only in `.env`, never in Git, logs or chat. Stripe test keys only; the app must keep refusing live keys.
 - Never send email to real customers or to any @choovierentals.com address.
