@@ -17,4 +17,4 @@ deploy/build-and-send.sh "$target" "$commit"
 remote sudo "/opt/choovie/releases/$commit/deploy/deploy.sh" "$commit"
 remote sudo /opt/choovie/current/deploy/backup.sh
 remote sudo /opt/choovie/current/deploy/restore-test.sh
-remote sudo /opt/choovie/current/deploy/status.sh
+remote sudo /opt/choovie/current/deploy/status.sh || echo "The site runs, but the lines with !! need a look."
