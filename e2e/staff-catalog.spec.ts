@@ -43,9 +43,10 @@ test.skip(Boolean(process.env.E2E_BASE_URL), "needs the database");
 const NOT_OURS = "Skipped ViewTransition due to document being hidden|Blocked script execution in 'about:srcdoc'|post ?message.*(origin|recipient)";
 test.use({ allowErrors: [new RegExp(NOT_OURS, "i")] });
 
+const PROJECTS = ["chromium-desktop", "firefox-desktop", "webkit-desktop", "chromium-phone", "firefox-phone", "webkit-phone"];
 /** A title with a copy on the shelf. Each browser takes its own, so they do not meet. */
 async function openTitle(page: Page, project: string, place = 0): Promise<void> {
-  const nth = ["chromium-desktop", "firefox-desktop", "webkit-desktop", "chromium-phone", "firefox-phone", "webkit-phone"].indexOf(project) * 3 + place;
+  const nth = PROJECTS.indexOf(project) * 3 + place;
   await page.goto("/staff/titles?show=movies");
   const inStock = page.getByRole("row").filter({ hasText: /[2-9] of \d/ });
   await inStock.nth(nth).locator('a[href^="/staff/titles/"]').click({ timeout: 5000 });
@@ -130,23 +131,22 @@ test("copies added by mistake are taken back; a scanned code opens its copy", as
 test.describe("hidden titles", () => {
   test.use({ allowErrors: [new RegExp(`${NOT_OURS}|404`, "i")] });
   test("a hidden title is gone from the shop at once, and back after undo", async ({ page }, info) => {
-    // The rules themselves are tested against the database in tests/staff/catalog.test.ts.
-    test.fixme(true, "lane B: the title page of the first team still shows its own sample list, not the database");
-    await openTitle(page, info.project.name, 2);
-    const slug = new URL(page.url()).pathname.split("/").pop()!;
+    // From the end of the home page, so it is a title that other tests do not use. Loading the page also fills the server's memory.
+    const home = async () => [...new Set((await (await page.request.get("/")).text()).match(/\/product\/[a-z0-9-]+/g))];
+    const address = (await home()).at(-1 - PROJECTS.indexOf(info.project.name))!;
+    const slug = address.split("/").pop()!;
+    await page.goto(`/staff/titles/${slug}`);
     const name = await page.getByRole("heading", { level: 1 }).innerText();
-    const status = async () => (await page.request.get(`/product/${slug}`)).status();
-    const suggested = async () => (await (await page.request.get(`/api/search?q=${encodeURIComponent(name)}`)).text()).includes(slug);
-    expect(await status()).toBe(200);
-    const findable = await suggested();
+    const status = async () => (await page.request.get(address)).status();
+    const found = async () => (await (await page.request.get(`/api/search?limit=20&s=${encodeURIComponent(name)}`)).text()).includes(`"${slug}"`);
+    const listed = async () => (await (await page.request.get(`/search?s=${encodeURIComponent(name)}`)).text()).includes(address);
+    expect([await status(), await found(), await listed()]).toEqual([200, true, true]);
     await page.getByRole("button", { name: "Hide from the shop" }).click();
     await expect(page.getByText("Hidden from the shop", { exact: true })).toBeVisible();
-    expect(await status()).toBe(404);
-    expect(await suggested()).toBe(false);
+    expect([await status(), await found(), await listed(), (await home()).includes(address)]).toEqual([404, false, false, false]);
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(page.getByRole("button", { name: "Hide from the shop" })).toBeVisible();
-    expect(await status()).toBe(200);
-    expect(await suggested()).toBe(findable);
+    expect([await status(), await found(), await listed(), (await home()).includes(address)]).toEqual([200, true, true, true]);
   });
 });
 

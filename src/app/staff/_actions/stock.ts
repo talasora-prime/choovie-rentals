@@ -1,13 +1,15 @@
 "use server";
 
+import { clearCatalogCache } from "@/lib/catalog/cache";
 import { refreshPage } from "@/lib/staff/access";
 import { cents, checked, list, text, wholeOrNull, type FormAnswer, type UndoAnswer } from "@/lib/staff/form";
 import { staffAction } from "@/lib/staff/guard";
 import { addCopies, addFormat, moveCopy, updateDisc, updateTitle } from "@/lib/staff/stock";
 import { confirmDisc, setTitleHidden, undoAddCopies, undoCopyMove } from "@/lib/staff/titles";
 
-/** The page is sent again also after a "no": the reason is often that someone else changed it. */
+/** The page is sent again also after a "no": the reason is often that someone else changed it. Visitors see new stock at once, too. */
 function shown(result: { ok: boolean; message: string }): NonNullable<FormAnswer> {
+  clearCatalogCache();
   refreshPage();
   return { ok: result.ok, message: result.message };
 }

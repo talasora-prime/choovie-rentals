@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, exists, ilike, inArray, isNull, or, sql, typ
 import { db, type Tx } from "@/db";
 import { boxes, discCopies, discs, rentalOrderLines, rentalOrders, titles } from "@/db/schema";
 import { audit } from "@/lib/audit";
+import { clearCatalogCache } from "@/lib/catalog/cache";
 import { FORMAT_LABEL, FORMATS, isDiscFormat, type DiscFormat } from "@/lib/catalog/types";
 import { now } from "@/lib/clock";
 import { newDiscCode, normalizeDiscCode } from "@/lib/rentals/codes";
@@ -115,8 +116,8 @@ const whole = (value: number | null, min: number, max: number, what: string) => 
 };
 
 /** `seen` is the updatedAt the form was made from, so two people cannot undo each other without noticing. */
-export function updateTitle(actor: Actor, titleId: string, facts: TitleFacts, seen: string, database: Database = db()): Promise<Done | No> {
-  return change(database, async (tx) => {
+export async function updateTitle(actor: Actor, titleId: string, facts: TitleFacts, seen: string, database: Database = db()): Promise<Done | No> {
+  const result = await change(database, async (tx): Promise<Done> => {
     const [before] = isId(titleId) ? await tx.select().from(titles).where(eq(titles.id, titleId)).for("update") : [];
     if (!before) throw new Refused("This title does not exist.");
     if (seen !== before.updatedAt.toISOString()) throw new Refused("Someone else changed this title while you were typing. Copy what you need, load the page again and save then.");
@@ -138,6 +139,8 @@ export function updateTitle(actor: Actor, titleId: string, facts: TitleFacts, se
     await audit(tx, { actorId: actor.id, action: "title.edited", entity: "title", entityId: titleId, data: { title: name, changed } });
     return { ok: true, message: "Saved." };
   });
+  clearCatalogCache();
+  return result;
 }
 
 export function addFormat(actor: Actor, input: { titleId: string; format: string; replacementCents: number }, database: Database = db()): Promise<Done | No> {

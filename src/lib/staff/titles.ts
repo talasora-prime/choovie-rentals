@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, discCopies, discs, rentalOrderLines, titles } from "@/db/schema";
 import { audit } from "@/lib/audit";
+import { clearCatalogCache } from "@/lib/catalog/cache";
 import { FORMAT_LABEL, FORMATS, type DiscFormat } from "@/lib/catalog/types";
 import { now } from "@/lib/clock";
 import { COPY_STATUSES, type CopyStatus } from "@/lib/rentals/types";
@@ -10,8 +11,8 @@ import { lockCopy, MOST_NEW_COPIES } from "./stock";
 import { change, isId, Refused, type Actor, type Database, type Done, type No } from "./box-tx";
 
 /** Hidden titles leave the shop and search at once. Orders and boxes that have them stay as they are. */
-export function setTitleHidden(actor: Actor, input: { titleId: string; hidden: boolean }, database: Database = db()): Promise<Done | No> {
-  return change(database, async (tx) => {
+export async function setTitleHidden(actor: Actor, input: { titleId: string; hidden: boolean }, database: Database = db()): Promise<Done | No> {
+  const result = await change(database, async (tx): Promise<Done> => {
     const [title] = isId(input.titleId) ? await tx.select({ name: titles.name, hidden: titles.hidden, posterKey: titles.posterKey }).from(titles).where(eq(titles.id, input.titleId)).for("update") : [];
     if (!title) throw new Refused("This title does not exist.");
     const message = input.hidden ? `${title.name} is hidden from the shop.` : title.posterKey ? `${title.name} is in the shop again.` : `${title.name} is no longer hidden, but the shop lists it only when it has a poster.`;
@@ -20,6 +21,8 @@ export function setTitleHidden(actor: Actor, input: { titleId: string; hidden: b
     await audit(tx, { actorId: actor.id, action: input.hidden ? "title.hidden" : "title.shown", entity: "title", entityId: input.titleId, data: { title: title.name } });
     return { ok: true, message };
   });
+  clearCatalogCache();
+  return result;
 }
 
 /** A person compared our starter data with the shelf: the facts, the cost and every copy of this disc are real. */
