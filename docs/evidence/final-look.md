@@ -81,4 +81,4 @@ no layout shift, 146 KB of script (budget 151 KB). The budget is tight: the next
 
 ## Not checked
 
-A real phone, a screen reader, a real payment, real email, USPS and the label printer. The live site was only looked at and searched.
+Member and staff pages were seen at 390 and 1440 px, not at 768 and 1920. A real phone, a screen reader, a real payment, real email, USPS and the label printer. The live site was only looked at and searched.
