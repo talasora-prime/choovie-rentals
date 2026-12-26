@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
 import { ActionForm } from "@/components/staff/ActionForm";
+import { trackingUrl } from "@/components/account/format";
 import { BoxStatus, doneText, FeeState, returnText, SERVICE } from "@/components/staff/labels";
 import { Facts, StaffHead, Status, Table } from "@/components/staff/parts";
 import { ScanForm } from "@/components/staff/ScanForm";
@@ -48,6 +49,7 @@ export default async function BoxPage({ params }: Props) {
       </StaffHead>
       <div className="st-split">
         <div>
+          <Notes box={box} />
           <Step box={box} />
           <h2 className="st-h2">Discs</h2>
           <ul className="st-discs">{box.items.map((item) => <Disc key={item.id} item={item} box={box} />)}</ul>
@@ -74,7 +76,7 @@ export default async function BoxPage({ params }: Props) {
           <Facts
             rows={[
               ["Service", SERVICE[box.service] ?? box.service], ["Plan", box.plan], ["Orders", box.shipSingle ? "1, shipped alone" : `${box.orders.length} of ${box.ordersNeeded}`],
-              ["Tracking", box.trackingNumber ? <span key="t" className="st-code">{box.trackingNumber}</span> : null], ["Return label", box.returnTrackingNumber ? <span key="r" className="st-code">{box.returnTrackingNumber}</span> : null],
+              ["Tracking", box.trackingNumber ? <Tracking key="t" number={box.trackingNumber} /> : null], ["Return label", box.returnTrackingNumber ? <Tracking key="r" number={box.returnTrackingNumber} /> : null],
               ["Shipped", box.shippedAt && dayText(box.shippedAt)], ["Delivered", box.deliveredAt && dayText(box.deliveredAt)], ["Return", returnText(box.returns)],
               ["USPS scan", box.returnScannedAt && dayText(box.returnScannedAt)], ["Closed", box.closedAt && dayText(box.closedAt)],
             ]}
@@ -94,6 +96,11 @@ export default async function BoxPage({ params }: Props) {
   );
 }
 
+/** What the member wrote at checkout. */
+function Notes({ box }: { box: BoxDetail }) {
+  return box.orders.filter((order) => order.note).map((order) => <div key={order.id} className="mb-4"><Notice title={`Note from the member, order ${order.slot}`}>{order.note}</Notice></div>);
+}
+
 const Panel = ({ title, children }: { title: string; children: ReactNode }) => <section className="st-panel st-stack"><h2 className="st-h2">{title}</h2>{children}</section>;
 
 /** The one thing to do with this box now. */
@@ -107,6 +114,7 @@ async function Step({ box }: { box: BoxDetail }) {
         <ActionForm action={acceptSingleAction} values={values} button="Ship this order alone" look={box.singleRequestedAt ? "primary" : "secondary"} confirm={`Box ${box.number} then ships with one order. This cannot be undone.`}>
           {box.singleRequestedAt ? null : <TextField label="How did they ask?" name="note" placeholder="Email of January 12" autoComplete="off" maxLength={300} required />}
         </ActionForm>
+        {box.singleRequestedAt ? <p className="st-dim">If you say no, email {box.member.email}. The box then waits for order 2, and this request stays here until it comes.</p> : null}
       </Panel>
     );
   }
@@ -118,6 +126,10 @@ async function Step({ box }: { box: BoxDetail }) {
         {box.shippingPaused ? <Paused /> : null}
         <ScanForm scan={packAction.bind(null, box.id)} />
         {packed === box.items.length && packed > 0 && waiting ? <ActionForm action={finishPackingAction} values={values} button="Pack without the replacement" /> : null}
+        <details className="st-more">
+          <summary>A disc is missing or damaged</summary>
+          <p>Scan another copy of the same disc. No other copy? Add one under Titles and stock, or cancel that order on this page and email the member.</p>
+        </details>
         {packed ? <ActionForm action={unpackAction} values={values} button="Start over" look="quiet" confirm="Every disc is marked as not packed." /> : null}
       </Panel>
     );
@@ -181,6 +193,8 @@ async function Step({ box }: { box: BoxDetail }) {
     </>
   );
 }
+
+const Tracking = ({ number }: { number: string }) => <a className="st-link st-code" href={trackingUrl(number)} target="_blank" rel="noopener noreferrer">{number}<span className="sr-only"> at USPS, opens in a new tab</span></a>;
 
 const Paused = () => <Notice tone="warn" title="Shipping to this member is paused">Another box is past its return date. This one waits until USPS scans that return, unless you write a reason.</Notice>;
 

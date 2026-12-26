@@ -53,7 +53,7 @@ export async function readDiscs(ids: readonly string[], reader: DbOrTx = db()): 
   );
 }
 
-function labelOf(kind: string, season: number | null, number: number | null): string | null {
+export function labelOf(kind: string, season: number | null, number: number | null): string | null {
   if (kind !== "show" || season === null) return null;
   return number === null ? `Season ${season}` : `Season ${season}, disc ${number}`;
 }

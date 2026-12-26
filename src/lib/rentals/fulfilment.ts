@@ -7,6 +7,8 @@ import { audit } from "@/lib/audit";
 import { FORMAT_LABEL, type DiscFormat } from "@/lib/catalog/types";
 import { now, shopDay } from "@/lib/clock";
 import { queueEmail } from "@/lib/outbox";
+import { discName } from "@/lib/queue/disc-view";
+import { labelOf } from "@/lib/queue/discs";
 import { dayText } from "@/lib/staff/format";
 import { boxItems, change, closeBoxIfDone, emailDiscs, emailOf, freeCopies, holdersOf, isId, lockBox, Refused, replacementsDue, setCopyStatus, type Actor, type Box, type BoxItem, type Database, type Done, type No } from "@/lib/staff/box-tx";
 import { normalizeDiscCode } from "./codes";
@@ -57,13 +59,15 @@ async function copyByCode(tx: Tx, typed: string) {
   if (!code) throw new Refused(`"${typed.trim().slice(0, 40)}" is not a disc code. A code looks like CH-7K3QF.`);
   const [found] = await tx.select({ id: discCopies.id }).from(discCopies).where(eq(discCopies.code, code)).for("update");
   if (!found) throw new Refused(`${code} is not in the system.`);
-  const [copy] = await tx
-    .select({ id: discCopies.id, code: discCopies.code, status: discCopies.status, discId: discCopies.discId, format: discs.format, name: titles.name })
+  const [row] = await tx
+    .select({ id: discCopies.id, code: discCopies.code, status: discCopies.status, discId: discCopies.discId, format: discs.format, title: titles })
     .from(discCopies)
     .innerJoin(discs, eq(discs.id, discCopies.discId))
     .innerJoin(titles, eq(titles.id, discs.titleId))
     .where(eq(discCopies.id, found.id));
-  return copy!;
+  const { title, ...copy } = row!;
+  // With the season and disc of a show, as in the order. All discs of a season have the same name.
+  return { ...copy, name: discName({ name: title.name, discLabel: labelOf(title.kind, title.seasonNumber, title.discNumber) }) };
 }
 
 export type PackResult = Done & { packed: number; total: number; complete: boolean };
@@ -91,6 +95,7 @@ export function packScan(actor: Actor, input: { boxId: string; code: string }, d
     if (box.status === "packed") throw new Refused(`Box ${box.number} is already packed. ${copy.code} does not belong in it.`);
 
     let swappedFrom: string | null = null;
+    let freed = false;
     let replacement = false;
     if (mine) {
       if (copy.status !== "reserved" && copy.status !== "available") throw new Refused(`${copy.code} ${COPY_PROBLEM[copy.status]}. Scan another copy of ${label(copy)}.`);
@@ -109,7 +114,8 @@ export function packScan(actor: Actor, input: { boxId: string; code: string }, d
       if (line) {
         swappedFrom = line.code;
         await tx.update(rentalOrderLines).set({ copyId: copy.id, packedAt: at }).where(eq(rentalOrderLines.lineId, line.id));
-        if (line.copyId && line.copyStatus === "reserved") await freeCopies(tx, [line.copyId], at);
+        freed = line.copyStatus === "reserved";
+        if (line.copyId && freed) await freeCopies(tx, [line.copyId], at);
       } else if (due) {
         replacement = true;
         await tx.update(discIssues).set({ status: "replacing", replacementCopyId: copy.id, replacementBoxId: box.id }).where(eq(discIssues.id, due.issueId));
@@ -123,7 +129,7 @@ export function packScan(actor: Actor, input: { boxId: string; code: string }, d
     await audit(tx, { actorId: actor.id, action: "box.disc_packed", entity: "box", entityId: box.id, data: { box: box.number, code: copy.code, ...(swappedFrom ? { insteadOf: swappedFrom } : {}), ...(replacement ? { replacement } : {}) } });
     const { packed, total, complete } = await packProgress(tx, box);
     if (complete) await finish(tx, actor, box, at);
-    const extra = replacement ? " Free replacement for a reported disc." : swappedFrom ? ` Swapped in for ${swappedFrom}.` : "";
+    const extra = replacement ? " Free replacement for a reported disc." : swappedFrom ? ` Swapped in for ${swappedFrom}.${freed ? ` That copy counts as on the shelf again. Is it missing or damaged? Mark it under Titles and stock.` : ""}` : "";
     return { ok: true, message: `${label(copy)} packed, ${packed} of ${total}.${extra}${complete ? " The box is complete." : ""}`, packed, total, complete };
   });
 }
@@ -317,10 +323,8 @@ export async function checkInDisc(actor: Actor, input: { code: string; condition
 
     const arrived = input.condition !== "lost";
     let condition = input.condition;
-    if (item.kind === "order" && condition === "damaged") {
-      const [reported] = await tx.select({ id: discIssues.id }).from(discIssues).where(eq(discIssues.lineId, item.id));
-      if (reported) condition = "damaged_reported";
-    }
+    const [reported] = item.kind === "order" && arrived ? await tx.select({ note: discIssues.note }).from(discIssues).where(eq(discIssues.lineId, item.id)) : [];
+    if (reported && condition === "damaged") condition = "damaged_reported";
     if (item.kind === "order") await tx.update(rentalOrderLines).set({ condition, checkedInAt: at }).where(eq(rentalOrderLines.lineId, item.id));
     else await tx.update(discIssues).set({ status: "closed" }).where(eq(discIssues.id, item.id));
     await setCopyStatus(tx, [copy.id], condition === "ok" ? "available" : condition === "lost" ? "lost" : "damaged", at);
@@ -343,8 +347,9 @@ export async function checkInDisc(actor: Actor, input: { code: string; condition
     if (closed) await audit(tx, { actorId: actor.id, action: "box.closed", entity: "box", entityId: box.id, data: { box: box.number } });
     const said = { ok: "checked in", damaged: "checked in as damaged", damaged_reported: "checked in as damaged, reported by the member", lost: "marked as lost" }[condition];
     const fee = damageFee ? " Decide about the damage fee on the Fees page." : "";
+    const test = reported && condition === "ok" ? ` The member reported it as damaged${reported.note ? `: "${reported.note}"` : ""}. Play it before it goes out again.` : "";
     const rest = closed ? ` Box ${box.number} is complete and closed.` : ` ${left()} still out in box ${box.number}.`;
-    return { ok: true, message: `${label(item)} ${said}.${rest}${fee}`, left: left(), closed, ...about, damageFee };
+    return { ok: true, message: `${label(item)} ${said}.${test}${rest}${fee}`, left: left(), closed, ...about, damageFee };
   });
 }
 
