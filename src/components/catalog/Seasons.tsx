@@ -4,7 +4,7 @@ import { AddToQueue } from "@/components/queue/AddToQueue";
 import { splitDiscLabel, stockNote } from "@/components/site/format";
 import { FormatMark } from "@/components/ui/FormatMark";
 import { Poster } from "@/components/ui/Poster";
-import { Spine } from "@/components/ui/Shelf";
+import { Spine } from "@/components/ui/Spine";
 import type { DiscFormat, TitleCard } from "@/lib/catalog/types";
 import { groupSeasons } from "./group-seasons";
 

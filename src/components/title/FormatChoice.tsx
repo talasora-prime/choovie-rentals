@@ -6,7 +6,7 @@ import { AddToQueue, bestDisc } from "@/components/queue/AddToQueue";
 import { likeFormat, useLikedFormat } from "@/components/queue/format-memory";
 import { fullName } from "@/components/site/format";
 import { FormatMark } from "@/components/ui/FormatMark";
-import { Spine } from "@/components/ui/Shelf";
+import { Spine } from "@/components/ui/Spine";
 import { FORMAT_LABEL, type DiscFormat, type TitleCard } from "@/lib/catalog/types";
 
 type Choice = { title: TitleCard; format: DiscFormat; pick: (format: DiscFormat) => void };
