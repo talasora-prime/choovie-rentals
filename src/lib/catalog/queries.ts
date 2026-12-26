@@ -287,7 +287,7 @@ export async function relatedTitles(slug: string, limit = 12): Promise<TitleCard
         ne(titles.id, row.id),
         eq(titles.kind, row.kind),
         isOut(),
-        row.seriesSlug ? or(sql`${titles.seriesSlug} is null`, and(ne(titles.seriesSlug, row.seriesSlug), eq(titles.discNumber, 1))) : undefined,
+        row.seriesSlug ? or(sql`${titles.seriesSlug} is null`, and(ne(titles.seriesSlug, row.seriesSlug), firstDisc())) : undefined,
       ),
     )
     .orderBy(desc(shared), sql`abs(coalesce(${titles.year}, 0) - ${row.year ?? 0})`, desc(titles.popularity), ...byName)

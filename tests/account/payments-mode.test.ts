@@ -105,7 +105,7 @@ test("payments off: a member keeps the plan, places included orders, and buys no
 
   const discs = await fullOrder();
   for (const id of discs) await addToCart(ada, id);
-  const order = (service: string) => placeOrder({ id: ada, email: "ada@example.com" }, { key: randomUUID(), discIds: discs, service, shipping: ADDRESS, billing: null, notes: "", termsAccepted: true });
+  const order = (service: string) => placeOrder({ id: ada, email: "ada@example.com" }, { key: randomUUID(), discIds: discs, service, shownCents: 499, shipping: ADDRESS, billing: null, notes: "", termsAccepted: true });
   const priority = await order("priority");
   assert.ok(!priority.ok && priority.error === UNAVAILABLE);
   assert.equal((await db().select().from(rentalOrders)).length, 0);
@@ -139,7 +139,7 @@ test("payments off: a month that is over during a pause can't be resumed for not
   await pausePlan(ada);
   set({});
   setClockForTests("2027-03-20T18:00:00Z");
-  assert.equal((await resumePlan(ada)).ok, false);
+  assert.equal((await resumePlan(ada, 12099)).ok, false);
   assert.equal((await plansOf(ada))[0]!.status, "paused");
 });
 

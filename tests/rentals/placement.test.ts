@@ -177,7 +177,7 @@ test("a month nobody renewed stops orders too, and starts on the day it is paid"
   assert.equal(await readUnpaidMonth(ada), null, "the job has two days");
   setClockForTests("2027-04-30T12:00:00Z");
   await assert.rejects(() => place(ada, order), refused("payment_due"));
-  assert.ok((await resumePlan(ada)).ok, "resume pays, it does not just say yes");
+  assert.ok((await resumePlan(ada, 12099)).ok, "resume pays, it does not just say yes");
   const [plan] = await plansOf(ada);
   assert.equal(plan!.currentPeriodEnd!.toISOString(), "2027-05-30T12:00:00.000Z");
   assert.ok(await place(ada, order));

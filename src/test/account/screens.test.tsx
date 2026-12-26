@@ -95,12 +95,15 @@ describe("plan", () => {
   it("names the price when resuming starts a new month, and says so when it is free", () => {
     const { unmount } = plan(rentals({ status: "paused" }));
     expect(screen.queryByRole("button", { name: "Pause plan" })).toBeNull();
-    expect(opened("Resume plan")).toHaveTextContent("This costs nothing now. Your next payment is $49.99 on March 26, 2027.");
+    const free = opened("Resume plan");
+    expect(free).toHaveTextContent("This costs nothing now. Your next payment is $49.99 on March 26, 2027.");
+    expect(free.querySelector("input[name=cents]"), "the server gets the price this page said").toHaveValue("0");
     unmount();
     plan(rentals({ status: "paused", periodEnd: daysAgo(5) }), { monthOver: true });
     const dialog = opened("Resume plan");
     expect(dialog).toHaveTextContent("You pay $49.99 today, March 10, 2027.");
     expect(within(dialog).getByRole("button", { name: "Resume and pay $49.99" })).toBeInTheDocument();
+    expect(dialog.querySelector("input[name=cents]")).toHaveValue("4999");
   });
 
   it("offers the way back from a cancellation, and no second one", () => {

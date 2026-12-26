@@ -44,7 +44,12 @@ async function handle(event: StripeEvent): Promise<EventResult> {
  */
 async function finishPaidPayment(reference: string): Promise<EventResult> {
   const read = async () => (await db().select().from(payments).where(and(eq(payments.reference, reference), eq(payments.gateway, "stripe"))).limit(1))[0];
-  const row = await read();
+  let row = await read();
+  // Paid after all, although an answer in between called it failed. Open again, so it is finished here or by the daily job.
+  if (row?.status === "failed") {
+    await db().update(payments).set({ status: "started" }).where(and(eq(payments.id, row.id), eq(payments.status, "failed")));
+    row = await read();
+  }
   const open = row?.status === "started" && row.idempotencyKey.startsWith("plan:");
   if (open) await finishPayment(row);
   if ((await read())?.status !== "succeeded") return open ? "done" : "ignored";

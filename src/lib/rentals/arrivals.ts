@@ -8,12 +8,15 @@ import { returnView, type ReturnView } from "./rules";
 
 /**
  * The last check-in of a disc that really came back. `box` is the name of the boxes table in the query around it.
- * A free replacement keeps no check-in time of its own. When only that one is back, the day the package was seen stands for it.
+ * A free replacement keeps no check-in time of its own, so checkInDisc notes it in the activity log. For one from before that note,
+ * the day the package was seen stands for it.
  */
 const arrivalOf = (box: string) => {
   const b = sql.raw(box);
   return sql`coalesce(
-    (select max(l.checked_in_at) from rental_order_lines l join rental_orders o on o.id = l.order_id where o.box_id = ${b}.id and o.status = 'placed' and l.condition in ('ok', 'damaged', 'damaged_reported')),
+    greatest(
+      (select max(l.checked_in_at) from rental_order_lines l join rental_orders o on o.id = l.order_id where o.box_id = ${b}.id and o.status = 'placed' and l.condition in ('ok', 'damaged', 'damaged_reported')),
+      (select max((a.data ->> 'arrivedAt')::timestamptz) from audit_log a where a.entity = 'box' and a.entity_id = ${b}.id::text and a.action = 'disc.checked_in' and a.data ? 'arrivedAt')),
     (select ${b}.return_scanned_at where exists (select 1 from disc_issues i join disc_copies c on c.id = i.replacement_copy_id where i.replacement_box_id = ${b}.id and i.status = 'closed' and c.status not in ('lost', 'sold'))))`;
 };
 
