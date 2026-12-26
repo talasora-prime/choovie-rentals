@@ -9,6 +9,9 @@ const PAGES = [
 
 for (const [path, title] of PAGES) {
   test(`${path} works`, async ({ page }) => {
+    // Cloudflare adds scripts and beacons of its own when it may change our HTML. See src/lib/no-transform.ts.
+    const added: string[] = [];
+    page.on("request", (request) => { if (request.url().includes("/cdn-cgi/")) added.push(request.url()); });
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
     await expect(page).toHaveTitle(title);
@@ -18,6 +21,7 @@ for (const [path, title] of PAGES) {
     await expect(page.getByRole("contentinfo")).toBeAttached();
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);
+    expect(added, "requests that Cloudflare added").toEqual([]);
   });
 }
 

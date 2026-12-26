@@ -504,6 +504,7 @@
  {"kind":"show","name":"IT: Welcome to Derry","year":2025,"season":1,"seriesSlug":"it-welcome-to-derry","tmdbId":200875},
  {"kind":"show","name":"Downton Abbey","year":2010,"season":1,"seriesSlug":"downton-abbey","tmdbId":33907},
  {"kind":"show","name":"Cobra Kai","year":2018,"season":1,"seriesSlug":"cobra-kai","tmdbId":77169},
+ {"kind":"show","name":"Cobra Kai","year":2018,"season":6,"seriesSlug":"cobra-kai","tmdbId":77169},
  {"kind":"show","name":"Curb Your Enthusiasm","year":2000,"season":1,"seriesSlug":"curb-your-enthusiasm","tmdbId":4546},
  {"kind":"show","name":"The Alfred Hitchcock Hour","year":1962,"season":1,"seriesSlug":"the-alfred-hitchcock-hour","tmdbId":21728},
  {"kind":"show","name":"Breaking Bad","year":2008,"season":1,"seriesSlug":"breaking-bad","tmdbId":1396},

@@ -48,6 +48,7 @@ const STATES: Record<string, MemberSetup> = {
   paused: { plan: gold, status: "paused", queue: 8, past: 2 },
   "paused-over": { plan: gold, status: "paused", monthOver: true, queue: 8, cards: "good", declined: true },
   ending: { plan: "masterpiece", ending: true, boxes: [out(9, { size: 8 })], cards: "good" },
+  unpaid: { plan: gold, monthOver: true, queue: 7, declined: true, cards: "expired" },
   "month-used": { plan: gold, queue: 3, boxes: [{ status: "closed", opened: 14, shipped: 12, delivered: 9, scanned: 4, closed: 1 }] },
   infinite: { plan: "infinite", queue: 20, boxes: [out(17, { size: 8 }), { status: "open", orders: 1, size: 8, opened: 1 }], past: 40, cards: "expired", bothAddresses: true },
   "long-names": {
@@ -62,7 +63,8 @@ let shelf: Disc[] = [];
 async function main() {
   const url = new URL(process.env.DATABASE_URL ?? "postgres://missing");
   if (!["127.0.0.1", "localhost"].includes(url.hostname) || !/^\/choovie_[a-z]$/.test(url.pathname)) throw new Error("Only for a lane's own database on this machine.");
-  shelf = await db().select({ id: discs.id, slug: titles.slug, name: titles.name, format: discs.format }).from(discs).innerJoin(titles, eq(titles.id, discs.titleId)).where(eq(titles.comingSoon, false)).orderBy(titles.slug);
+  const found = await db().select({ id: discs.id, slug: titles.slug, name: titles.name, season: titles.seasonNumber, number: titles.discNumber, format: discs.format }).from(discs).innerJoin(titles, eq(titles.id, discs.titleId)).where(eq(titles.comingSoon, false)).orderBy(titles.slug);
+  shelf = found.map(({ season, number, ...disc }) => ({ ...disc, name: season ? `${disc.name}, Season ${season}, disc ${number ?? 1}` : disc.name }));
   // One disc per title, and mixed, so a box looks like a box.
   shelf = shelf.filter((disc, index) => shelf.findIndex((other) => other.slug === disc.slug) === index).sort((a, b) => a.slug.slice(2).localeCompare(b.slug.slice(2)));
   const emails = Object.keys(STATES).map((state) => `${state}@example.com`);

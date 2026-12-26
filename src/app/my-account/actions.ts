@@ -10,7 +10,7 @@ import { listAddresses, parseAddress, saveAddress } from "@/lib/account/addresse
 import { askForSingleOrder, reportDamagedDisc } from "@/lib/account/box-requests";
 import { changeEmail, changePassword, saveName, type DetailsResult } from "@/lib/account/details";
 import { getSessionMember } from "@/lib/account/member";
-import { cancelPlan, keepPlan, pausePlan, resumePlan, type PlanResult } from "@/lib/account/subscription";
+import { cancelPlan, keepPlan, pausePlan, payUnpaidMonth, resumePlan, type PlanResult } from "@/lib/account/subscription";
 import { emailError } from "@/lib/auth/identifiers";
 import { logIn } from "@/lib/auth/login";
 import { safeNextPath } from "@/lib/auth/next-path";
@@ -115,6 +115,10 @@ export async function keepPlanAction(): Promise<FormState> {
   return forMember(async (memberId) => planAnswer(await keepPlan(memberId)));
 }
 
+export async function payMonthAction(): Promise<FormState> {
+  return forMember(async (memberId) => planAnswer(await payUnpaidMonth(memberId)));
+}
+
 /* Addresses */
 
 export async function saveAddressAction(_before: FormState, form: FormData): Promise<FormState> {
@@ -167,7 +171,9 @@ export async function changeEmailAction(_before: FormState, form: FormData): Pro
   return forMember(async (memberId) => detailsAnswer(await changeEmail(memberId, { email: text(form, "email"), currentPassword: text(form, "currentPassword") }), "Email saved."));
 }
 export async function changePasswordAction(_before: FormState, form: FormData): Promise<FormState> {
-  return forMember(async (memberId) =>
-    detailsAnswer(await changePassword(memberId, { currentPassword: text(form, "currentPassword"), newPassword: text(form, "newPassword") }), "Password changed. Your other devices are logged out."),
-  );
+  if (!text(form, "currentPassword")) return badFields({ currentPassword: "Enter your current password." });
+  const state = await forMember(async (memberId) => detailsAnswer(await changePassword(memberId, { currentPassword: text(form, "currentPassword"), newPassword: text(form, "newPassword") }), ""));
+  if (state.status !== "done") return state;
+  // This session has a new cookie. A page drawn in the same request still reads the old one and looks logged out.
+  redirect("/my-account/account-details");
 }

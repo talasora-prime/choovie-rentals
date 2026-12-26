@@ -26,4 +26,5 @@ compose "$commit" run --rm -T tools scripts/migrate.mjs >/dev/null 2>&1 || die "
 compose "$commit" up -d --no-deps --wait --wait-timeout 90 app
 compose "$commit" run --rm -T tools scripts/index-search.mjs
 "$here/check.sh" "$commit"
+rm -f "$ROOT/catalog-loaded" # This database may hold an older catalog, so the next deploy loads it again.
 say "Restored. The database from before is $kept. When you are sure: compose.sh exec postgres dropdb -U choovie $kept"

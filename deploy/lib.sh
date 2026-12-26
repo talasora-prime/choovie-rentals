@@ -25,6 +25,9 @@ compose() {
 # start <commit>: true when the app of that release runs and answers.
 start() { compose "$1" up -d --no-deps --wait --wait-timeout 90 app && "$ROOT/releases/$1/deploy/check.sh" "$1"; }
 
+# One line that changes when the catalog files of that release change. catalog.sh keeps the line of what is loaded.
+catalog_mark() { cat "$ROOT/releases/$1/data/catalog/titles.json" "$ROOT/releases/$1/data/catalog/posters.json" | sha256sum | cut -c1-16; }
+
 database_container() {
   local id
   id=$(docker ps -q --filter label=com.docker.compose.project=choovie --filter label=com.docker.compose.service=postgres)

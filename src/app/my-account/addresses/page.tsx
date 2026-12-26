@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { ADDRESS_WORDS, AddressLines, CopyAddressForm } from "@/components/account/Addresses";
+import { ADDRESS_WORDS } from "@/components/account/address-words";
+import { AddressLines, CopyAddressForm } from "@/components/account/Addresses";
 import { accountMember } from "@/components/account/session";
 import { ButtonLink, Notice } from "@/components/ui";
 import { listAddresses, type AddressKind } from "@/lib/account/addresses";
