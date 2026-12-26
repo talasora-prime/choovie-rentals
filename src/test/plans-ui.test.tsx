@@ -38,6 +38,11 @@ describe("the three plans", () => {
     });
   });
 
+  it("marks the popular plan, and only that one", () => {
+    render(<PlanShelf discs={[]} current={null} discount={null} />);
+    expect(screen.getAllByText("Popular").map((mark) => mark.closest("li")!.dataset.plan)).toEqual(plans.filter((plan) => plan.popular).map((plan) => plan.slug));
+  });
+
   it("draws one spine for every disc", () => {
     const { container } = render(<PlanShelf discs={[]} current={null} discount={null} />);
     const spines = [...container.querySelectorAll("li")].map((row) => row.querySelectorAll(".pl-spines > span").length);
@@ -63,6 +68,11 @@ describe("the return rules and answers", () => {
   it("state the days of the rules", () => {
     const { container } = render(<><MonthSteps /><ReturnLabel /></>);
     for (const n of [RETURN_DAY, LABEL_FEE_DAY, PURCHASE_DAY]) expect(container).toHaveTextContent(`Day ${n}`);
+  });
+
+  it("help to choose, count TV discs and say when you pay", () => {
+    render(<PlanAnswers />);
+    for (const question of ["Which plan fits me?", "How do TV shows count?", "When do I pay?"]) expect(screen.getByRole("heading", { name: question })).toBeInTheDocument();
   });
 
   it("link to the full answers", () => {
