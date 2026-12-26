@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useToast } from "@/components/ui/Toast";
 
-export type QueueAnswer = { ok: true; ids: string[]; added?: boolean } | { ok: false; code: string; error: string };
+export type QueueAnswer = { ok: true; ids: string[]; /** For several discs: the ones that are new. */ added?: boolean | string[] } | { ok: false; code: string; error: string };
 type Snapshot = { ready: boolean; signedIn: boolean; ids: string[] };
 type QueueContextValue = Snapshot & {
   count: number;
@@ -12,13 +12,17 @@ type QueueContextValue = Snapshot & {
   add: (discId: string, place?: number) => Promise<QueueAnswer>;
   remove: (discId: string) => Promise<QueueAnswer>;
   move: (discId: string, place: number) => Promise<QueueAnswer>;
+  /** Another format of the same title takes this disc's place. */
+  swap: (discId: string, to: string) => Promise<QueueAnswer>;
+  addAll: (discIds: string[]) => Promise<QueueAnswer>;
+  removeAll: (discIds: string[]) => Promise<QueueAnswer>;
   refresh: () => Promise<void>;
 };
 
 const failed = { ok: false as const, code: "failed", error: "We couldn't save that. Check your connection and try again." };
 const start: Snapshot = { ready: false, signedIn: false, ids: [] };
 const QueueContext = createContext<QueueContextValue>({
-  ...start, count: 0, has: () => false, add: async () => failed, remove: async () => failed, move: async () => failed, refresh: async () => {},
+  ...start, count: 0, has: () => false, add: async () => failed, remove: async () => failed, move: async () => failed, swap: async () => failed, addAll: async () => failed, removeAll: async () => failed, refresh: async () => {},
 });
 
 /** Which discs are in the member's queue, and the changes to it. Works on every page. */
@@ -26,21 +30,23 @@ export const useQueue = () => useContext(QueueContext);
 
 const PENDING = "choovie-add-after-login";
 
-/** Remember the disc a visitor tapped, so it is in the queue after login. */
-export function addAfterLogin(discId: string, name: string): void {
+type Pending = { discIds: string[]; /** What to say when they are in the queue. */ text: string };
+
+/** Remember the discs a visitor tapped, so they are in the queue after login. */
+export function addAfterLogin(pending: Pending): void {
   try {
-    sessionStorage.setItem(PENDING, JSON.stringify({ discId, name }));
+    sessionStorage.setItem(PENDING, JSON.stringify(pending));
   } catch {
     // Storage is blocked: the visitor taps once more after login.
   }
 }
 
-function takePending(): { discId: string; name: string } | null {
+function takePending(): Pending | null {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(PENDING) ?? "null") as { discId?: unknown; name?: unknown } | null;
-    if (typeof saved?.discId !== "string" || typeof saved.name !== "string") return null;
+    const saved = JSON.parse(sessionStorage.getItem(PENDING) ?? "null") as { discIds?: unknown; text?: unknown } | null;
+    if (!Array.isArray(saved?.discIds) || typeof saved.text !== "string") return null;
     sessionStorage.removeItem(PENDING);
-    return { discId: saved.discId, name: saved.name };
+    return { discIds: saved.discIds, text: saved.text };
   } catch {
     return null;
   }
@@ -49,7 +55,7 @@ function takePending(): { discId: string; name: string } | null {
 async function call(method: "POST" | "PATCH" | "DELETE", body: object): Promise<QueueAnswer> {
   try {
     const response = await fetch("/api/queue", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    const result = (await response.json()) as { ids?: string[]; added?: boolean; code?: string; error?: string };
+    const result = (await response.json()) as { ids?: string[]; added?: boolean | string[]; code?: string; error?: string };
     if (response.ok && result.ids) return { ok: true, ids: result.ids, added: result.added };
     return { ok: false, code: result.code ?? "failed", error: result.error ?? failed.error };
   } catch {
@@ -79,12 +85,10 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       setState({ ready: true, signedIn: result.signedIn, ids: result.ids });
       const pending = result.signedIn ? takePending() : null;
       if (!pending) return;
-      const added = await change("POST", { discId: pending.discId });
-      if (!added.ok) return toast({ text: added.error, tone: "bad" });
-      toast({
-        text: `${pending.name} is in your queue`,
-        action: added.added ? { label: "Undo", run: () => void change("DELETE", { discId: pending.discId }) } : undefined,
-      });
+      const answer = await change("POST", { discIds: pending.discIds });
+      if (!answer.ok) return toast({ text: answer.error, tone: "bad" });
+      const discIds = Array.isArray(answer.added) ? answer.added : [];
+      toast({ text: pending.text, action: discIds.length > 0 ? { label: "Undo", run: () => void change("DELETE", { discIds }) } : undefined });
     } catch {
       // Offline: the buttons still work and say so when they can't save.
     }
@@ -106,6 +110,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       add: (discId, place) => change("POST", { discId, place }),
       remove: (discId) => change("DELETE", { discId }),
       move: (discId, place) => change("PATCH", { discId, place }),
+      swap: (discId, to) => change("PATCH", { discId, to }),
+      addAll: (discIds) => change("POST", { discIds }),
+      removeAll: (discIds) => change("DELETE", { discIds }),
       refresh,
     }),
     [state, change, refresh],

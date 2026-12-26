@@ -2,25 +2,27 @@
 
 import { Check, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Dialog } from "@/components/ui/Dialog";
-import { FormatMark } from "@/components/ui/FormatMark";
 import { useToast } from "@/components/ui/Toast";
 import { FORMAT_LABEL, type DiscFormat, type DiscOption, type TitleCard } from "@/lib/catalog/types";
 import { parseCatalogQuery } from "@/lib/catalog/url";
+import { likedFormat, likeFormat, playerNote } from "./format-memory";
 import { addAfterLogin, useQueue } from "./QueueProvider";
 import "./add-to-queue.css";
 
-/** The first format that is on the shelf now, in the order 4K, Blu-ray, 3D, DVD. All out: the first format. */
-export function bestDisc(discs: readonly DiscOption[]): DiscOption | null {
-  return discs.find((disc) => disc.available > 0) ?? discs[0] ?? null;
+// Few people open it, so it is not part of every page with posters.
+const FormatList = lazy(() => import("./FormatList"));
+
+/** The format they like, also when its copies are out. Else the first on the shelf, in the order 4K, Blu-ray, 3D, DVD. All out: the first format. */
+export function bestDisc(discs: readonly DiscOption[], liked: DiscFormat | null = null): DiscOption | null {
+  return discs.find((disc) => disc.format === liked) ?? discs.find((disc) => disc.available > 0) ?? discs[0] ?? null;
 }
 
 /** Somebody who filtered the list on DVD wants the DVD, so the filter in the address bar goes first. */
 function filteredDisc(discs: readonly DiscOption[]): DiscOption | null {
   const { formats } = parseCatalogQuery("all", { format: new URLSearchParams(window.location.search).get("format") ?? "" });
-  return bestDisc(discs.filter((disc) => formats.includes(disc.format)));
+  return bestDisc(discs.filter((disc) => formats.includes(disc.format)), likedFormat());
 }
 
 type Props = {
@@ -33,7 +35,10 @@ type Props = {
   primary?: boolean;
 };
 
-/** One tap adds the format the list is filtered on, or else the best format on the shelf. A second tap changes the format or takes the disc out again. */
+/**
+ * One tap adds a disc: in the format the list is filtered on, else the format chosen last, else the best one on the shelf.
+ * The message names it and offers the others. A second tap changes the format or takes the disc out again.
+ */
 export function AddToQueue({ title, look = "icon", format, primary = false }: Props) {
   const queue = useQueue();
   const toast = useToast();
@@ -41,24 +46,29 @@ export function AddToQueue({ title, look = "icon", format, primary = false }: Pr
   const [busy, setBusy] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const discs = format ? title.discs.filter((disc) => disc.format === format) : title.discs;
-  const best = bestDisc(discs);
-  if (!best) return null;
+  if (discs.length === 0) return null;
   const name = title.discLabel ? `${title.name}, ${title.discLabel}` : title.name;
   const queued = discs.filter((disc) => queue.has(disc.discId));
   const inQueue = queued.length > 0;
+
+  const stock = (disc: DiscOption) => (!title.comingSoon && disc.available === 0 ? ". All copies are out right now" : "");
+  const others = (disc: DiscOption) => title.discs.filter((other) => other !== disc && !queue.has(other.discId));
 
   async function add(disc: DiscOption) {
     setBusy(true);
     const result = await queue.add(disc.discId);
     setBusy(false);
     if (!result.ok && result.code === "signed_out") {
-      addAfterLogin(disc.discId, name);
+      addAfterLogin({ discIds: [disc.discId], text: `${name} on ${FORMAT_LABEL[disc.format]} is in your queue` });
       return router.push(`/my-account?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     }
     if (!result.ok) return toast({ text: result.error, tone: "bad" });
     if (result.added === false) return toast({ text: `${name} is already in your queue` });
-    const out = !title.comingSoon && disc.available === 0 ? ". All copies are out right now" : "";
-    toast({ text: `${name} on ${FORMAT_LABEL[disc.format]} is in your queue${out}`, action: { label: "Undo", run: () => void queue.remove(disc.discId) } });
+    toast({
+      text: `${name} on ${FORMAT_LABEL[disc.format]} is in your queue${stock(disc)}${playerNote(disc.format)}`,
+      choices: { label: "Change to", items: others(disc).map((other) => ({ label: FORMAT_LABEL[other.format], run: () => void swap(disc, other) })) },
+      action: { label: "Undo", run: () => void queue.remove(disc.discId) },
+    });
   }
 
   async function remove(disc: DiscOption) {
@@ -70,20 +80,20 @@ export function AddToQueue({ title, look = "icon", format, primary = false }: Pr
     toast({ text: `${name} is out of your queue`, action: { label: "Undo", run: () => void queue.add(disc.discId, place) } });
   }
 
-  /** The other format takes the same place in the queue. */
-  async function swap(from: DiscOption, to: DiscOption) {
-    const place = queue.ids.indexOf(from.discId);
+  /** The other format takes the same place in the queue, and is the one we use from now on. */
+  async function swap(from: DiscOption, to: DiscOption, liked: DiscFormat | null = to.format) {
+    const before = likedFormat();
     setChoosing(false);
     setBusy(true);
-    const result = await queue.add(to.discId, place);
-    if (result.ok) await queue.remove(from.discId);
+    const result = await queue.swap(from.discId, to.discId);
     setBusy(false);
     if (!result.ok) return toast({ text: result.error, tone: "bad" });
-    toast({ text: `${name} is now in your queue on ${FORMAT_LABEL[to.format]}`, action: { label: "Undo", run: () => void swap(to, from) } });
+    likeFormat(liked);
+    toast({ text: `${name} is now in your queue on ${FORMAT_LABEL[to.format]}${stock(to)}${playerNote(to.format)}`, action: { label: "Undo", run: () => void swap(to, from, before) } });
   }
 
   function press() {
-    if (!inQueue) return void add(filteredDisc(discs) ?? best!);
+    if (!inQueue) return void add(filteredDisc(discs) ?? bestDisc(discs, likedFormat())!);
     if (discs.length > 1) return setChoosing(true);
     void remove(queued[0]!);
   }
@@ -101,28 +111,20 @@ export function AddToQueue({ title, look = "icon", format, primary = false }: Pr
           <span className="sr-only">{inQueue ? (discs.length > 1 ? ". Change format or remove" : ". Tap to remove") : `: ${name}`}</span>
         </Button>
       )}
-      <Dialog
-        open={choosing}
-        onClose={() => setChoosing(false)}
-        title={`${name}: which format?`}
-        footer={<Button look="quiet" onClick={() => { setChoosing(false); void remove(queued[0]!); }}>Remove from queue</Button>}
-      >
-        <ul className="q-formats">
-          {discs.map((disc) => (
-            <li key={disc.discId}>
-              <span>
-                <FormatMark format={disc.format} label />
-                <small>{title.comingSoon ? "Coming soon" : disc.available > 0 ? "On the shelf" : "All copies are out"}</small>
-              </span>
-              {queue.has(disc.discId) ? (
-                <strong>In your queue</strong>
-              ) : (
-                <Button size="sm" aria-label={`Choose ${FORMAT_LABEL[disc.format]}`} onClick={() => void swap(queued[0]!, disc)}>Choose</Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </Dialog>
+      {choosing ? (
+        <Suspense fallback={null}>
+          <FormatList
+            open
+            onClose={() => setChoosing(false)}
+            name={name}
+            options={discs.map((disc) => ({ discId: disc.discId, format: disc.format, inStock: disc.available > 0 }))}
+            comingSoon={title.comingSoon}
+            isQueued={queue.has}
+            onPick={(option) => void swap(queued[0]!, discs.find((disc) => disc.discId === option.discId)!)}
+            onRemove={() => { setChoosing(false); void remove(queued[0]!); }}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }

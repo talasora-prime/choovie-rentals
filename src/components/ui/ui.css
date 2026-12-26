@@ -177,6 +177,10 @@
   .ui-toast { display: flex; align-items: center; gap: 8px; max-width: 520px; padding: 6px 8px 6px 20px; min-height: 54px; border-radius: 8px; background: #f4f2fb; color: #14102c; font-weight: 560; line-height: 1.3; box-shadow: 0 14px 40px #000c; pointer-events: auto; }
   .ui-toast > span { padding-block: 6px; padding-right: 12px; }
   .ui-toast-bad { background: #ffd9d9; color: #4a0a12; }
+  .ui-toast:has(.ui-toast-choices) { flex-wrap: wrap; justify-content: flex-end; }
+  .ui-toast:has(.ui-toast-choices) > span { flex: 1 1 100%; }
+  .ui-toast-choices { display: flex; flex-wrap: wrap; align-items: center; margin-right: auto; padding-left: 0; }
+  .ui-toast-choices small { padding-right: 2px; font-size: 15px; color: #57516f; }
   .ui-toast button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 5px; background: transparent; color: inherit; font-weight: 740; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
   .ui-toast button:focus-visible { outline-color: #14102c; }
   .ui-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 16px 20px; border-radius: 8px; background: var(--color-raised); }

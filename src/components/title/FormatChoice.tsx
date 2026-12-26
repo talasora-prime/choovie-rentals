@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { AddToQueue, bestDisc } from "@/components/queue/AddToQueue";
+import { likeFormat, useLikedFormat } from "@/components/queue/format-memory";
 import { fullName } from "@/components/site/format";
 import { FormatMark } from "@/components/ui/FormatMark";
 import { Spine } from "@/components/ui/Shelf";
@@ -11,10 +12,10 @@ type Choice = { title: TitleCard; format: DiscFormat; pick: (format: DiscFormat)
 const Context = createContext<Choice | null>(null);
 const useChoice = () => useContext(Context)!;
 
-/** The format chosen on a title page: the case shows it on its spine, the button queues it. */
+/** The format chosen on a title page: the case shows it on its spine, the button queues it. It starts with the one chosen last, here or elsewhere. */
 export function FormatChoice({ title, children }: { title: TitleCard; children: ReactNode }) {
-  const [format, pick] = useState<DiscFormat>(bestDisc(title.discs)?.format ?? "Blu-Ray");
-  return <Context.Provider value={{ title, format, pick }}>{children}</Context.Provider>;
+  const format = bestDisc(title.discs, useLikedFormat())?.format ?? "Blu-Ray";
+  return <Context.Provider value={{ title, format, pick: likeFormat }}>{children}</Context.Provider>;
 }
 
 export function ChosenSpine() {
