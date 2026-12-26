@@ -1,5 +1,5 @@
 // What the staff pages read about boxes. Changes are in src/lib/rentals/fulfilment.ts.
-import { and, asc, count, countDistinct, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, boxes, discCopies, discIssues, emailOutbox, fees, jobRuns, rentalOrderLines, rentalOrders, subscriptions, users } from "@/db/schema";
 import { now, shopDay } from "@/lib/clock";
@@ -236,3 +236,9 @@ export async function readBox(number: number, at: Date = now()): Promise<BoxDeta
 }
 
 export const boxNumberOf = async (id: string) => (isId(id) ? ((await db().select({ number: boxes.number }).from(boxes).where(eq(boxes.id, id)))[0]?.number ?? null) : null);
+
+/** The box to work on after this one, in the order of the list. */
+export async function nextBox(view: "ready" | "packed", after: string, at: Date = now()): Promise<number | null> {
+  const [row] = await db().select({ number: boxes.number }).from(boxes).where(and(WHERE[view](at), ne(boxes.id, after))).orderBy(...ORDER[view]).limit(1);
+  return row?.number ?? null;
+}
