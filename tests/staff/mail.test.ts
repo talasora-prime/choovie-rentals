@@ -41,6 +41,7 @@ const DATA: Record<EmailKind, Record<string, unknown>> = {
   subscription_started: { planName: "Cinematic Gold", amountCents: 3999, periodEnd: "2027-03-01T12:00:00.000Z" },
   subscription_changed: { planName: "Cinematic Gold", amountCents: 4999, periodEnd: "2027-03-01T12:00:00.000Z" },
   subscription_ending: { planName: "Cinematic Gold", amountCents: 4999, periodEnd: "2027-03-01T12:00:00.000Z" },
+  payment_failed: { planName: "Cinematic Gold", amountCents: 4999, due: "2027-03-01T12:00:00.000Z", reason: "Your card was declined. Check the details or use another card.", nextTry: "2027-03-02" },
   order_waiting: { boxNumber: 12, orderId: "x", discs },
   order_preparing: { boxNumber: 12, orderId: "x", discs },
   single_declined: { boxNumber: 12, reason: "The box leaves tomorrow <b>anyway</b>" },
@@ -76,6 +77,12 @@ test("every kind has a subject, plain text and safe HTML, and says nothing the r
     }
     assert.doesNotMatch(mail.html, /<b>&<\/b>|<script/, kind);
   }
+});
+
+test("the failed payment email leads to the card and to paying now", () => {
+  const { text } = renderEmail("payment_failed", DATA.payment_failed);
+  assert.match(text, /Change your card: https:\/\/choovie\.example\/my-account\/payment-methods\/add\//);
+  assert.match(text, /Pay now: https:\/\/choovie\.example\/my-account\/subscriptions\//);
 });
 
 test("missing values never break an email", () => {

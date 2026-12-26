@@ -88,6 +88,7 @@ export const ENTRIES: Entry[] = [
   { route: "/movie-que", path: "/movie-que", as: "month-used", state: "no orders left" },
   { route: "/movie-que", path: "/movie-que", as: "ready-1", state: "move sheet open", act: press(/^Move .*number 2 of/) },
   { route: "/movie-que", path: "/movie-que", as: "infinite", state: "message with Undo", act: toast },
+  { route: "/movie-que", path: "/movie-que", as: "ready-1", state: "format dialog open", act: async (page) => { await press(/Change format of/)(page); await page.getByRole("dialog").getByRole("button", { name: /^Choose/ }).first().waitFor(); } },
   { route: "/cart", path: "/cart", as: "no-plan", state: "empty" },
   { route: "/cart", path: "/cart", as: "filling", state: "part of an order", act: async (page) => {
     const fill = main(page).getByRole("button", { name: /^Add \d+ from your queue$/ });
@@ -114,6 +115,7 @@ export const ENTRIES: Entry[] = [
   { route: "/my-account/subscriptions", path: "/my-account/subscriptions", as: "no-plan", state: "no plan" },
   { route: "/my-account/subscriptions", path: "/my-account/subscriptions", as: "waiting" },
   { route: "/my-account/subscriptions", path: "/my-account/subscriptions", as: "waiting", state: "cancel dialog open", act: press("Cancel plan") },
+  { route: "/my-account/subscriptions", path: "/my-account/subscriptions", as: "waiting", state: "pause dialog with an order that waits", act: press("Pause plan") },
   { route: "/my-account/subscriptions", path: "/my-account/subscriptions", as: "paused-over", state: "paused", act: press("Resume plan") },
   { route: "/my-account/subscriptions", path: "/my-account/subscriptions", as: "long-names", state: "payments and fees" },
   { route: "/my-account/addresses", path: "/my-account/addresses", as: "no-plan", state: "empty" },

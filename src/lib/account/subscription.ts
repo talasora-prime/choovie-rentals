@@ -7,6 +7,7 @@ import { now } from "@/lib/clock";
 import { queueEmail } from "@/lib/outbox";
 import { gatewayName, NO_ANSWER, NoAnswer, payFor, type Charge, type Refused } from "@/lib/payments";
 import { UNAVAILABLE } from "@/lib/payments/mode";
+import { refuseTypedCard, tryToKeepCard } from "@/lib/payments/cards";
 import { checkDiscount, firstMonthCents, redeemDiscount } from "@/lib/payments/discounts";
 import { planBySlug, type Plan } from "@/lib/plans";
 import { lockMember } from "@/lib/rentals/lock";
@@ -24,8 +25,8 @@ export type PlanResult =
 /** Thrown inside a transaction to undo it. The message is for the member. */
 export class PlanError extends Error {}
 
-/** Start a plan. The browser sends a plan name and perhaps a code; every amount comes from here. */
-export async function startPlan(memberId: string, planSlug: unknown, code: string | null): Promise<PlanResult> {
+/** Start a plan. The browser sends a plan name and perhaps a code; every amount comes from here. `token`: a card typed in for this payment. */
+export async function startPlan(memberId: string, planSlug: unknown, code: string | null, token: string | null = null): Promise<PlanResult> {
   const plan = planBySlug(planSlug);
   if (!plan) return no("Choose one of the three plans.");
   return attempt(async () => {
@@ -41,19 +42,19 @@ export async function startPlan(memberId: string, planSlug: unknown, code: strin
       description: `${plan.name}, first month`,
       idempotencyKey: `plan:start:${memberId}:${plansBefore!.n}:${plan.slug}:${amountCents}`,
       details: { action: "start", plan: plan.slug, code: checked?.discount.code ?? "" },
-    }, `${plan.name} is active.`);
+    }, `${plan.name} is active.`, token);
   });
 }
 
 /** The full new price now. A new month starts, and orders count from this moment. */
-export async function changePlan(memberId: string, planSlug: unknown): Promise<PlanResult> {
+export async function changePlan(memberId: string, planSlug: unknown, token: string | null = null): Promise<PlanResult> {
   const plan = planBySlug(planSlug);
   if (!plan) return no("Choose one of the three plans.");
   return attempt(async () => {
     const live = await livePlan(db(), memberId);
     if (!live) return no("You have no plan right now.");
     if (live.plan.slug === plan.slug) return yes(`You are on ${plan.name}.`);
-    return payForPlan(newMonth(memberId, live, plan, `Change to ${plan.name}`), `You are on ${plan.name} now. Your new month started today.`);
+    return payForPlan(newMonth(memberId, live, plan, `Change to ${plan.name}`), `You are on ${plan.name} now. Your new month started today.`, token);
   });
 }
 
@@ -124,7 +125,7 @@ function newMonth(memberId: string, live: LiveSubscription, plan: Plan, descript
 
 const periodKey = (live: LiveSubscription) => live.periodStart?.toISOString() ?? "first";
 
-async function payForPlan(charge: PlanCharge, done: string): Promise<PlanResult> {
+async function payForPlan(charge: PlanCharge, done: string, token: string | null = null): Promise<PlanResult> {
   if (gatewayName() === "off") return { ok: false, error: UNAVAILABLE, reason: "no_answer" }; // Also no free month.
   const { finishOtherPlanPayments } = await import("@/lib/payments/open");
   if (await finishOtherPlanPayments(charge.memberId, charge.idempotencyKey)) {
@@ -140,8 +141,12 @@ async function payForPlan(charge: PlanCharge, done: string): Promise<PlanResult>
     });
     return yes(done);
   }
-  const result = await payFor({ ...charge, purpose: "subscription" }, apply, { present: true });
-  return result.ok ? yes(done) : result;
+  const refused = token === null ? null : await refuseTypedCard(memberId, token);
+  if (refused) return no(refused);
+  const result = await payFor({ ...charge, purpose: "subscription" }, apply, { present: true, token });
+  if (!result.ok) return result;
+  await tryToKeepCard(memberId, result.reference);
+  return yes(done);
 }
 
 /** What a plan payment buys. Runs in the payment's transaction, now or when an interrupted payment is finished later. */

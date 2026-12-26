@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CardList, isExpired } from "@/components/account/Cards";
 import { Overview } from "@/components/account/Overview";
@@ -65,6 +65,31 @@ describe("plan", () => {
     expect(pause).toHaveTextContent("still go back by their return date");
     fireEvent.click(within(pause).getByRole("button", { name: "Don't pause" }));
     expect(opened("Cancel plan")).toHaveTextContent("Your plan ends March 26, 2027. You can use it until then, and you won't be charged again. There is no refund for this month.");
+  });
+
+  it("says in both dialogs what happens to an order 1 that waits, and asks for it alone from there", async () => {
+    const first = rentals({ boxes: [box({ orders: 1 })], used: 1 });
+    const { unmount } = plan(first);
+    const pause = opened("Pause plan");
+    expect(pause).toHaveTextContent(/Order 1 in box 12 hasn't shipped yet.*order 1 waits here until you resume/);
+    fireEvent.click(within(pause).getByRole("button", { name: "Don't pause" }));
+    const cancel = opened("Cancel plan");
+    expect(cancel).toHaveTextContent("Place order 2 before March 26, 2027. After that you can't.");
+    action.mockClear();
+    fireEvent.click(within(cancel).getByRole("button", { name: "Ask us to ship order 1 alone" }));
+    const answer = await within(cancel).findByText("You asked us to ship order 1. We'll email you.");
+    await waitFor(() => expect(answer).toHaveFocus());
+    expect(Object.fromEntries((action.mock.calls as unknown as [unknown, FormData][])[0]![1])).toEqual({ boxId: "box-1" });
+    expect(cancel, "asking doesn't cancel").toHaveProperty("open", true);
+    expect(within(cancel).getByRole("button", { name: "Cancel plan" })).toBeInTheDocument();
+    unmount();
+
+    const words = (state: RentalState, more = {}) => { const page = plan(state, more); const text = opened("Cancel plan").textContent; page.unmount(); return text; };
+    expect(words(rentals({ boxes: [box({ orders: 1 })], used: 2 }))).toContain("you have no orders left this month");
+    expect(words(rentals({ boxes: [box({ orders: 1 })], used: 1, status: "paused" }))).toContain("Resume your plan and place order 2 before March 26, 2027");
+    expect(words(first, { monthOver: true })).toContain("Your plan ends today, so you can't place order 2 anymore.");
+    expect(words(rentals({ boxes: [{ ...box({ orders: 1 }), singleRequestedAt: TODAY }], used: 1 }))).toMatch(/You asked us to ship order 1/);
+    expect(words(rentals({ boxes: [box({ orders: 2 })], used: 2 })), "both orders are in").not.toContain("Order 1 in box");
   });
 
   it("names the price when resuming starts a new month, and says so when it is free", () => {

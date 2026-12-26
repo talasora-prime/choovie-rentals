@@ -7,16 +7,22 @@ import { Notice } from "@/components/ui";
 import { saveCardAction, startCardSetupAction } from "@/lib/payments/card-actions";
 import { browserStripe, type Outcome } from "./stripe-browser";
 
-export type CardFieldsHandle = { /** Check the card with the bank and save it to the account. Nothing is charged. */ save(): Promise<Outcome> };
+export type CardFieldsHandle = {
+  /** Check the card with the bank and save it to the account. Nothing is charged. */
+  save(): Promise<Outcome>;
+  /** For a payment with this card: what the server needs to charge and keep it, in one confirmation at the bank. Only with `amountCents`. */
+  token(): Promise<{ ok: true; token: string } | { ok: false; error: string }>;
+};
 
 const DECLINED = "Your card was declined. Check the details or use another card.";
+const NOT_READ = "We couldn't read that card. Check your connection and try again.";
 const NOT_SAVED = { ok: false as const, error: "We couldn't save that card. Check your connection and try again." };
 
 /**
- * Stripe's card fields, without a button. Your own button calls `ref.current.save()`.
+ * Stripe's card fields, without a button. Your own button calls `ref.current.save()`, or `token()` when `amountCents` is paid with it.
  * Render it only when payments are connected (gatewayName() is "stripe").
  */
-export function CardFields({ ref, onReady }: { ref: Ref<CardFieldsHandle>; onReady?: (ready: boolean) => void }) {
+export function CardFields({ ref, amountCents = 0, onReady }: { ref: Ref<CardFieldsHandle>; amountCents?: number; onReady?: (ready: boolean) => void }) {
   const [stripe, setStripe] = useState<Stripe | null | "failed">(null);
   useEffect(() => {
     let here = true;
@@ -30,8 +36,9 @@ export function CardFields({ ref, onReady }: { ref: Ref<CardFieldsHandle>; onRea
 
   if (stripe === "failed") return <Notice tone="bad">The card form didn&apos;t load. Check your connection and reload this page.</Notice>;
   if (!stripe) return <CardSkeleton />;
+  const use = amountCents > 0 ? { mode: "payment" as const, amount: amountCents, setupFutureUsage: "off_session" as const } : { mode: "setup" as const };
   return (
-    <Elements stripe={stripe} options={{ mode: "setup", currency: "usd", allowedPaymentMethodTypes: ["card"], appearance: readAppearance(), loader: "never" }}>
+    <Elements key={use.mode} stripe={stripe} options={{ ...use, currency: "usd", allowedPaymentMethodTypes: ["card"], appearance: readAppearance(), loader: "never" }}>
       <Fields ref={ref} onReady={onReady} />
     </Elements>
   );
@@ -62,6 +69,13 @@ function Fields({ ref, onReady }: { ref: Ref<CardFieldsHandle>; onReady?: (ready
       const confirmed = await stripe.confirmSetup({ elements, clientSecret: setup.clientSecret, redirect: "if_required", confirmParams: { return_url: window.location.href } });
       if (confirmed.error) return { ok: false, error: confirmed.error.code === "card_declined" ? DECLINED : (confirmed.error.message ?? NOT_SAVED.error) };
       return saveCardAction(confirmed.setupIntent.id).catch(() => NOT_SAVED);
+    },
+    async token() {
+      if (!stripe || !elements) return NOT_SAVED;
+      const checked = await elements.submit();
+      if (checked.error) return { ok: false, error: checked.error.message ?? "Check the card details." };
+      const made = await stripe.createConfirmationToken({ elements });
+      return made.error ? { ok: false, error: made.error.message ?? NOT_READ } : { ok: true, token: made.confirmationToken.id };
     },
   }));
 

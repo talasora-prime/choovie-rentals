@@ -6,20 +6,20 @@ import type { AddressRecord } from "@/lib/account/addresses";
 import type { CheckoutInput, CheckoutResult } from "@/lib/checkout/service";
 import type { DiscView } from "@/lib/queue/disc-view";
 
-const { router, card, bank } = vi.hoisted(() => ({ router: { replace: vi.fn() }, card: { save: vi.fn() }, bank: { confirm: vi.fn() } }));
+const { router, card, bank } = vi.hoisted(() => ({ router: { replace: vi.fn() }, card: { token: vi.fn() }, bank: { confirm: vi.fn() } }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => router }));
 vi.mock("@/components/commerce/CardFields", () => ({
   CardFields: ({ ref }: { ref: Ref<unknown> }) => {
-    useImperativeHandle(ref, () => ({ save: card.save }));
+    useImperativeHandle(ref, () => ({ token: card.token }));
     return <p>Card fields</p>;
   },
 }));
 // The real payWithBank, with a bank that answers at once.
 vi.mock("@/components/commerce/stripe-browser", () => ({
-  async payWithBank(send: () => Promise<CheckoutResult>) {
-    const first = await send();
+  async payWithBank(send: (token: string | null) => Promise<CheckoutResult>, token: string | null = null) {
+    const first = await send(token);
     if (first.ok || !first.clientSecret) return first;
-    return (await bank.confirm(first.clientSecret)) ? send() : { ok: false, error: "Your bank didn't confirm this payment." };
+    return (await bank.confirm(first.clientSecret)) ? send(null) : { ok: false, error: "Your bank didn't confirm this payment." };
   },
 }));
 
@@ -98,7 +98,7 @@ describe("checkout", () => {
 
   it("a declined card: the message, another card, and the same key again", async () => {
     place.mockResolvedValueOnce({ ok: false, error: "Your card was declined.", code: "declined" });
-    card.save.mockResolvedValue({ ok: true });
+    card.token.mockResolvedValue({ ok: true, token: "ctoken_1" });
     show();
     fireEvent.click(screen.getByRole("radio", { name: /Priority Mail/ }));
     submit();
@@ -107,12 +107,13 @@ describe("checkout", () => {
     expect(screen.getByText("Card fields")).toBeTruthy();
     submit();
     await waitFor(() => expect(router.replace).toHaveBeenCalled());
-    expect(card.save).toHaveBeenCalledOnce();
+    expect(card.token).toHaveBeenCalledOnce();
+    expect(place.mock.calls.map(([input]) => input.cardToken)).toEqual([null, "ctoken_1"]);
     expect(place.mock.calls.map(([input]) => input.key)).toEqual(["key-1", "key-1"]);
   });
 
-  it("no card yet: a card that can't be saved stops the order", async () => {
-    card.save.mockResolvedValue({ ok: false, error: "Your card number is incomplete." });
+  it("no card yet: a card that can't be read stops the order", async () => {
+    card.token.mockResolvedValue({ ok: false, error: "Your card number is incomplete." });
     show({ payment: { card: null } });
     fireEvent.click(screen.getByRole("radio", { name: /Priority Mail/ }));
     submit();

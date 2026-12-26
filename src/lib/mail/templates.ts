@@ -88,6 +88,21 @@ export const TEMPLATES: Record<EmailKind, (data: Data) => Letter> = {
     ],
   }),
 
+  payment_failed: (data) => ({
+    subject: "Your monthly payment didn't go through",
+    blocks: [
+      `We couldn't charge your card for your plan ${text(data.planName)}. ${text(data.reason)}`.trim(),
+      { facts: [["Amount", money(data.amountCents)], ["Was due", day(data.due)], ["Next try", data.nextTry ? day(data.nextTry) : "None. Please pay it yourself"]] },
+      data.nextTry
+        ? "We try the card on your account again on that day. If you add another card before then, we charge that one."
+        : "This was our last try. We won't charge this month again on our own. Add another card if you need to, then pay in My Account.",
+      "New orders wait until the month is paid. You keep your Movie Queue. The return dates of discs you have at home stay the same.",
+      { button: "Change your card", path: "/my-account/payment-methods/add/" },
+      { button: "Pay now", path: "/my-account/subscriptions/" },
+      ASK,
+    ],
+  }),
+
   order_waiting: (data) => ({
     subject: "Your discs are waiting for the second order",
     blocks: [

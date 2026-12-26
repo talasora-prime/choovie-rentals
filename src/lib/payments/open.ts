@@ -7,6 +7,7 @@ import { applyPaidPlan, PlanError } from "@/lib/account/subscription";
 import { audit } from "@/lib/audit";
 import { now } from "@/lib/clock";
 import { lockMember } from "@/lib/rentals/lock";
+import { tryToKeepCard } from "./cards";
 import { ask, checkAmount, refundedKey } from "./index";
 
 type PaymentRow = typeof payments.$inferSelect;
@@ -17,7 +18,13 @@ export type Finished = "applied" | "refunded" | "dropped";
  * Money that was not taken can't be taken later. Safe to repeat, and safe beside a member who pays right now: both hold
  * the member lock, and whoever comes second finds the payment closed.
  */
-export async function finishPayment({ id, memberId }: Pick<PaymentRow, "id" | "memberId">): Promise<Finished> {
+export async function finishPayment(row: Pick<PaymentRow, "id" | "memberId" | "reference">): Promise<Finished> {
+  const finished = await settle(row);
+  if (finished === "applied") await tryToKeepCard(row.memberId, row.reference);
+  return finished;
+}
+
+async function settle({ id, memberId }: Pick<PaymentRow, "id" | "memberId">): Promise<Finished> {
   return db().transaction(async (tx) => {
     await lockMember(tx, memberId);
     const [row] = await tx.select().from(payments).where(and(eq(payments.id, id), eq(payments.status, "started"))).for("update");

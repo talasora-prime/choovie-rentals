@@ -48,6 +48,12 @@ fallback. `GET /api/search?s=` returns `{ items: TitleCard[], total }`.
 `readRentalState(memberId)` in `state.ts` gives pages everything: plan, orders used and left, live boxes with discs, `next` (where the next order goes, or
 why it waits, with a sentence to show) and `shippingPaused`.
 
+### Queue and format
+
+`/api/queue`: POST `{discId}` (or `{slug, format}`, or `{discIds}`: all or none, answers `added`), PATCH `{discId, place}` moves and `{discId, to}` changes the
+format in the same place, DELETE `{discId}` or `{discIds}`. The format a member chose last is in the cookie `choovie-format` (`formatFromCookie`), written in the
+browser and read there after hydration (`useLikedFormat`), so public pages stay the same for everybody. A list filtered on a format wins over it.
+
 ## Return rules (D, once a day, safe to repeat)
 
 `returnView(box, at)` gives the stage. Day 16: `return_reminder`. Day 22 (after the return date): `return_overdue`. Day 28 without a scan: fee `label` $7.00.
@@ -59,6 +65,9 @@ but that has not arrived by day 60 is listed for staff to decide and not charged
 
 `chargeMember({memberId, purpose, amountCents, description, idempotencyKey})` for renewals and fees. `gatewayName()` comes from `PAYMENTS_MODE`:
 `"stripe"` with a test key, `"preview"` records a payment and moves no money, `"off"` when the settings are wrong: nothing can be paid or started.
+A card that is typed for a payment is a Stripe confirmation token: `payFor(..., { present: true, token })` pays with it, and `keepUsedCard` puts it on the
+account when it paid. So the bank asks once. The page does this; `payment_intent.succeeded` and the daily job do it when the page went away.
+Only Payment methods and a free first month save a card without a payment. Typed cards count toward the limit in `allowCardTry`.
 Live Stripe keys are always refused. Rental lines are always $0.00.
 Discount codes are checked on the server only, and wrong guesses are limited (`checkTypedCode`); `/20off` uses code `20OFF`; one use per member.
 
@@ -73,6 +82,7 @@ Dedupe keys: `<kind>:<box or order id>`; for fees `<kind>:<fee id>`.
 | `welcome` | `name` |
 | `password_reset` | `outboxId` only. Never the link |
 | `subscription_started`, `subscription_changed`, `subscription_ending` | `planName`, `amountCents`, `periodEnd` |
+| `payment_failed` | `planName`, `amountCents`, `due`, `reason`, `nextTry` (a day, null after the last try). Dedupe key `payment_failed:<payment id>`: one for each refused try of the daily job |
 | `order_waiting`, `order_preparing` | `boxNumber`, `orderId`, `discs: [{name, format}]` |
 | `box_shipped` | `boxNumber`, `trackingNumber`, `service`, `discs`, `hasWindow` |
 | `return_reminder`, `return_overdue` | `boxNumber`, `dueDay` |

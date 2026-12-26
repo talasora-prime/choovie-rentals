@@ -13,6 +13,7 @@ import { addToCart, CartError, fillFromQueue, moveBackToQueue, readCart, startOr
 import { placeOrder, readPlacedOrder, type CheckoutInput } from "../../src/lib/checkout/service";
 import { addToQueue, queuedIds } from "../../src/lib/queue/queue";
 import { readRentalState } from "../../src/lib/rentals/state";
+import { listCards } from "../../src/lib/payments/cards";
 import { finishOpenPayments } from "../../src/lib/payments/open";
 import { discsOnShelf } from "../../src/lib/queue/suggest";
 import { finishDatabase, migrateLoginDatabase } from "../auth/db";
@@ -119,6 +120,25 @@ test("Priority Mail is charged once per box, and a declined card places nothing"
   assert.ok((await placeOrder(member(ada), input(await fillCart(ada), { service: "priority" }))).ok);
   assert.deepEqual(cards.taken, [4999, 499]);
   assert.deepEqual((await listPayments(ada)).map((payment) => payment.amountCents).sort(), [499, 4999]);
+});
+
+test("Priority Mail with a typed card: paid and kept in one step, and a wrong token places nothing", async () => {
+  const cards = useFakeCards();
+  const ada = await addMember();
+  await startPlan(ada, "cinematic-gold", null);
+  const discs = await fullOrder();
+  await startOrder(ada, discs);
+  const order = input(discs, { service: "priority" });
+  const refused = await placeOrder(member(ada), { ...order, cardToken: "pm_1" });
+  assert.ok(!refused.ok && refused.code === "declined");
+  cards.mood = "confirm";
+  const asked = await placeOrder(member(ada), { ...order, cardToken: "ctoken_1" });
+  assert.ok(!asked.ok && asked.clientSecret);
+  assert.equal((await listCards(ada)).length, 0);
+  cards.confirm((await paymentsOf(ada)).find((payment) => payment.purpose === "shipping")!.reference!);
+  assert.ok((await placeOrder(member(ada), order)).ok);
+  assert.deepEqual((await listCards(ada)).map((card) => card.last4), ["3155"]);
+  assert.deepEqual(cards.taken, [4999, 499]);
 });
 
 test("Priority Mail with a bank that asks: the order comes after the yes", async () => {

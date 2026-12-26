@@ -39,6 +39,8 @@
 
   /* Forms */
   .acc-form { display: grid; gap: 20px; width: 100%; max-width: 460px; }
+  .acc-before { margin-bottom: 20px; }
+  .acc-before .acc-form { gap: 12px; margin-top: 10px; }
   .acc-form-wide { max-width: 560px; }
   .acc-pair { display: grid; gap: 20px; }
   @media (min-width: 520px) { .acc-pair { grid-template-columns: 3fr 2fr; align-items: start; } }

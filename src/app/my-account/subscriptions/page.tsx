@@ -12,11 +12,11 @@ import { now } from "@/lib/clock";
 import { gatewayName } from "@/lib/payments";
 import { readRentalState } from "@/lib/rentals/state";
 import { pageMeta } from "@/lib/seo";
-import { cancelPlanAction, keepPlanAction, pausePlanAction, payMonthAction, resumePlanAction } from "../actions";
+import { cancelPlanAction, keepPlanAction, pausePlanAction, payMonthAction, resumePlanAction, shipSingleAction } from "../actions";
 
 export const metadata: Metadata = pageMeta({ title: "Your plan", path: "/my-account/subscriptions", personal: true });
 
-const actions = { pause: pausePlanAction, resume: resumePlanAction, cancel: cancelPlanAction, keep: keepPlanAction };
+const actions = { pause: pausePlanAction, resume: resumePlanAction, cancel: cancelPlanAction, keep: keepPlanAction, shipSingle: shipSingleAction };
 
 export default async function Page() {
   const member = await accountMember("/my-account/subscriptions");

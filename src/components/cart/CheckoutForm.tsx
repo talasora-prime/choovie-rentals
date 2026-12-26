@@ -69,10 +69,11 @@ export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email
       setErrors(fields);
       setBusy(false);
     };
+    let token: string | null = null;
     if (needsCard && newCard) {
-      const saved = await card.current?.save();
-      if (!saved?.ok) return refuse({ text: saved?.error ?? "The card form is still loading. Try again in a moment.", code: "card" });
-      setNewCard(false);
+      const typed = await card.current?.token();
+      if (!typed?.ok) return refuse({ text: typed?.error ?? "The card form is still loading. Try again in a moment.", code: "card" });
+      token = typed.token;
     }
     const input: CheckoutInput = {
       key,
@@ -83,7 +84,7 @@ export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email
       notes: String(typed.get("notes") ?? ""),
       termsAccepted: typed.get("terms") === "on",
     };
-    const answer: CheckoutResult = await payWithBank(() => place(input).catch(() => NO_ANSWER));
+    const answer: CheckoutResult = await payWithBank((cardToken) => place({ ...input, cardToken }).catch(() => NO_ANSWER), token);
     if (answer.ok) return router.replace(`/checkout/placed/${answer.orderId}`);
     if (answer.code === "no_card") setNewCard(true);
     refuse({ text: answer.error, code: answer.code }, answer.errors);
@@ -128,7 +129,7 @@ export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email
           {needsCard ? (
             <fieldset disabled={busy}>
               <legend className="ui-h2">Card for Priority Mail</legend>
-              {newCard ? <CardFields ref={card} /> : <p>We charge {dollars(cents)} to {payment.card ? `your ${brand(payment.card.brand)} ending in ${payment.card.last4}` : "the card you just saved"}.</p>}
+              {newCard ? <CardFields ref={card} amountCents={cents} /> : <p>We charge {dollars(cents)} to {payment.card ? `your ${brand(payment.card.brand)} ending in ${payment.card.last4}` : "your card"}.</p>}
               {newCard && !payment.card ? null : <Button look="quiet" size="sm" onClick={() => setNewCard(!newCard)}>{newCard ? "Use my saved card" : "Use another card"}</Button>}
             </fieldset>
           ) : null}

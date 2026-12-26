@@ -28,6 +28,7 @@ export const EMAIL_KINDS = [
   "subscription_started",
   "subscription_changed",
   "subscription_ending",
+  "payment_failed",
   "order_preparing",
   "order_waiting",
   "single_declined",

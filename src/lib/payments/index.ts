@@ -45,16 +45,27 @@ export type CardAnswer =
   | { state: "declined"; error: string }
   | { state: "confirm"; clientSecret: string };
 
+/** A card as Stripe knows it. `customer`: who it belongs to there, null when nobody. */
+export type StripeCard = { method: string; customer: string | null; brand: string; last4: string; expMonth: number; expYear: number };
+
 /** What we need from a card company. The real one is in stripe-charge.ts, tests bring their own. */
 export type CardGateway = {
-  /** Prepare a payment without taking money. Null when the member has no card. `closed`: the last payment of this key, cancelled or refunded. */
-  open(charge: Charge, closed: string | null): Promise<string | null>;
+  /**
+   * Prepare a payment without taking money. `closed`: the last payment of this key, cancelled or refunded.
+   * Null when the member has no card, unless they typed one: `newCard`.
+   */
+  open(charge: Charge, closed: string | null, newCard: boolean): Promise<string | null>;
   read(reference: string): Promise<CardAnswer>;
-  /** Charge the default card. `present`: the member is looking at the page and can confirm with their bank. */
-  pay(reference: string, charge: Charge, options: { present: boolean; reader: DbOrTx }): Promise<CardAnswer>;
+  /** Charge the card behind `token`, or else the default card. `present`: the member is looking at the page and can confirm with their bank. */
+  pay(reference: string, charge: Charge, options: PayOptions & { reader: DbOrTx }): Promise<CardAnswer>;
+  /** The card that was typed in for this payment, once it is paid. Null when it was paid with a saved card. */
+  usedCard(reference: string): Promise<StripeCard | null>;
   cancel(reference: string): Promise<void>;
   refund(reference: string): Promise<void>;
 };
+
+/** `token`: a card the member just typed, from Stripe's form in the browser. It pays, and one confirmation at the bank is enough to keep it. */
+export type PayOptions = { present: boolean; token: string | null };
 
 export const NO_CARD = "There is no card on your account. Add one under Payment methods.";
 export const NO_ANSWER = "The payment service didn't answer. Try again in a minute. You won't pay twice.";
@@ -79,6 +90,7 @@ export function setStripeCharger(charger: StripeCharger | null): void {
       const answer = await charger(charge);
       return answer.ok ? { state: "paid", amountCents: charge.amountCents, details: {} } : { state: "declined", error: answer.error ?? "The payment failed." };
     },
+    usedCard: async () => null,
     cancel: async () => {},
     refund: async () => {},
   };
@@ -110,7 +122,7 @@ export class NoAnswer extends Error {}
  * `change` runs under the member lock before the card is charged and may throw to refuse. `paid` tells it that the
  * money was already taken in an earlier try.
  */
-export async function payFor<T>(charge: Charge, change: (tx: Tx, paid: boolean) => Promise<T>, options: { present?: boolean } = {}): Promise<PaidResult<T>> {
+export async function payFor<T>(charge: Charge, change: (tx: Tx, paid: boolean) => Promise<T>, options: Partial<PayOptions> = {}): Promise<PaidResult<T>> {
   if (!Number.isInteger(charge.amountCents) || charge.amountCents <= 0) return refuse(null, "not_valid", "The amount is not valid.");
   const gateway = gatewayName();
   // Not a declined card: jobs try again another day, and nobody loses a plan over it.
@@ -120,7 +132,7 @@ export async function payFor<T>(charge: Charge, change: (tx: Tx, paid: boolean) 
   // The daily job or another tab may close the payment while we wait for our turn. Then the next try opens a new one.
   for (let tries = 0; tries < 3; tries += 1) {
     try {
-      return await payOnce(charge, change, options.present ?? false);
+      return await payOnce(charge, change, { present: options.present ?? false, token: options.token ?? null });
     } catch (error) {
       if (error instanceof NoAnswer) break;
       if (!(error instanceof PaymentClosed)) throw error;
@@ -129,8 +141,8 @@ export async function payFor<T>(charge: Charge, change: (tx: Tx, paid: boolean) 
   return refuse(null, "no_answer", NO_ANSWER);
 }
 
-async function payOnce<T>(charge: Charge, change: (tx: Tx, paid: boolean) => Promise<T>, present: boolean): Promise<PaidResult<T>> {
-  const { id, reference, paid } = await openPayment(charge);
+async function payOnce<T>(charge: Charge, change: (tx: Tx, paid: boolean) => Promise<T>, options: PayOptions): Promise<PaidResult<T>> {
+  const { id, reference, paid } = await openPayment(charge, options.token !== null);
   if (!reference) return refuse(id, "no_card", NO_CARD);
   try {
     return await db().transaction(async (tx): Promise<PaidResult<T>> => {
@@ -140,7 +152,7 @@ async function payOnce<T>(charge: Charge, change: (tx: Tx, paid: boolean) => Pro
       if (row?.status !== "started" || row.reference !== reference) throw new PaymentClosed();
       const value = await change(tx, paid);
       if (!paid) {
-        const answer = await ask((cards) => cards.pay(reference, charge, { present, reader: tx }));
+        const answer = await ask((cards) => cards.pay(reference, charge, { ...options, reader: tx }));
         if (answer.state !== "paid") throw new NotPaid(answer);
         checkAmount(answer.amountCents, charge.amountCents, charge.idempotencyKey);
       }
@@ -158,7 +170,7 @@ async function payOnce<T>(charge: Charge, change: (tx: Tx, paid: boolean) => Pro
 type Opened = { id: string; reference: string | null; paid: boolean };
 
 /** Save the payment as started, and find out what became of an earlier try. */
-async function openPayment(charge: Charge): Promise<Opened> {
+async function openPayment(charge: Charge, newCard: boolean): Promise<Opened> {
   const { details: _details, ...values } = charge;
   await db()
     .insert(payments)
@@ -179,7 +191,7 @@ async function openPayment(charge: Charge): Promise<Opened> {
     if (seen.state !== "cancelled" && seen.state !== "refunded") return { id: row.id, reference: row.reference, paid: false };
     closed = row.reference;
   }
-  const reference = await ask((cards) => cards.open(charge, closed));
+  const reference = await ask((cards) => cards.open(charge, closed, newCard));
   if (reference) await db().update(payments).set({ reference }).where(and(eq(payments.id, row.id), eq(payments.status, "started")));
   else await markFailed(row.id);
   return { id: row.id, reference, paid: false };

@@ -14,6 +14,8 @@ type Props = {
   title: string;
   /** What happens and when, before anything is confirmed. */
   children: ReactNode;
+  /** Above the form, for something with its own button. */
+  before?: ReactNode;
   action: FormAction;
   /** Values the form sends along, such as the box. */
   values?: Record<string, string>;
@@ -23,7 +25,7 @@ type Props = {
 };
 
 /** A change that is confirmed first. When it is done the dialog closes and a message says what changed. */
-export function ActionDialog({ label, look, size, title, children, close = "Not now", ...form }: Props) {
+export function ActionDialog({ label, look, size, title, children, before, close = "Not now", ...form }: Props) {
   const [open, setOpen] = useState(false);
   const done = useRef(false);
   // The change often takes its own button away. The focus then goes to the page's heading, where the new state is.
@@ -32,6 +34,7 @@ export function ActionDialog({ label, look, size, title, children, close = "Not 
     <>
       <Button look={look} size={size} onClick={() => setOpen(true)}>{label}</Button>
       <Dialog open={open} onClose={() => setOpen(false)} title={title}>
+        {before ? <div className="acc-before">{before}</div> : null}
         <ConfirmForm {...form} close={close} onClose={() => setOpen(false)} onDone={() => { done.current = true; }}>{children}</ConfirmForm>
       </Dialog>
     </>

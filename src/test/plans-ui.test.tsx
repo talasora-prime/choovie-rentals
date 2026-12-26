@@ -126,7 +126,7 @@ describe("the pay button", () => {
   it("sends one payment for a double click, then goes on without a way back to it", async () => {
     let finish!: (answer: { ok: true; message: string }) => void;
     const pay = vi.fn(() => new Promise<{ ok: true; message: string }>((done) => { finish = done; }));
-    render(<PayForm {...props} pay={pay} />);
+    render(<PayForm amountCents={3999} {...props} pay={pay} />);
     const form = screen.getByRole("button", { name: props.label }).closest("form")!;
     fireEvent.submit(form);
     fireEvent.submit(form);
@@ -137,14 +137,14 @@ describe("the pay button", () => {
   });
 
   it("has no button while payments are off", () => {
-    render(<PayForm {...props} gateway="off" pay={vi.fn()} />);
+    render(<PayForm amountCents={3999} {...props} gateway="off" pay={vi.fn()} />);
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByText("Payments are not available right now")).toBeInTheDocument();
   });
 
   it("says why it failed and lets you try again", async () => {
     const pay = vi.fn().mockResolvedValueOnce({ ok: false, error: "Your card was declined.", reason: "declined" }).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ ok: true, message: "" });
-    render(<PayForm {...props} pay={pay} />);
+    render(<PayForm amountCents={3999} {...props} pay={pay} />);
     const press = () => fireEvent.click(screen.getByRole("button", { name: props.label }));
     press();
     expect(await screen.findByText("Your card was declined.")).toBeInTheDocument();
@@ -155,14 +155,14 @@ describe("the pay button", () => {
   });
 
   it("loads the new amount when the price on the page is out of date", async () => {
-    render(<PayForm {...props} pay={vi.fn().mockResolvedValue({ ok: false, error: "The price changed.", reload: true })} />);
+    render(<PayForm amountCents={3999} {...props} pay={vi.fn().mockResolvedValue({ ok: false, error: "The price changed.", reload: true })} />);
     fireEvent.click(screen.getByRole("button"));
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
   });
 
   it("offers the saved card first", () => {
     const card = { id: "c", brand: "visa", last4: "4242", expMonth: 4, expYear: 2030 } as never;
-    render(<PayForm {...props} gateway="stripe" card={card} pay={vi.fn()} />);
+    render(<PayForm amountCents={3999} {...props} gateway="stripe" card={card} pay={vi.fn()} />);
     expect(screen.getByText("Visa ending in 4242")).toBeInTheDocument();
     expect(screen.getByText("Expires 04/30")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Use another card" })).toBeEnabled();
