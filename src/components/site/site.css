@@ -37,6 +37,7 @@
     .site-logo img { width: 164px; }
   }
   @media (max-width: 899px) { .site-nav, .site-account { display: none; } }
+  @media (min-width: 900px) and (max-width: 1023px) { .site-head[data-staff] .site-nav a { padding-inline: 7px; } .site-head[data-staff] .site-nav a[aria-current]::after { inset-inline: 7px; } .site-head[data-staff] .site-tool { min-width: 42px; padding-inline: 8px; } }
   @media (min-width: 1300px) {
     .site-search { flex: 0 1 230px; min-width: 116px; margin-right: 8px; justify-content: flex-start; border: 1.5px solid var(--color-line); color: var(--color-soft); }
     .site-search:hover { border-color: var(--color-edge); background: transparent; }

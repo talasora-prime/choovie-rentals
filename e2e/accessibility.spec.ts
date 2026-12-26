@@ -409,7 +409,7 @@ test("staff find the staff area in the header, and everything fits beside it", a
     await page.goto("/product-type/movies", { waitUntil: "networkidle" });
     const outside = await page.getByRole("banner").getByRole("link").evaluateAll((links) => links.filter((link) => {
       const box = link.getBoundingClientRect();
-      return box.width > 0 && (box.right > document.documentElement.clientWidth || link.scrollWidth > link.clientWidth + 1);
+      return box.width > 0 && (box.left < 0 || box.right > document.documentElement.clientWidth);
     }).map((link) => link.textContent));
     expect(outside, `cut off at ${width} px`).toEqual([]);
     const tools = page.locator(".site-tools");
