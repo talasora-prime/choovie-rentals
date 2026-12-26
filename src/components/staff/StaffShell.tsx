@@ -47,7 +47,7 @@ export function StaffShell({ staff, side: remembered, work: first, children }: {
   latest.current = toggle;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "b" || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.repeat) return;
+      if (event.key?.toLowerCase() !== "b" || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.repeat) return;
       // Some barcode scanners send Ctrl+B before each code.
       if (event.target instanceof Element && event.target.closest(".st-scan")) return;
       if (matchMedia("(max-width: 900px)").matches || document.querySelector("dialog[open]")) return;
