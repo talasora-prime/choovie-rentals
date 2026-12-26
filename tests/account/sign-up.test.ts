@@ -1,8 +1,9 @@
 // The sign-up on /subscribe: what the page shows is what the server charges.
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
-import { payAndChange, payAndStart } from "../../src/app/subscribe/actions";
-import { quotePlan, readPlanOf } from "../../src/app/subscribe/read";
+import { payAndChange } from "../../src/app/subscribe/actions";
+import { payFirstMonth } from "../../src/app/subscribe/pay";
+import { quotePlan as quoteFor, readPlanOf } from "../../src/app/subscribe/read";
 import { quoteLines } from "../../src/components/plans/Summary";
 import { longDate, startHref } from "../../src/components/plans/words";
 import { setSessionMemberForTests } from "../../src/lib/account/member";
@@ -13,6 +14,8 @@ import { finishDatabase, migrateLoginDatabase } from "../auth/db";
 import { useFakeCards, usePreviewGateway } from "../support/fake-cards";
 import { addCode, addMember, emptyShop, paymentsOf, plansOf } from "../support/shop";
 
+const quotePlan = (one: Parameters<typeof quoteFor>[0], code: string | null, memberId: string | null) => quoteFor(one, code, memberId, new Headers());
+const payAndStart = (slug: string, code: string | null, cents: number) => payFirstMonth(new Headers(), slug, code, cents);
 const plan = (slug: string) => planBySlug(slug)!;
 const price = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const paid = async (memberId: string) => (await paymentsOf(memberId)).filter((row) => row.status === "succeeded").map((row) => row.amountCents);

@@ -17,6 +17,7 @@ import { runSentence, runState } from "../../src/lib/staff/job-words";
 import { memberNotes, pausedForReturns } from "../../src/lib/staff/members";
 import { listMembers, readMember } from "../../src/lib/staff/people";
 import { audits, boxFor, disc, emptyEverything, finish, migrateTestDatabase, person, subscribe } from "./fixtures";
+import { usePreviewGateway } from "../support/fake-cards";
 
 registerHooks({ load: (url, context, next) => (url.endsWith(".css") ? { format: "module", source: "export default {}", shortCircuit: true } : next(url, context)) });
 
@@ -133,14 +134,8 @@ test("the daily job by hand: only an admin, the preview counts what is due, the 
   assert.equal((await db().select().from(jobRuns)).length, 0);
   assert.match(await html("jobs"), /Only an admin/);
   setStaffSessionForTests(admin.id);
-  // Without Stripe keys money goes to the built-in gateway, which moves none.
-  const key = process.env.STRIPE_SECRET_KEY;
-  delete process.env.STRIPE_SECRET_KEY;
-  try {
-    await runDailyAction();
-  } finally {
-    if (key !== undefined) process.env.STRIPE_SECRET_KEY = key;
-  }
+  usePreviewGateway(); // Moves no money.
+  await runDailyAction();
   const [run] = await db().select().from(jobRuns);
   assert.ok(run!.finishedAt);
   assert.match(runSentence(run!), /1 plan renewed/);

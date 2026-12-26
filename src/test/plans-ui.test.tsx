@@ -126,6 +126,12 @@ describe("the pay button", () => {
     expect(router.replace).toHaveBeenCalledExactlyOnceWith("/subscribe/welcome");
   });
 
+  it("has no button while payments are off", () => {
+    render(<PayForm {...props} gateway="off" pay={vi.fn()} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText("Payments are not available right now")).toBeInTheDocument();
+  });
+
   it("says why it failed and lets you try again", async () => {
     const pay = vi.fn().mockResolvedValueOnce({ ok: false, error: "Your card was declined.", reason: "declined" }).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ ok: true, message: "" });
     render(<PayForm {...props} pay={pay} />);

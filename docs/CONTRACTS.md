@@ -57,9 +57,10 @@ but that has not arrived by day 60 is listed for staff to decide and not charged
 
 ## Money
 
-`chargeMember({memberId, purpose, amountCents, description, idempotencyKey})` for renewals and fees. `gatewayName()` is `"preview"` without Stripe test keys:
-it records a payment and moves no money, and checkout says so in one line. Live Stripe keys are always refused. Rental lines are always $0.00.
-Discount codes are checked on the server only; `/20off` uses code `20OFF`; one use per member.
+`chargeMember({memberId, purpose, amountCents, description, idempotencyKey})` for renewals and fees. `gatewayName()` comes from `PAYMENTS_MODE`:
+`"stripe"` with a test key, `"preview"` records a payment and moves no money, `"off"` when the settings are wrong: nothing can be paid or started.
+Live Stripe keys are always refused. Rental lines are always $0.00.
+Discount codes are checked on the server only, and wrong guesses are limited (`checkTypedCode`); `/20off` uses code `20OFF`; one use per member.
 
 ## Email
 

@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db, type DbOrTx, type Tx } from "@/db";
 import { discountCodes, discountRedemptions } from "@/db/schema";
+import { tryCode } from "@/lib/auth/limits";
 import { now } from "@/lib/clock";
 import type { Plan } from "@/lib/plans";
 import { cleanText } from "@/lib/text";
@@ -31,6 +32,11 @@ export async function checkDiscount(input: string, memberId: string | null, read
     if (used) return { ok: false, error: "You already used that code. It works once for each member." };
   }
   return { ok: true, discount: { id: row.id, code: row.code, percentOff: row.percentOff } };
+}
+
+/** The same for a code somebody typed or put in the address: too many wrong ones, and every code is refused for a while. */
+export async function checkTypedCode(input: string, memberId: string | null, headers: Headers): Promise<DiscountCheck> {
+  return (await tryCode(memberId, headers, () => checkDiscount(input, memberId))) ?? { ok: false, error: "Too many codes tried. Wait 15 minutes, or go on without a code." };
 }
 
 /** Count the use. False when this member had used it, or when the last use went to someone else a moment ago. */

@@ -230,6 +230,7 @@ test("a card company that can't be reached is not a declined card: nothing stays
 
 test("the simple stand-in for other lanes answers yes and no", async () => {
   usePreviewGateway();
+  process.env.PAYMENTS_MODE = "stripe";
   process.env.STRIPE_SECRET_KEY = "sk_test_notarealkey0000";
   const ada = await addMember();
   setStripeCharger(async () => ({ ok: false, reference: null, error: "No" }));
@@ -241,6 +242,7 @@ test("the simple stand-in for other lanes answers yes and no", async () => {
 
 test("live keys count as no keys", async () => {
   const { stripe, stripeBrowserKey, stripeTestConfigured } = await import("../../src/lib/stripe");
+  process.env.PAYMENTS_MODE = "stripe";
   for (const key of ["sk_live_abcdefghijklmnop", "rk_live_abcdefghijklmnop", "sk_test_", "pk_test_abcdefghijklmnop", ""]) {
     process.env.STRIPE_SECRET_KEY = key;
     assert.equal(stripeTestConfigured(), false, key);

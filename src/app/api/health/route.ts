@@ -1,7 +1,9 @@
 // GET /api/health: is this release working? Used by Docker, deploy/deploy.sh and the outside check.
 // Without the database nothing works: 503. Without search the catalog falls back to the database: 200 and "degraded".
+// "payments": "off" means the settings are wrong. The start-up log says what is wrong, this public address does not.
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
+import { paymentsState } from "@/lib/payments/mode";
 
 export const dynamic = "force-dynamic";
 
@@ -33,9 +35,10 @@ async function searchWorks(): Promise<State> {
 
 export async function GET() {
   const [database, search] = await Promise.all([works(async () => db().execute(sql`select 1`)), searchWorks()]);
-  const status = database === "down" ? "down" : search === "down" ? "degraded" : "ok";
+  const payments = paymentsState().mode;
+  const status = database === "down" ? "down" : search === "down" || payments === "off" ? "degraded" : "ok";
   return Response.json(
-    { status, database, search, commit: process.env.APP_COMMIT || "development" },
+    { status, database, search, payments, commit: process.env.APP_COMMIT || "development" },
     { status: status === "down" ? 503 : 200, headers: { "Cache-Control": "no-store" } },
   );
 }
