@@ -1,5 +1,5 @@
-// The three monthly plans of docs/WORKFLOW.md. Shipping is included both ways. Stripe prices are looked up or created
-// from these numbers (src/lib/payments/stripe-prices.ts), so this file is the only place that knows a price.
+// The three monthly plans of docs/WORKFLOW.md. Shipping is included both ways. The only place that knows a price:
+// every charge is made from these numbers, Stripe keeps no price list.
 
 export type Plan = {
   slug: "cinematic-gold" | "masterpiece" | "infinite";

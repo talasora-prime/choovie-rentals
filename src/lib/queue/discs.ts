@@ -4,29 +4,9 @@ import { discCopies, discs, titles } from "@/db/schema";
 import { cleanText } from "@/lib/text";
 import type { DiscFormat } from "@/lib/catalog/types";
 import { shopDay } from "@/lib/clock";
+import type { DiscState, DiscView } from "./disc-view";
 
-/** ready: a copy is on the shelf. out: all copies are out. soon: not released yet. gone: no longer offered. */
-export type DiscState = "ready" | "out" | "soon" | "gone";
-
-/** One disc as the queue, cart and checkout show it. Safe to send to the browser. */
-export type DiscView = {
-  discId: string;
-  slug: string;
-  name: string;
-  /** "Season 2, disc 1" for TV, else null. */
-  discLabel: string | null;
-  format: DiscFormat;
-  posterKey: string | null;
-  posterColor: string | null;
-  state: DiscState;
-  /** YYYY-MM-DD, only for discs that are not released yet. */
-  releaseDay: string | null;
-};
-
-/** The name on an order, in an email and for screen readers: a TV disc needs its season and number. */
-export function discName(disc: Pick<DiscView, "name" | "discLabel">): string {
-  return disc.discLabel ? `${disc.name}, ${disc.discLabel}` : disc.name;
-}
+export { discName, type DiscState, type DiscView } from "./disc-view";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const isUuid = (value: unknown): value is string => typeof value === "string" && uuidPattern.test(value);

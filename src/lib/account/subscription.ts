@@ -14,7 +14,7 @@ import type { EmailKind } from "@/lib/rentals/types";
 import { monthIsOver, nextMonth } from "./period";
 import { applyRenewal, findUnpaidMonth } from "./renewal";
 
-export { nextMonth };
+export { monthIsOver, nextMonth };
 
 export type PlanResult =
   | { ok: true; message: string }
