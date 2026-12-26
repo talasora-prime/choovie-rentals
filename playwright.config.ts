@@ -37,6 +37,6 @@ export default defineConfig({
         command: `${process.env.E2E_NO_BUILD ? "" : "npm run build && "}exec sh e2e/server.sh`,
         url: `http://127.0.0.1:${port}/api/health`,
         timeout: 180_000,
-        env: { PORT: String(port), APP_URL: `http://127.0.0.1:${port}`, AUTH_URL: `http://127.0.0.1:${port}` },
+        env: { PORT: String(port), APP_URL: `http://127.0.0.1:${port}`, AUTH_URL: `http://127.0.0.1:${port}`, AUTH_TRUST_HOST: "true" },
       },
 });

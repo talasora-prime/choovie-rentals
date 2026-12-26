@@ -26,6 +26,19 @@ test("old addresses need one redirect at most", async ({ request }) => {
   }
 });
 
+test("redirects behind the proxy stay on the public address", async ({ request, baseURL }) => {
+  const outside = Boolean(process.env.E2E_BASE_URL);
+  const site = outside ? new URL(baseURL!).origin : "https://choovie.talasoraprime.com";
+  // What Caddy sends. Against a live address the real proxy does this.
+  const headers = outside ? undefined : { host: "choovie.talasoraprime.com", "x-forwarded-host": "choovie.talasoraprime.com", "x-forwarded-proto": "https" };
+  for (const path of ["/faq/", "/shop/", "/cart", "/checkout", "/my-account/orders", "/api/auth/signin"]) {
+    const response = await request.get(path, { headers, maxRedirects: 0 });
+    expect(response.status(), path).toBeGreaterThanOrEqual(300);
+    // A plain path, or our own full address. Never http, localhost or 0.0.0.0.
+    expect(response.headers().location, path).toMatch(new RegExp(`^(/(?!/)|${site.replaceAll(".", "\\.")}/)`));
+  }
+});
+
 test("security headers and robots", async ({ request }) => {
   const [first, second] = await Promise.all([request.get("/"), request.get("/")]);
   const headers = first.headers();
