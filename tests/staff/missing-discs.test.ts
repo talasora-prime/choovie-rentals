@@ -109,6 +109,23 @@ test("1 of 12 discs still out, day by day: 16 reminder, 21 quiet, 22 overdue, 28
   assert.equal((await readBox(box.id)).status, "closed");
 });
 
+test("a whole box on its way back is under Coming back, not under Discs missing, and leaves it with the first check-in", async () => {
+  const { staff, box, checkIn, eleven } = await fullBox();
+  at(10);
+  assert.ok((await returnScanned(staff, { boxId: box.id })).ok);
+  const lists = async () => {
+    const [count, today] = [await countBoxes(), await readToday()];
+    assert.deepEqual([today.returning, today.missing], [count.returning, count.missing]);
+    return [(await listBoxes("returning", "", 1)).rows.map((row) => row.number), (await listBoxes("missing", "", 1)).rows.map((row) => row.number)];
+  };
+  assert.deepEqual(await lists(), [[box.number], []]);
+  at(60);
+  assert.equal((await readToday()).lostReturns, 1);
+  at(11);
+  await checkIn(eleven);
+  assert.deepEqual(await lists(), [[], [box.number]]);
+});
+
 test("Today names the missing discs and their codes until the last one is back", async () => {
   const { member, box, last, checkIn, eleven } = await fullBox();
   at(10);

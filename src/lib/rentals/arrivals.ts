@@ -19,8 +19,11 @@ const arrivalOf = (box: string) => {
 
 export const lastArrival: SQL<Date | null> = arrivalOf("boxes").mapWith(boxes.returnScannedAt) as SQL<Date | null>;
 
-/** Some discs of the box are back, others are not, and USPS has not scanned a second package since. The same answer as returnView, but in SQL. */
-export const partlyBack = (box = "boxes"): SQL => sql`(${sql.raw(box)}.status = 'returning' and ${sql.raw(box)}.return_scanned_at <= ${arrivalOf(box)})`;
+/**
+ * Some discs of the box are back, others are not, and USPS has not scanned a second package since. The same answer as returnView, but in SQL.
+ * Always true or false: with no disc back the times can't be compared, and `not` of that unknown would hide the box from every list.
+ */
+export const partlyBack = (box = "boxes"): SQL => sql`(${sql.raw(box)}.status = 'returning' and coalesce(${sql.raw(box)}.return_scanned_at <= ${arrivalOf(box)}, false))`;
 
 /** The return of a box that is locked in this transaction. */
 export async function returnsOf(tx: Pick<Tx, "select">, box: Box, at: Date): Promise<ReturnView & { lastArrivalAt: Date | null }> {
