@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { lazy, Suspense, useEffect, useState, type MouseEvent } from "react";
+import { useQueue } from "@/components/queue/QueueProvider";
 import { MenuIcon, QueueIcon, SearchIcon } from "./icons";
 import { isCurrent, mainNav, QUEUE, SEARCH } from "./nav";
 
@@ -65,7 +66,10 @@ export function SearchButton() {
   );
 }
 
-export function QueueLink({ count }: { count: number }) {
+/** `known` is the count from the server, until the browser has its own. */
+export function QueueLink({ known }: { known: number }) {
+  const queue = useQueue();
+  const count = queue.ready ? queue.count : known;
   return (
     <Link href={QUEUE} prefetch={false} className="site-tool site-queue" aria-label={count ? `Movie Queue, ${count} ${count === 1 ? "disc" : "discs"}` : "Movie Queue"}>
       <QueueIcon /><span>Movie Queue</span>{count ? <b className="site-count">{count}</b> : null}

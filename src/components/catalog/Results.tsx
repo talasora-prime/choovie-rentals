@@ -33,7 +33,7 @@ export function TitleList({ titles }: { titles: TitleCard[] }) {
               {title.synopsis ? <p className="cat-synopsis">{title.synopsis}</p> : null}
               {note ? <p className={title.comingSoon ? "cat-date" : "cat-out"}>{note}</p> : null}
             </div>
-            <QueueSlot title={title} look="text" />
+            <QueueSlot title={title} look="button" />
           </li>
         );
       })}
@@ -75,7 +75,7 @@ export function SeasonSet({ season, discs, priority }: { season: string; discs: 
       </div>
       <div className="season-text">
         <h2>{first.name}</h2>
-        <p>{[season, first.year, first.rating].filter(Boolean).join(", ")}</p>
+        <p>{[season, first.year].filter(Boolean).join(", ")}</p>
         <ul>
           {discs.map((disc) => {
             const note = stockNote(disc);

@@ -37,6 +37,16 @@
   .ui-disc:not(.ui-disc-front) .ui-spine { border-radius: 3px; }
   .ui-disc .ui-poster { height: 100%; border-radius: 0 4px 4px 0; }
   .ui-disc a:focus-visible { outline-offset: -3px; }
+  /* The case turns: its front opens from the spine, over the neighbours, so nothing moves. Not loaded until then, never on touch. */
+  .ui-peek { display: none; }
+  @media (hover: hover) and (pointer: fine) {
+    .ui-disc { position: relative; }
+    .ui-disc:hover, .ui-disc:has(a:focus-visible) { z-index: 2; }
+    .ui-disc a:hover .ui-peek, .ui-disc a:focus-visible .ui-peek { display: block; position: absolute; inset: 0 auto 0 100%; height: 100%; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 0 4px 4px 0; box-shadow: 18px 10px 40px #000c; transform-origin: left; animation: ui-turn var(--motion-slow) var(--ease-out); }
+    .ui-peek img { width: 100%; height: 100%; object-fit: cover; }
+  }
+  @keyframes ui-turn { from { transform: perspective(900px) rotateY(72deg); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .ui-disc .ui-peek { animation: none !important; } }
   .ui-ledge { height: 15px; background: linear-gradient(#332c66, #0f0a2c); box-shadow: 0 26px 40px #000; }
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     .ui-disc a:hover { transform: translateY(-8px); }
@@ -53,7 +63,14 @@
   .ui-card-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 7px; font-size: 15px; color: var(--color-muted); }
   .ui-card-facts > span:last-child:not(.ui-format) { margin-left: 4px; }
   .ui-card-note { margin-top: 5px; font-size: 15px; line-height: 1.35; color: var(--color-warn); }
-  .ui-card-action { position: absolute; z-index: 1; top: 8px; right: 8px; }
+  .ui-card-soon { color: var(--color-soft); }
+  .ui-card-action { position: absolute; z-index: 1; top: 3px; right: 3px; }
+  /* A 44px target with a smaller mark, so the poster stays the picture. */
+  .ui-card-action > button { position: relative; isolation: isolate; background: none !important; }
+  .ui-card-action > button::before { content: ""; position: absolute; z-index: -1; inset: 5px; border-radius: 50%; background: #0b0828d9; transition: background-color var(--motion-fast); }
+  .ui-card-action > button[data-queued]::before { background: var(--color-gold); }
+  .ui-card-action > button svg { width: 20px; height: 20px; }
+  @media (hover: hover) { .ui-card-action > button:not([data-queued]):hover::before { background: #fff; } }
   .ui-card .ui-poster { transition: filter var(--motion-base) var(--ease-out); }
   @media (hover: hover) { .ui-card:hover .ui-poster { filter: brightness(1.12); } }
   @media (max-width: 480px) { .ui-grid { grid-template-columns: 1fr 1fr; gap: 26px 14px; } }
@@ -117,7 +134,13 @@
   .ui-select select { appearance: none; padding-right: 40px; cursor: pointer; }
   .ui-select option { background: var(--color-panel); color: #fff; }
   .ui-choice { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
-  .ui-choice input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--color-gold); }
+  .ui-choice input { appearance: none; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--color-edge); border-radius: 4px; background: transparent; cursor: pointer; }
+  .ui-choice input[type="radio"] { border-radius: 50%; }
+  .ui-choice input:checked { border-color: var(--color-gold); background: var(--color-gold); }
+  .ui-choice input:checked::after { content: ""; width: 5px; height: 11px; margin-top: -3px; border: solid var(--color-ink); border-width: 0 2.5px 2.5px 0; rotate: 42deg; }
+  .ui-choice input[type="radio"]:checked::after { width: 8px; height: 8px; margin: 0; border: 0; border-radius: 50%; background: var(--color-ink); }
+  @media (hover: hover) { .ui-choice:hover input:not(:checked) { border-color: #fff; } }
+  @media (forced-colors: active) { .ui-choice input { appearance: auto; } }
   .ui-choice-note { margin-left: auto; color: var(--color-muted); font-variant-numeric: tabular-nums; }
 
   /* Dialog and sheet */
@@ -128,6 +151,7 @@
   .ui-dialog-body > header h2 { font: 700 28px/1.05 var(--ff-title), sans-serif; }
   .ui-dialog-content { flex: 1; overflow-y: auto; padding: 8px 22px 22px; overscroll-behavior: contain; }
   .ui-dialog-body > footer { display: flex; flex-wrap: wrap; gap: 12px; padding: 14px 22px; border-top: 1px solid var(--color-line); }
+  .ui-dialog-wide { width: min(1040px, calc(100vw - 24px)); }
   .ui-dialog-sheet { width: min(420px, 100vw); height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; border-width: 0 0 0 1px; border-radius: 0; }
   @media (max-width: 800px) {
     .ui-dialog-sheet { width: 100vw; max-width: 100vw; height: auto; max-height: 88dvh; margin: auto 0 0; border-width: 1px 0 0; border-radius: 14px 14px 0 0; }

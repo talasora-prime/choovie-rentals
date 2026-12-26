@@ -46,10 +46,10 @@ export function Browser({ path, title, noun, query: shown, view, total, facets, 
       <form id="catalog" action={path} method="get" hidden>{view === "list" ? <input type="hidden" name="view" value="list" /> : null}{query.q ? <input type="hidden" name="s" value={query.q} /> : null}</form>
       <noscript><style>{".cat-side{display:block!important}.cat-more{display:block!important}.cat-open,.cat-find{display:none!important}"}</style></noscript>
 
-      <header className="cat-head">
+      <div className="cat-head">
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
         <p role="status" className="cat-count">{count}</p>
-      </header>
+      </div>
 
       <div className="cat-bar">
         <a href="#filters" data-stay className="ui-btn ui-btn-secondary ui-btn-sm cat-open" aria-haspopup="dialog" onClick={(event) => { event.preventDefault(); setSheet(true); }}>

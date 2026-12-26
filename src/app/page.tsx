@@ -1,0 +1,19 @@
+import { ComingSoonList, Decades, Hero, HowItWorks, NewOn4k, Plans, Returns, ShowSets } from "@/components/home/sections";
+import { readHome } from "@/components/home/data";
+import "@/components/home/home.css";
+
+export default async function Home() {
+  const home = await readHome();
+  return (
+    <>
+      <Hero titles={home.hero} />
+      <HowItWorks discs={home.box} />
+      <NewOn4k titles={home.uhd} />
+      <Decades decades={home.decades} />
+      <ShowSets sets={home.sets} />
+      <ComingSoonList titles={home.soon} />
+      <Plans discs={home.hero} />
+      <Returns />
+    </>
+  );
+}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { DiscFormat, TitleCard } from "@/lib/catalog/types";
 import { formatTone } from "./FormatMark";
 import { FORMAT_MARK } from "@/lib/catalog/types";
+import { posterUrl } from "@/lib/media";
 import { Poster } from "./Poster";
 
 /** The side of a disc case: format on top, title running down, in a colour taken from the poster. */
@@ -27,7 +28,7 @@ export function DiscCase({ title, format, sizes, priority }: { title: Pick<Title
 }
 
 /**
- * Discs standing on a shelf. Those in `faceOut` (slugs) show their front, the others only their spine.
+ * Discs standing on a shelf. Those in `faceOut` (slugs) show their front, the others only their spine and turn to you when pointed at.
  * It scrolls sideways when it is wider than the screen. The first `priority` fronts load at once.
  */
 export function Shelf({ titles, faceOut, label, priority = 0 }: { titles: TitleCard[]; faceOut: ReadonlySet<string>; label: string; priority?: number }) {
@@ -40,11 +41,13 @@ export function Shelf({ titles, faceOut, label, priority = 0 }: { titles: TitleC
           if (front) fronts += 1;
           return (
             <li key={title.slug} className={front ? "ui-disc ui-disc-front" : "ui-disc"}>
-              <Link href={`/product/${title.slug}`} aria-label={title.discLabel ? `${title.name}, ${title.discLabel}` : title.name}>
+              <Link href={`/product/${title.slug}`} prefetch={false} aria-label={title.discLabel ? `${title.name}, ${title.discLabel}` : title.name}>
                 <Spine name={title.name} format={title.discs[0]?.format ?? "Blu-Ray"} color={title.posterColor} />
                 {front ? (
                   <Poster posterKey={title.posterKey} color={title.posterColor} alt="" sizes="(max-width: 800px) 210px, 22vw" priority={fronts <= priority} />
-                ) : null}
+                ) : (
+                  <span className="ui-peek" style={{ backgroundColor: title.posterColor }} aria-hidden="true"><img src={posterUrl(title.posterKey, 240)} alt="" width={240} height={360} loading="lazy" /></span>
+                )}
               </Link>
             </li>
           );

@@ -1,3 +1,5 @@
+// First: it fixes the order of the CSS layers for every file after it.
+import "./globals.css";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Suspense } from "react";
@@ -8,7 +10,6 @@ import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { ToastProvider } from "@/components/ui/Toast";
 import { rootMetadata } from "@/lib/seo";
-import "./globals.css";
 
 // Two files, self-hosted. Sofia Sans for text, its extra condensed cut for titles: it reads like the spine of a disc case.
 const text = localFont({

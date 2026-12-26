@@ -13,7 +13,7 @@ export function SiteHeader({ state }: { state: HeaderState }) {
         <nav aria-label="Main" className="site-nav"><MainNav /></nav>
         <div className="site-tools">
           <SearchButton />
-          <QueueLink count={state.queue} />
+          <QueueLink known={state.queue} />
           {state.cart > 0 ? (
             <Link href="/cart" prefetch={false} className="site-tool" aria-label={`Cart, ${state.cart} ${state.cart === 1 ? "disc" : "discs"}`}>
               <CartIcon /><b className="site-count">{state.cart}</b>

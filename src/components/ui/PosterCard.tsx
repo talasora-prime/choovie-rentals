@@ -9,7 +9,7 @@ export function PosterCard({ title, sizes, priority, action, note }: { title: Ti
     <article className="ui-card">
       <Poster posterKey={title.posterKey} color={title.posterColor} alt="" sizes={sizes} priority={priority} />
       <h3 className="ui-card-name">
-        <Link href={`/product/${title.slug}`}>
+        <Link href={`/product/${title.slug}`} prefetch={false}>
           {title.name}
           {title.discLabel ? <span className="ui-card-disc">{title.discLabel}</span> : null}
         </Link>
@@ -20,7 +20,7 @@ export function PosterCard({ title, sizes, priority, action, note }: { title: Ti
         ))}
         {title.year ? <span>{title.year}</span> : null}
       </p>
-      {note ? <p className="ui-card-note">{note}</p> : null}
+      {note ? <p className={title.comingSoon ? "ui-card-note ui-card-soon" : "ui-card-note"}>{note}</p> : null}
       {action ? <div className="ui-card-action">{action}</div> : null}
     </article>
   );
