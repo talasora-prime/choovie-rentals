@@ -1,5 +1,5 @@
 // The words and colours for boxes, discs and fees, the same on every staff page.
-import type { FeeKind, FeeStatus } from "@/lib/rentals/types";
+import type { FeeStatus } from "@/lib/rentals/types";
 import type { ReturnView } from "@/lib/rentals/rules";
 import { dayText } from "@/lib/staff/format";
 import { Status, type Tone } from "./parts";
@@ -20,8 +20,6 @@ export function returnText({ hasWindow, dueDay, daysOut }: ReturnView): string {
   if (daysOut === null) return "";
   return hasWindow && dueDay ? `Day ${daysOut}, return by ${dayText(dueDay)}` : `Day ${daysOut}, no return date`;
 }
-
-export const FEE_KIND: Record<FeeKind, string> = { label: "New return label", replacement: "Not returned", damage: "New damage" };
 
 const FEE: Record<FeeStatus, [Tone, string]> = {
   pending: ["warn", "Waits for your decision"], notified: ["plain", "Member emailed, charge follows"], charged: ["good", "Charged"], waived: ["plain", "Waived"], failed: ["bad", "Payment failed"],

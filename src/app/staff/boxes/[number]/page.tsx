@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { ActionForm } from "@/components/staff/ActionForm";
-import { BoxStatus, doneText, FEE_KIND, FeeState, returnText, SERVICE } from "@/components/staff/labels";
+import { BoxStatus, doneText, FeeState, returnText, SERVICE } from "@/components/staff/labels";
 import { Facts, StaffHead, Status, Table } from "@/components/staff/parts";
 import { ScanForm } from "@/components/staff/ScanForm";
 import { ButtonLink } from "@/components/ui/Button";
@@ -58,7 +58,7 @@ export default async function BoxPage({ params }: Props) {
             <>
               <h2 className="st-h2">Fees</h2>
               <Table label="Fees" head={["For", { text: "Amount", className: "st-right" }, "State"]}>
-                {box.fees.map((fee) => <tr key={fee.id}><td>{FEE_KIND[fee.kind]}: {fee.reason}</td><td className="st-right st-num">{dollars(fee.amountCents)}</td><td><FeeState status={fee.status} /></td></tr>)}
+                {box.fees.map((fee) => <tr key={fee.id}><td>{fee.reason}</td><td className="st-right st-num">{dollars(fee.amountCents)}</td><td><FeeState status={fee.status} /></td></tr>)}
               </Table>
               <p><Link className="st-link" href={box.fees.some((fee) => fee.status === "pending") ? "/staff/fees" : "/staff/fees?view=all"}>Open fees</Link></p>
             </>
@@ -129,7 +129,7 @@ async function Step({ box }: { box: BoxDetail }) {
           <TextField label="USPS tracking number" hint="Scan the shipping label. The member gets an email with this number." name="tracking" className="st-code" autoComplete="off" spellCheck={false} maxLength={60} autoFocus required />
           {box.shippingPaused ? <TextField label="Why does it ship anyway?" name="reason" autoComplete="off" maxLength={300} required /> : null}
         </ActionForm>
-        <div className="st-row">
+        <div className="st-row items-center">
           {next ? <Link className="st-link" href={`/staff/boxes/${next}`}>Pack box {next} next</Link> : null}
           <ActionForm action={unpackAction} values={values} button="Unpack" look="quiet" confirm="Every disc is marked as not packed." />
         </div>
@@ -197,10 +197,10 @@ function Disc({ item, box }: { item: BoxItem; box: BoxDetail }) {
           : item.packed ? <Status tone="good">In the box</Status> : <Status tone="warn">On the shelf</Status>}
         {reported !== undefined ? <span className="st-dim"> Reported as damaged{reported ? `: ${reported}` : ""}</span> : null}
       </span>
-      <span className="st-dim st-num">{!item.settled && !away && !item.packed ? `${spares} more on the shelf` : ""}</span>
+      {away ? null : <span className="st-dim st-num">{item.settled || item.packed ? "" : spares ? `${spares} more on the shelf` : "No other copy"}</span>}
       {away ? (
         <details className="st-more">
-          <summary>Damaged on arrival or lost</summary>
+          <summary>Damaged or lost</summary>
           <div className="st-stack">
             {item.kind === "order" && reported === undefined ? (
               <ActionForm action={reportIssueAction} values={{ boxId: box.id, lineId: item.id }} button="Report damage" row>

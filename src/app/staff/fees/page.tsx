@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/staff/ActionForm";
-import { FEE_KIND, FeeState } from "@/components/staff/labels";
+import { FeeState } from "@/components/staff/labels";
 import { Pager, StaffHead, Table, Tabs } from "@/components/staff/parts";
 import { TextField } from "@/components/ui/Field";
 import { EmptyState } from "@/components/ui/Notice";
@@ -25,21 +25,22 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
   const search = await searchParams;
   const view = pick(search, "view", FEE_FILTERS);
   const list = await listFees(view, pageOf(search));
+  const open = view !== "charged" && view !== "waived";
   return (
     <>
       <StaffHead title="Fees">The member always gets an email first. The charge follows {NOTICE_HOURS} hours later at the earliest, with the next daily job.</StaffHead>
       <Tabs path="/staff/fees" search={search} name="view" current={view} tabs={FEE_FILTERS.map((value) => ({ value, label: TABS[value] }))} />
       {list.rows.length ? (
         <>
-          <Table label={TABS[view]} head={["Since", "Member", "For", { text: "Amount", className: "st-right" }, "State", "Decide"]}>
+          <Table cards label={TABS[view]} head={["Since", "Member", "For", { text: "Amount", className: "st-right" }, ...(view === "all" ? ["State"] : []), ...(open ? ["Decide"] : [])]}>
             {list.rows.map((fee) => (
               <tr key={fee.id}>
                 <td className="st-num">{dayText(fee.createdAt)}</td>
                 <td><Link className="st-link" href={`/staff/members/${fee.memberId}`} prefetch={false}>{fee.member}</Link></td>
-                <td>{fee.reason}{fee.box ? <> <Link className="st-link" href={`/staff/boxes/${fee.box}`} prefetch={false}>Box {fee.box}</Link></> : null}<span className="st-dim st-wide"> {FEE_KIND[fee.kind]}</span></td>
+                <td>{fee.reason}{fee.box ? <> <Link className="st-link" href={`/staff/boxes/${fee.box}`} prefetch={false}>Box {fee.box}</Link></> : null}</td>
                 <td className="st-right st-num">{dollars(fee.amountCents)}</td>
-                <td><FeeState status={fee.status} /></td>
-                <td><Decide fee={fee} /></td>
+                {view === "all" ? <td><FeeState status={fee.status} /></td> : null}
+                {open ? <td><Decide fee={fee} /></td> : null}
               </tr>
             ))}
           </Table>
