@@ -13,9 +13,9 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
         <meta name="robots" content="noindex" />
         <main style={{ maxWidth: 560, margin: "0 auto", padding: "64px 20px" }}>
           <img src="/choovie-logo.svg" alt="Choovie" width={236} height={45} />
-          <h1 style={{ margin: "48px 0 12px", fontSize: 36, lineHeight: 1.1 }}>The site didn&apos;t load</h1>
+          <h1 style={{ margin: "48px 0 12px", fontSize: 36, fontWeight: 700, lineHeight: 1.1 }}>The site didn&apos;t load</h1>
           <p style={{ color: "#cfcce2" }}>The problem is on our side. Try again in a moment. If it keeps happening, email {SUPPORT_EMAIL}.</p>
-          <button type="button" onClick={() => retry()} style={{ minHeight: 50, padding: "10px 24px", border: 0, borderRadius: 6, background: "#c9953a", color: "#140d00", font: "600 17px/1.2 system-ui, sans-serif", cursor: "pointer" }}>
+          <button type="button" onClick={() => retry()} style={{ minHeight: 50, marginTop: 8, padding: "10px 24px", border: 0, borderRadius: 6, background: "#c9953a", color: "#140d00", font: "600 17px/1.2 system-ui, sans-serif", cursor: "pointer" }}>
             Try again
           </button>
           <form action="/product-type/movies" role="search" style={{ marginTop: 40 }}>
