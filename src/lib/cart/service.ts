@@ -6,6 +6,7 @@ import { cartLines, discs, queueItems, titles } from "@/db/schema";
 import { discName, readDiscs, type DiscView } from "@/lib/queue/discs";
 import { putInQueue, queuedIds, readQueue } from "@/lib/queue/queue";
 import { lockMember } from "@/lib/rentals/lock";
+import { fewestDiscs } from "@/lib/rentals/placement";
 import { readRentalState, type RentalState } from "@/lib/rentals/state";
 
 export class CartError extends Error {
@@ -15,11 +16,15 @@ export class CartError extends Error {
   }
 }
 
+/** `fewest`: with how many discs it can be placed. */
+export type OrderSize = { slot: 1 | 2; size: number; fewest: number };
+const sized = (slot: 1 | 2, size: number): OrderSize => ({ slot, size, fewest: fewestDiscs(size) });
+
 /** The order the member builds next, also while it has to wait. Without a plan it is sized like the smallest one. */
-export function orderBeingBuilt(state: Pick<RentalState, "next" | "live" | "subscription">): { slot: 1 | 2; size: number } {
-  if (state.next.ok) return { slot: state.next.slot, size: state.next.discsPerOrder };
+export function orderBeingBuilt(state: Pick<RentalState, "next" | "live" | "subscription">): OrderSize {
+  if (state.next.ok) return sized(state.next.slot, state.next.discsPerOrder);
   const open = state.live.find((box) => box.status === "open" && box.orders.length < box.ordersNeeded);
-  return { slot: open && open.orders.length > 0 ? 2 : 1, size: open?.discsPerOrder ?? state.subscription?.plan.atATime ?? 6 };
+  return sized(open && open.orders.length > 0 ? 2 : 1, open?.discsPerOrder ?? state.subscription?.plan.atATime ?? 6);
 }
 
 async function cartIds(memberId: string, reader: DbOrTx): Promise<string[]> {
