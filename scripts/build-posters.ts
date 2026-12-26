@@ -84,7 +84,8 @@ async function main() {
     if (!title.poster) return void failures.push(`${title.slug}: no poster`);
     const image = await original(title.poster, "poster");
     const key = keyFor(title.seriesSlug ? `${title.seriesSlug}-s${title.seasonNumber}` : title.slug, image);
-    made += await writeSizes("p", key, image, POSTER_WIDTHS, 1.5);
+    const more = await writeSizes("p", key, image, POSTER_WIDTHS, 1.5); // Not `+= await`: other workers count meanwhile.
+    made += more;
     if (records[title.slug]?.key !== key) records[title.slug] = { ...records[title.slug], key, color: await spineColor(image) };
   }
 
@@ -95,7 +96,8 @@ async function main() {
     if (!title.backdrop) return;
     const image = await original(title.backdrop, "backdrop");
     const key = keyFor(title.seriesSlug ?? title.slug, image);
-    made += await writeSizes("b", key, image, BACKDROP_WIDTHS, 9 / 16);
+    const more = await writeSizes("b", key, image, BACKDROP_WIDTHS, 9 / 16); // Not `+= await`: other workers count meanwhile.
+    made += more;
     record.backdrop = key;
   }
 

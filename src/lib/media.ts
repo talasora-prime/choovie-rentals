@@ -1,6 +1,7 @@
 // Our own poster files. scripts/build-posters.ts writes them to MEDIA_DIR, /media serves them. Safe to import in the browser.
 
-export const POSTER_WIDTHS = [160, 240, 360, 540, 780] as const;
+/** 400 is for the catalog grid (196 px) on a laptop with a 2x screen: a third fewer bytes than 540. */
+export const POSTER_WIDTHS = [160, 240, 360, 400, 540, 780] as const;
 export const BACKDROP_WIDTHS = [640, 1280] as const;
 
 /** Poster key: "<slug>-<8 hex of the source file>". A new poster gets a new key, so files can be cached for a year. */
