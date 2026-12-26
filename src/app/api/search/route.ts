@@ -1,17 +1,16 @@
-import { suggest } from "@/lib/suggests";
-
-// Live suggestions for the header. Typesense when TYPESENSE_API_KEY is set, otherwise the sample catalog.
+import { listTitles } from "@/lib/catalog/queries";
+import { parseCatalogQuery } from "@/lib/catalog/url";
 
 export const dynamic = "force-dynamic";
 
+/** GET /api/search?s=: results while someone types. */
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const q = searchParams.get("q") ?? "";
-  const parsed = Number(searchParams.get("limit") ?? "5");
-  const limit = Number.isFinite(parsed) ? Math.min(20, Math.max(1, Math.floor(parsed))) : 5;
+  const s = new URL(request.url).searchParams.get("s") ?? "";
+  if (!s.trim()) return Response.json({ items: [], total: 0 });
   try {
-    return Response.json(await suggest(q, limit));
+    const { items, total } = await listTitles({ ...parseCatalogQuery("all", { s, orderby: "name" }), pageSize: 8 });
+    return Response.json({ items, total });
   } catch {
-    return Response.json({ error: "search unavailable" }, { status: 503 });
+    return Response.json({ error: "Search did not answer." }, { status: 503 });
   }
 }

@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { SiteHeader } from "@/components/SiteHeader";
-import { SiteFooter } from "@/components/SiteFooter";
-import { readHeaderAccountLink, getSessionMember } from "@/lib/account/member";
-import { getHeaderCartCount } from "@/lib/cart/service";
+import { Suspense } from "react";
+import { QueueProvider } from "@/components/queue/QueueProvider";
+import { readHeaderState } from "@/components/site/header-state";
+import { PageFlow } from "@/components/site/PageFlow";
+import { SiteFooter } from "@/components/site/SiteFooter";
+import { SiteHeader } from "@/components/site/SiteHeader";
+import { ToastProvider } from "@/components/ui/Toast";
 import { rootMetadata } from "@/lib/seo";
 import "./globals.css";
 
@@ -28,17 +31,23 @@ export function generateMetadata(): Metadata {
   return rootMetadata();
 }
 
+export const viewport = { themeColor: "#020017", colorScheme: "dark" };
 export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [link, member] = await Promise.all([readHeaderAccountLink(), getSessionMember()]);
-  const cartCount = member ? await getHeaderCartCount(member.id) : 0;
+  const state = await readHeaderState();
   return (
     <html lang="en" className={`${text.variable} ${title.variable}`}>
       <body className="flex min-h-dvh flex-col">
-        <SiteHeader accountLabel={link.label} signedIn={link.signedIn} cartCount={cartCount} />
-        <main className="min-w-0 flex-1">{children}</main>
-        <SiteFooter />
+        <a href="#main" className="site-skip">Skip to content</a>
+        <ToastProvider>
+          <QueueProvider>
+            <Suspense><PageFlow /></Suspense>
+            <SiteHeader state={state} />
+            <main id="main" tabIndex={-1} className="min-w-0 flex-1">{children}</main>
+            <SiteFooter />
+          </QueueProvider>
+        </ToastProvider>
       </body>
     </html>
   );
