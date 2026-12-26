@@ -50,7 +50,7 @@ How it works:
 4. One gold action per view. Gold is for actions and progress, not borders.
 5. Whole card is the link; add to queue is one tap from any poster, with undo.
 6. Say things plainly. "Your box ships when order 2 is in", not marketing filler.
-7. Motion only explains: a disc going into the box, a queue reorder. 150-250 ms, off with `prefers-reduced-motion`.
+7. Motion only explains: a disc going into the box, a queue reorder. 150-250 ms, off with `prefers-reduced-motion`. See "Motion".
 
 Avoid: glass panels, glowing blobs, purple gradients, pill badges everywhere, tiny uppercase labels above every heading,
 identical icon-card rows, fake reviews, fake numbers, countdowns.
@@ -60,6 +60,23 @@ identical icon-card rows, fake reviews, fake numbers, countdowns.
 One characterful but readable display face plus one text face, self-hosted, at most two files on the first load. Choose by
 trying real titles ("Mission: Impossible - The Final Reckoning"), long and short. Body at least 16px. Poster ratio 2:3 always
 reserved, so nothing jumps. Mobile first at 390px: filters in a bottom sheet, search one tap away, sticky primary action.
+
+## Motion
+
+One small system: the times `--motion-fast` (150 ms), `--motion-base` (200 ms), `--motion-slow` (250 ms) and the curve `--ease-out`, only opacity
+and transform. Nothing bounces, nothing moves twice, nothing waits for a movement, and nothing glides: a new page starts at its top, Back stands
+where it was. `prefers-reduced-motion` switches all of it off in one place (`globals.css`).
+
+| What | How | Where |
+| --- | --- | --- |
+| Page change | the new content fades in, 150 ms; the header stands still; in the account the tabs, too | `components/site/travel.ts` |
+| Click on a poster | the poster goes to its case on the title page, 200 ms | the same file |
+| Back and Forward | nothing moves | |
+| Filter, sort | the old results stay and dim after 150 ms, so a fast answer shows no change of light | `catalog.css` |
+| Slow page | a thin gold line after 150 ms; no skeletons | `site.css` |
+| Pop-ups, sheets | rise and fade in, 200 ms; they close at once | `ui.css` |
+
+Browser view transitions are not used: they photograph both pages first, which made each click 150 to 200 ms slower on a slow phone.
 
 ## Every screen needs
 

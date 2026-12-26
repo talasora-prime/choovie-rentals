@@ -8,6 +8,6 @@ export function LinkedText({ children, links = {} }: { children: string; links?:
   return children.split(new RegExp(`(${phrases.join("|")})`)).map((part, index) => {
     const href = targets[part];
     if (!href) return part;
-    return href.startsWith("/") ? <Link key={index} href={href}>{part}</Link> : <a key={index} href={href}>{part}</a>;
+    return href.startsWith("/") ? <Link prefetch={false} key={index} href={href}>{part}</Link> : <a key={index} href={href}>{part}</a>;
   });
 }

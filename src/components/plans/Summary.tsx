@@ -48,13 +48,13 @@ export function quoteLines({ discount, todayCents, monthlyCents, nextPayment }: 
 export function CodeForm({ quote, tried }: { quote: Quote; tried: string | null }) {
   if (quote.discount) {
     return (
-      <p className="su-code-on"><Link href={startHref(quote.plan.slug)} replace scroll={false}>Remove code</Link></p>
+      <p className="su-code-on"><Link prefetch={false} href={startHref(quote.plan.slug)} replace scroll={false}>Remove code</Link></p>
     );
   }
   return (
     <details className="su-code" open={Boolean(quote.codeError)}>
       <summary>Have a discount code?</summary>
-      <Form action="/subscribe/start" replace scroll={false}>
+      <Form action="/subscribe/start" prefetch={false} replace scroll={false}>
         <input type="hidden" name="plan" value={quote.plan.slug} />
         <TextField key={tried} label="Discount code" name="code" defaultValue={tried ?? ""} error={quote.codeError} autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={40} required />
         <Button type="submit">Apply code</Button>

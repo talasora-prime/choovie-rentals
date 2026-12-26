@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSyn
 import { join } from "node:path";
 import type { Cookie, Locator, Page } from "@playwright/test";
 import { E2E, ENTRIES, JOURNEY, STAFF_CATALOG } from "./accessibility-pages";
-import { expect, expectAccessible, expectOneScrollbar, test as base } from "./helpers";
+import { expect, expectAccessible, expectHeaderWhole, expectOneScrollbar, test as base } from "./helpers";
 import { makeMembers, PASSWORD } from "./members";
 
 const loginFile = (member: string) => join(process.env.E2E_LOGINS!, `${member}.json`);
@@ -490,14 +490,8 @@ test("staff find the staff area in the header, and everything fits beside it", a
   for (const width of [390, 900, 1299, 1300, 1479, 1480]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/product-type/movies", { waitUntil: "networkidle" });
-    const outside = await page.getByRole("banner").getByRole("link").evaluateAll((links) => links.filter((link) => {
-      const box = link.getBoundingClientRect();
-      return box.width > 0 && (box.left < 0 || box.right > document.documentElement.clientWidth);
-    }).map((link) => link.textContent));
-    expect(outside, `cut off at ${width} px`).toEqual([]);
-    const tools = page.locator(".site-tools");
-    const nav = page.locator(".site-nav");
-    if (width >= 900) expect((await nav.boundingBox())!.x + (await nav.boundingBox())!.width, `the menu touches the buttons at ${width} px`).toBeLessThan((await tools.boundingBox())!.x);
+    if (width >= 900) await page.addStyleTag({ content: "body { width: calc(100% - 15px); }" }); // The scrollbar that headless browsers don't draw.
+    await expectHeaderWhole(page);
   }
   await page.getByRole("banner").getByRole("link", { name: "Staff area" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today");

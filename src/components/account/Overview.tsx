@@ -53,7 +53,7 @@ export function Overview({ state, queued, queueCount, reported, actions, before 
         </div>
         <div className="acc-now-box">
           <BoxTray orders={tray} label={box ? `Box ${box.number}` : "Your next box"} />
-          {box ? <p className="acc-muted">Box {box.number}. <Link href={`/my-account/orders#box-${box.number}`} className="acc-link">See its discs and dates</Link></p> : null}
+          {box ? <p className="acc-muted">Box {box.number}. <Link prefetch={false} href={`/my-account/orders#box-${box.number}`} className="acc-link">See its discs and dates</Link></p> : null}
         </div>
       </div>
       {box ? <BoxRoute box={box} /> : null}
@@ -83,7 +83,7 @@ function PlanFacts({ state, queueCount }: { state: RentalState; queueCount: numb
         {facts.map((fact) => (
           <div key={fact.name}>
             <dt>{fact.name}</dt>
-            <dd><strong>{fact.value}</strong><span>{fact.note}</span><Link href={fact.href} className="acc-link">{fact.link}</Link></dd>
+            <dd><strong>{fact.value}</strong><span>{fact.note}</span><Link prefetch={false} href={fact.href} className="acc-link">{fact.link}</Link></dd>
           </div>
         ))}
       </dl>

@@ -30,6 +30,7 @@
     "make-staff": "node --env-file-if-exists=.env --import tsx scripts/make-staff.ts",
     "e2e": "playwright test",
     "speed": "node --import tsx e2e/speed.mts",
+    "moves": "node --import tsx e2e/moves.mts",
     "posters": "UV_THREADPOOL_SIZE=8 node --env-file-if-exists=.env --import tsx scripts/build-posters.ts",
     "compare": "node --import tsx scripts/compare/run.ts"
   },

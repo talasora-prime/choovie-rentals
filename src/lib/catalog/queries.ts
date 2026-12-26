@@ -7,8 +7,12 @@ import { comingSoonNow, isComingSoon, isOut, releaseDay } from "./release";
 import { FORMATS, FORMAT_LABEL, type CatalogFacets, type CatalogPage, type CatalogQuery, type DiscOption, type SearchHit, type TitleCard, type TitleDetail } from "./types";
 import { matchingSlugs } from "./typesense";
 
-/** Filter counts and shelves are the same for every visitor. Stock on title pages, lists and in the queue is never kept. */
+/**
+ * What every visitor sees the same is read once. This process empties the memory after each change (clearCatalogCache); the time is for
+ * changes made elsewhere, such as an import. Stock on lists and title pages is never kept: toCards reads it for every page.
+ */
 const SHARED_SECONDS = 30;
+const FACTS_SECONDS = 120;
 
 type TitleRow = typeof titles.$inferSelect;
 
@@ -238,11 +242,17 @@ async function readPage(query: CatalogQuery, found: Found, where: SQL, size: num
   return { rows: rows.sort((a, b) => slugs.indexOf(a.slug) - slugs.indexOf(b.slug)), total, page, pageCount };
 }
 
+/** Lists that depend on typed words or on stock are read each time; the others are the same for everyone. */
+function pageRows(query: CatalogQuery, found: Found, size: number) {
+  const read = () => readPage(query, found, filters(query, found), size);
+  return query.q.trim() || query.availableOnly ? read() : remember(`page:${JSON.stringify([query, size])}`, FACTS_SECONDS, read);
+}
+
 export async function listTitles(query: CatalogQuery): Promise<CatalogPage> {
   // Asked first, so it runs while Typesense looks for the words.
   const [found, all] = await Promise.all([findWords(query.q), facetRows()]);
   const size = Math.min(96, Math.max(1, query.pageSize));
-  const [{ rows, ...counts }, facets] = await Promise.all([readPage(query, found, filters(query, found), size), facetsFor(query, found, all)]);
+  const [{ rows, ...counts }, facets] = await Promise.all([pageRows(query, found, size), facetsFor(query, found, all)]);
   return { items: await toCards(rows), ...counts, facets };
 }
 
@@ -275,10 +285,14 @@ export async function getTitle(slug: string): Promise<TitleDetail | null> {
 
 /** Titles that share the most genres, then the closest year. */
 export async function relatedTitles(slug: string, limit = 12): Promise<TitleCard[]> {
+  return toCards(await remember(`related:${JSON.stringify([slug, limit])}`, FACTS_SECONDS, () => relatedRows(slug, limit)));
+}
+
+async function relatedRows(slug: string, limit: number): Promise<TitleRow[]> {
   const [row] = await db().select().from(titles).where(and(eq(titles.slug, slug), visible())).limit(1);
   if (!row) return [];
   const shared = sql`(select count(*) from unnest(${titles.genres}) g where g = any(${sql.param(row.genres, titles.genres)}))`;
-  const rows = await db()
+  return db()
     .select()
     .from(titles)
     .where(
@@ -292,7 +306,6 @@ export async function relatedTitles(slug: string, limit = 12): Promise<TitleCard
     )
     .orderBy(desc(shared), sql`abs(coalesce(${titles.year}, 0) - ${row.year ?? 0})`, desc(titles.popularity), ...byName)
     .limit(limit);
-  return toCards(rows);
 }
 
 /** One disc per season, so a show does not fill a whole shelf or the suggestions. */

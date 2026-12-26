@@ -16,7 +16,7 @@ export function LoginForm({ action, next, resetHref }: { action: FormAction; nex
       <input type="hidden" name="next" value={next} />
       <div className="acc-split">
         <Choice label="Remember me" name="remember" value="1" />
-        <Link href={resetHref} className="acc-link">Forgot your password?</Link>
+        <Link prefetch={false} href={resetHref} className="acc-link">Forgot your password?</Link>
       </div>
       <SubmitButton busy={busy} block>Log in</SubmitButton>
     </form>
@@ -34,7 +34,7 @@ export function RegisterForm({ action, next }: { action: FormAction; next: strin
       <input type="hidden" name="next" value={next} />
       <SubmitButton busy={busy} block>Create account</SubmitButton>
       <p className="acc-small">
-        By creating an account you accept the <Link href="/terms-and-conditions">terms</Link> and the <Link href="/privacy-policy">privacy policy</Link>.
+        By creating an account you accept the <Link prefetch={false} href="/terms-and-conditions">terms</Link> and the <Link prefetch={false} href="/privacy-policy">privacy policy</Link>.
       </p>
     </form>
   );
@@ -55,7 +55,7 @@ export function LostPasswordForm({ action, loginHref }: { action: FormAction; lo
       <FormMessage state={state} />
       <TextField label="Email or username" name="identifier" autoComplete="username" autoCapitalize="none" spellCheck={false} enterKeyHint="send" error={errorOf("identifier")} />
       <SubmitButton busy={busy} block>Email me a reset link</SubmitButton>
-      <Link href={loginHref} className="acc-link">Back to log in</Link>
+      <Link prefetch={false} href={loginHref} className="acc-link">Back to log in</Link>
     </form>
   );
 }

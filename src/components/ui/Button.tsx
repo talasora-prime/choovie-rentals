@@ -25,7 +25,7 @@ export function Button({ look, size, block, icon, busy = false, children, classN
   );
 }
 
-export function ButtonLink({ look, size, block, icon, children, className, href, prefetch }: Shared & { href: string; prefetch?: boolean }) {
+export function ButtonLink({ look, size, block, icon, children, className, href, prefetch = false }: Shared & { href: string; prefetch?: boolean }) {
   return (
     <Link href={href} prefetch={prefetch} className={classes({ look, size, block, className })}>
       {icon}

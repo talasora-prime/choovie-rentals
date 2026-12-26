@@ -5,15 +5,21 @@ import { dayText, fullName, runtimeText, stockNote } from "@/components/site/for
 import { FormatMark } from "@/components/ui/FormatMark";
 import { Poster } from "@/components/ui/Poster";
 import { PosterCard } from "@/components/ui/PosterCard";
+import { Rest } from "@/components/ui/Rest";
 
 const GRID_SIZES = "(max-width: 480px) 45vw, (max-width: 899px) 24vw, 200px";
 
+/** Two rows on a wide screen, six on a phone. */
+const FIRST = 12;
+
 export function PosterGrid({ titles, heading }: { titles: TitleCard[]; heading?: "h2" | "h3" }) {
+  const cards = titles.map((title, index) => (
+    <PosterCard key={title.slug} title={title} sizes={GRID_SIZES} heading={heading} priority={index === 0} note={stockNote(title)} action={<QueueSlot title={title} />} />
+  ));
   return (
     <div className="ui-grid">
-      {titles.map((title, index) => (
-        <PosterCard key={title.slug} title={title} sizes={GRID_SIZES} heading={heading} priority={index === 0} note={stockNote(title)} action={<QueueSlot title={title} />} />
-      ))}
+      {cards.slice(0, FIRST)}
+      {cards.length > FIRST ? <Rest>{cards.slice(FIRST)}</Rest> : null}
     </div>
   );
 }
