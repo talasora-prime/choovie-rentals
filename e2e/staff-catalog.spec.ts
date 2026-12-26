@@ -157,7 +157,7 @@ test.describe("job and mail", () => {
     await expect(dialog).toBeHidden();
 
     const asker = `Asker ${info.project.name} ${Date.now()}`;
-    const sent = await page.request.post("/api/contact", { headers: { origin: new URL(baseURL!).origin }, data: { name: asker, email: `${info.project.name}@example.com`, question: "Is <b>this</b> shown as text?" } });
+    const sent = await page.request.post("/api/contact", { headers: { origin: new URL(baseURL!).origin }, data: { name: asker, email: `${info.project.name}-${Date.now()}@example.com`, question: "Is <b>this</b> shown as text?" } });
     expect(sent.status()).toBe(200);
     await page.goto("/staff/emails");
     await page.getByRole("link", { name: new RegExp(asker) }).first().click();
