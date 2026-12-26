@@ -2,10 +2,11 @@
 import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { emailOutbox, passwordResetOutbox } from "@/db/schema";
+import { audit } from "@/lib/audit";
 import { now } from "@/lib/clock";
 import { appUrl, emailSender, type EmailSender } from "@/lib/email";
 import { refusedRecipient } from "@/lib/email/recipient";
-import type { Database } from "@/lib/staff/box-tx";
+import type { Actor, Database } from "@/lib/staff/box-tx";
 import { oneAtATime } from "@/lib/staff/one-at-a-time";
 import { deliveryIsLive } from "./delivery";
 import { renderEmail } from "./render";
@@ -89,7 +90,10 @@ async function resetLink(row: Row, at: Date, database: Database): Promise<{ url:
 }
 
 /** Staff put a failed email back in line. */
-export async function sendAgain(id: string, database: Database = db()): Promise<boolean> {
-  const rows = await database.update(emailOutbox).set({ status: "queued", attempts: 0, lastError: null }).where(and(eq(emailOutbox.id, id), eq(emailOutbox.status, "failed"))).returning({ id: emailOutbox.id });
-  return rows.length > 0;
+export async function sendAgain(actor: Actor, id: string, database: Database = db()): Promise<boolean> {
+  return database.transaction(async (tx) => {
+    const [row] = await tx.update(emailOutbox).set({ status: "queued", attempts: 0, lastError: null }).where(and(eq(emailOutbox.id, id), eq(emailOutbox.status, "failed"))).returning({ kind: emailOutbox.kind });
+    if (row) await audit(tx, { actorId: actor.id, action: "email.sent_again", entity: "email", entityId: id, data: { kind: row.kind } });
+    return Boolean(row);
+  });
 }

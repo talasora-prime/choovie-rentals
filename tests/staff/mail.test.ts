@@ -50,7 +50,7 @@ const DATA: Record<EmailKind, Record<string, unknown>> = {
   purchase_notice: { boxNumber: 12, amountCents: 4998, discs },
   damage_notice: { boxNumber: 12, amountCents: 1999, discs },
   items_returned: { boxNumber: 12, discs },
-  contact_copy: { name: "Ada", question: "Is <script>alert(1)</script> safe?" },
+  contact_copy: { name: "Ada", email: "ada@example.com", question: "Is <script>alert(1)</script> safe?" },
 };
 
 async function queue(kind: EmailKind = "return_reminder", to?: string, data = DATA[kind]) {
@@ -164,10 +164,10 @@ test("a provider error is tried again later, up to a limit, and staff can put it
   assert.deepEqual([failed.status, failed.attempts], ["failed", MAX_ATTEMPTS]);
   assert.doesNotMatch(failed.lastError!, /abc123secret/);
   sender.failWith = null;
-  assert.ok(await sendAgain(id));
+  assert.ok(await sendAgain({ id: null }, id));
   await sendQueuedEmails();
   assert.equal((await read(id)).status, "sent");
-  assert.ok(!(await sendAgain(id)));
+  assert.ok(!(await sendAgain({ id: null }, id)));
 });
 
 test("live without a provider: the email waits and costs no attempt", async () => {

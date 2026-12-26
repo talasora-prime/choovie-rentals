@@ -179,8 +179,9 @@ export const TEMPLATES: Record<EmailKind, (data: Data) => Letter> = {
     ],
   }),
 
+  /** A question from the contact form, for whoever answers it. */
   contact_copy: (data) => ({
-    subject: "We received your question",
-    blocks: [`Hi${text(data.name) ? ` ${text(data.name)}` : ""}, we received your question and will answer by email.`, ...(text(data.question) ? ["You wrote:", text(data.question)] : [])],
+    subject: `Question from ${text(data.name, "a visitor").slice(0, 60)}`,
+    blocks: [{ facts: [["Name", text(data.name, "Not given")], ["Email", text(data.email, "Not given")]] }, "Question from the contact form:", text(data.question, "(empty)")],
   }),
 };

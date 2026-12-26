@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { refresh } from "next/cache";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -29,4 +30,9 @@ export async function requireStaff(role: "staff" | "admin" = "staff"): Promise<S
   const staff = await currentStaff();
   if (!staff || (role === "admin" && staff.role !== "admin")) notFound();
   return staff;
+}
+
+/** After a change: send the page again with the action's answer. */
+export function refreshPage(): void {
+  if (testSession === undefined) refresh();
 }
