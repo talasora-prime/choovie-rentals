@@ -10,7 +10,7 @@ export const REMEMBER_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
  */
 export const BROWSER_SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
 
-export const LOGIN_FAILURE = "The username, email, or password does not match.";
+export const LOGIN_FAILURE = "That email and password don't match. Try again or reset your password.";
 
 export function jwtMaxAgeSeconds(remember: boolean): number {
   return remember ? REMEMBER_MAX_AGE_SECONDS : BROWSER_SESSION_MAX_AGE_SECONDS;
