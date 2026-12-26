@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, exists, ilike, inArray, isNull, or, sql, typ
 import { db, type Tx } from "@/db";
 import { boxes, discCopies, discs, rentalOrderLines, rentalOrders, titles } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { clearCatalogCache } from "@/lib/catalog/cache";
+import { titleChanged } from "@/lib/catalog/search-index";
 import { FORMAT_LABEL, FORMATS, isDiscFormat, type DiscFormat } from "@/lib/catalog/types";
 import { now } from "@/lib/clock";
 import { newDiscCode, normalizeDiscCode } from "@/lib/rentals/codes";
@@ -139,7 +139,7 @@ export async function updateTitle(actor: Actor, titleId: string, facts: TitleFac
     await audit(tx, { actorId: actor.id, action: "title.edited", entity: "title", entityId: titleId, data: { title: name, changed } });
     return { ok: true, message: "Saved." };
   });
-  clearCatalogCache();
+  if (result.ok) await titleChanged(titleId);
   return result;
 }
 

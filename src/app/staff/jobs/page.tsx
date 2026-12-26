@@ -14,7 +14,7 @@ import { emailsLeaveTheSite, listRuns } from "@/lib/staff/people";
 
 export const metadata: Metadata = { title: "Jobs" };
 
-const NAMES: Record<string, string> = { daily: "Daily job", emails: "Emails" };
+const NAMES: Record<string, string> = { daily: "Daily job", emails: "Emails and search" };
 const some = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 
 export default async function JobsPage() {
