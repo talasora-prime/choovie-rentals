@@ -1,3 +1,4 @@
+import { HomeFaq } from "@/components/faq/HomeFaq";
 import { ComingSoonList, Decades, Hero, HowItWorks, NewOn4k, Plans, Returns, ShowSets } from "@/components/home/sections";
 import { OurStory } from "@/components/home/OurStory";
 import { readHome } from "@/components/home/data";
@@ -19,6 +20,7 @@ export default async function Home() {
       <ComingSoonList titles={home.soon} />
       <Plans discs={home.hero} />
       <Returns />
+      <HomeFaq />
       <OurStory />
     </>
   );

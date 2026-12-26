@@ -188,7 +188,7 @@ export function Returns() {
       <ol>
         {days.map(({ day, text }) => <li key={day} data-main={day === RETURN_DAY || undefined} style={{ "--day": day } as React.CSSProperties}><b>{day ? `Day ${day}` : "Delivery"}</b>{text}</li>)}
       </ol>
-      <p>We always email before any charge. This applies to orders shipped on or after {dayText(RETURN_WINDOW_STARTS)}. <Link href="/faq">Read the common questions</Link></p>
+      <p>We always email before any charge. This applies to orders shipped on or after {dayText(RETURN_WINDOW_STARTS)}.</p>
     </section>
   );
 }

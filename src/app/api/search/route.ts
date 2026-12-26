@@ -11,11 +11,6 @@ export async function GET(request: Request) {
   const wanted = Number.parseInt(searchParams.get("limit") ?? "", 10);
   const limit = Number.isFinite(wanted) ? Math.min(20, Math.max(1, wanted)) : 8;
   try {
-    // The first team's header still asks with ?q= and wants another shape. These lines go when lane B's header is in.
-    if (!searchParams.has("s") && searchParams.has("q")) {
-      const { items, total } = await searchTitles(searchParams.get("q")!.slice(0, 100), limit);
-      return Response.json({ items: items.map(({ slug, name, posterColor }) => ({ slug, name, url: `/product/${slug}`, poster: [posterColor, "#0b0826"] })), total });
-    }
     return Response.json(await searchTitles((searchParams.get("s") ?? "").slice(0, 100), limit), { headers: SHARED });
   } catch (error) {
     console.error("Search failed:", error instanceof Error ? error.message : "unknown reason");

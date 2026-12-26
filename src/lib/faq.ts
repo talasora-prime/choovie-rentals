@@ -249,12 +249,13 @@ export function faqById(id: string): FaqItem {
   return item;
 }
 
-/** The questions a new visitor asks first. Shown on the home page. */
+/** The five questions the original shows on its home page. */
 export const homeFaq: FaqItem[] = [
   "how-does-choovie-ship-my-orders",
+  "why-hasnt-my-order-shipped-yet",
   "how-long-can-i-keep-my-rentals",
-  "is-shipping-free",
-  "how-do-i-cancel-or-change-my-plan",
+  "what-happens-if-i-miss-my-return-date",
+  "how-do-i-return-my-discs",
 ].map(faqById);
 
 /** The whole answer as plain text, for search and for search engines. */

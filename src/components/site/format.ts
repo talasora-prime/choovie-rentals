@@ -14,6 +14,13 @@ export function dayText(day: string, short = false): string {
   return date.toLocaleDateString("en-US", { timeZone: "UTC", month: short ? "short" : "long", day: "numeric", year: short ? undefined : "numeric" });
 }
 
+/** When the disc came out, not the film. Nothing when we don't know it. */
+export function discDate(day: string | null, today: string): string {
+  if (!day) return "";
+  const text = new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
+  return `${day > today ? "Disc comes out" : "Disc released"} ${text}`;
+}
+
 export const fullName = (title: Pick<TitleCard, "name" | "discLabel">) => (title.discLabel ? `${title.name}, ${title.discLabel}` : title.name);
 
 export const inStock = (title: Pick<TitleCard, "discs">) => title.discs.some((disc) => disc.available > 0);

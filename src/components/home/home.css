@@ -88,7 +88,9 @@
   .home-returns > p { margin-top: 34px; color: var(--color-muted); }
   .home-returns p a { color: #fff; }
 
-  .home-story { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 24px clamp(36px, 6vw, 110px); }
+  .home-story, .home-questions { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 24px clamp(36px, 6vw, 110px); }
+  .home-questions .ui-btn { margin-top: 28px; }
+ 
   .home-story > div > p { margin-top: 12px; color: var(--color-muted); }
   .home-story-text { display: grid; gap: 18px; max-width: 62ch; font-size: 19px; line-height: 1.6; }
   .home-story .home-story-text p { margin: 0; color: var(--color-soft); }
@@ -110,7 +112,7 @@
     .home-hero-text { display: block; }
     .home-hero-text > div { max-width: 460px; margin-top: 18px; padding: 0; }
     .home-hero-text p { font-size: 18px; }
-    .home-how, .home-soon, .home-story { grid-template-columns: 1fr; }
+    .home-how, .home-soon, .home-story, .home-questions { grid-template-columns: 1fr; }
     .home-sets { display: flex; gap: 22px; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); }
     .home-sets li, .home-sets li:nth-child(4) { display: block; flex: none; scroll-snap-align: start; }
     .home-set { width: auto; height: 240px; }
