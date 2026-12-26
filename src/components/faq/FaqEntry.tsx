@@ -21,7 +21,7 @@ export function FaqEntry({ item, open, anchor = true }: { item: FaqItem; open?: 
         {rest.map((text) => <p key={text}><LinkedText>{text}</LinkedText></p>)}
         {anchor || item.links ? (
           <p className="faq-links">
-            {item.links?.map((link) => <Link key={link.href} href={link.href}>{link.label}</Link>)}
+            {item.links?.map((link) => <Link prefetch={false} key={link.href} href={link.href}>{link.label}</Link>)}
             {anchor ? <a className="faq-anchor" href={`#${item.id}`}>Link to this answer</a> : null}
           </p>
         ) : null}

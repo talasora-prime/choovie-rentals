@@ -38,7 +38,7 @@ export default async function StartPage({ searchParams }: { searchParams: Query 
   return (
     <div className="ui-wrap pl-page su-page">
       <div className="su-head">
-        <Link href={good ? "/20off" : "/subscribe"}>Back to the plans</Link>
+        <Link prefetch={false} href={good ? "/20off" : "/subscribe"}>Back to the plans</Link>
         <h1 className="ui-h1">Start {plan.name}</h1>
       </div>
       <Summary plan={plan} discs={discs} lines={quoteLines(quote)}>
@@ -79,7 +79,7 @@ export default async function StartPage({ searchParams }: { searchParams: Query 
             >
               <p>
                 You pay {today} today, then {perMonth(quote.monthlyCents)} from {longDate(quote.nextPayment)} until you cancel. You can cancel in My Account.{" "}
-                <Link href="/terms-and-conditions">Terms and conditions</Link>
+                <Link prefetch={false} href="/terms-and-conditions">Terms and conditions</Link>
               </p>
               <p className="su-preview">Preview: no real orders or payments</p>
             </PayForm>

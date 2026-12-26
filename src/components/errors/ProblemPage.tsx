@@ -35,7 +35,7 @@ export function ProblemPage({ title, children, action, words }: { title: string;
         <button className="ui-btn ui-btn-secondary ui-btn-md">Search</button>
       </form>
       <nav aria-label="Other places to go">
-        <ul className="problem-links">{LINKS.map((link) => <li key={link.href}><Link href={link.href}>{link.label}</Link></li>)}</ul>
+        <ul className="problem-links">{LINKS.map((link) => <li key={link.href}><Link prefetch={false} href={link.href}>{link.label}</Link></li>)}</ul>
       </nav>
     </div>
   );

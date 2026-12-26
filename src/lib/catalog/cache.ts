@@ -1,5 +1,5 @@
-// A small memory for answers many visitors share, such as home page shelves and filter counts. Per process, a few seconds to a minute.
-// Never use it for the stock of a title page, the queue or the checkout.
+// A small memory for answers many visitors share, such as home page shelves and filter counts. Per process, a few seconds to two minutes.
+// Never use it for the stock of a list or a title page, for the queue, the checkout, or anything that belongs to one member.
 import { now, shopDay } from "@/lib/clock";
 
 type Entry = { until: number; day: string; value: Promise<unknown> };
@@ -22,7 +22,7 @@ export function remember<T>(key: string, seconds: number, load: () => Promise<T>
   return value;
 }
 
-/** Call after a change that visitors should see at once. */
+/** Call after the commit of a change that visitors should see at once: `change` in lib/staff/box-tx.ts does, and a new order. All of it goes: changes are rare, and reading it again takes a few milliseconds. */
 export function clearCatalogCache(): void {
   entries.clear();
 }

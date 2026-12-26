@@ -4,17 +4,23 @@ import { AddToQueue } from "@/components/queue/AddToQueue";
 import { splitDiscLabel, stockNote } from "@/components/site/format";
 import { FormatMark } from "@/components/ui/FormatMark";
 import { Poster } from "@/components/ui/Poster";
+import { Rest } from "@/components/ui/Rest";
 import { Spine } from "@/components/ui/Spine";
 import type { DiscFormat, TitleCard } from "@/lib/catalog/types";
 import { groupSeasons } from "./group-seasons";
 
+/** More than the first screen shows. */
+const FIRST = 4;
+
 /** A season as the box set it is: one front, a spine for every disc, and the discs to pick below. */
 export function Seasons({ titles, format }: { titles: TitleCard[]; /** The one the list is filtered on. */ format?: DiscFormat }) {
+  const sets = groupSeasons(titles).map(({ key, season, discs }, index) => (
+    <li key={key}><SeasonSet season={season} discs={discs} format={format} priority={index < 2} /></li>
+  ));
   return (
     <ul className="cat-seasons">
-      {groupSeasons(titles).map(({ key, season, discs }, index) => (
-        <li key={key}><SeasonSet season={season} discs={discs} format={format} priority={index < 2} /></li>
-      ))}
+      {sets.slice(0, FIRST)}
+      {sets.length > FIRST ? <Rest>{sets.slice(FIRST)}</Rest> : null}
     </ul>
   );
 }

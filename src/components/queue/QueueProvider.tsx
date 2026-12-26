@@ -102,6 +102,13 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     if (before === null || (before !== path && (account(before) || account(path)))) void refresh();
   }, [path, refresh]);
 
+  // Back from another site: the browser shows the page it kept, so the queue on it may be old, or somebody else has logged in since.
+  useEffect(() => {
+    const onReturn = (event: PageTransitionEvent) => { if (event.persisted) void refresh(); };
+    addEventListener("pageshow", onReturn);
+    return () => removeEventListener("pageshow", onReturn);
+  }, [refresh]);
+
   const value = useMemo<QueueContextValue>(
     () => ({
       ...state,

@@ -56,7 +56,7 @@ test("security headers and robots", async ({ request }) => {
 
 test("hashed files are kept for a year and pages are not", async ({ request }) => {
   const page = await request.get("/product-type/movies");
-  expect(page.headers()["cache-control"]).toContain("no-store");
+  expect(page.headers()["cache-control"]).toMatch(/private, no-cache/); // The browser may keep it for Back: e2e/cache.spec.ts.
   const html = await page.text();
   for (const pattern of [/\/_next\/static\/[^"\\ ]+\.js/, /\/media\/p\/[^"\\ ]+\.(?:webp|avif)/]) {
     const file = html.match(pattern)?.[0];
@@ -84,7 +84,7 @@ test("every page reaches the visitor as we sent it, and compressed", async ({ re
     const response = await request.get(path, { headers: { "accept-encoding": "gzip, br, zstd" } });
     expect(response.status(), path).toBe(status);
     const headers = response.headers();
-    expect(headers["cache-control"], path).toMatch(/private.*no-store.*no-transform/);
+    expect(headers["cache-control"], path).toMatch(path === "/my-account" || status === 404 ? /private.*no-store.*no-transform/ : /private.*no-cache.*no-transform/);
     expect(headers["content-encoding"], path).toMatch(/gzip|br|zstd/);
     // Cloudflare adds these when it may change a page.
     expect(await response.text(), path).not.toContain("/cdn-cgi/");
