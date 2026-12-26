@@ -1,0 +1,8 @@
+[Unit]
+Description=Choovie: weekly test that the newest backup can be restored
+[Timer]
+OnCalendar=Sun *-*-* 04:00:00 America/Chicago
+Persistent=true
+AccuracySec=10s
+[Install]
+WantedBy=timers.target

@@ -28,7 +28,7 @@ export function ProblemPage({ title, children, action }: { title: string; childr
       <h1 className="ui-h1">{title}</h1>
       <div className="problem-text">{children}</div>
       {action}
-      <form className="problem-search" action="/product-type/movies" role="search">
+      <form className="problem-search" action="/product-type/movies" role="search" aria-label="Movies and shows">
         <div className="ui-field">
           <label htmlFor="problem-search">Search movies and shows</label>
           <span className="ui-control"><input id="problem-search" type="search" name="s" autoComplete="off" enterKeyHint="search" required /></span>

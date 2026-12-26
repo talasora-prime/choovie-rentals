@@ -1,0 +1,7 @@
+[Unit]
+Description=Choovie: return rules, fees and renewals, once a day
+After=docker.service network-online.target
+[Service]
+Type=oneshot
+ExecStart=/opt/choovie/current/deploy/run-job.sh daily
+TimeoutStartSec=15min
