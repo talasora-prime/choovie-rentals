@@ -1,0 +1,7 @@
+[Unit]
+Description=Choovie: daily database backup
+After=docker.service network-online.target
+[Service]
+Type=oneshot
+ExecStart=/opt/choovie/current/deploy/backup.sh
+TimeoutStartSec=15min
