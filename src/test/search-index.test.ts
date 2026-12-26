@@ -100,6 +100,23 @@ beforeEach(() => {
   delete process.env.TYPESENSE_API_KEY;
 });
 
+describe("the first team's pages next to the new index", () => {
+  it("show their own list and never ask the new index", async () => {
+    const before = process.env.TYPESENSE_API_KEY;
+    process.env.TYPESENSE_API_KEY = "x";
+    try {
+      const { client, searches } = fakeClient({ documents: 586, fields: [{ name: "name" }, { name: "plain" }, { name: "popularity" }] });
+      const { items, total } = await findTitles("", undefined, 250, client as never, "movies", { orderby: "newest" });
+      expect(total).toBeGreaterThan(0);
+      expect(items.every((item) => item.kind === "movie")).toBe(true);
+      expect(searches).toEqual([]);
+    } finally {
+      if (before === undefined) delete process.env.TYPESENSE_API_KEY;
+      else process.env.TYPESENSE_API_KEY = before;
+    }
+  });
+});
+
 describe("ensureTitlesIndexed", () => {
   it("leaves a collection that already has documents", async () => {
     const { client, calls } = fakeClient({ documents: 12 });
