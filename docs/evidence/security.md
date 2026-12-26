@@ -112,6 +112,8 @@ The tests for 1 to 8 failed before the fix and pass now.
 - Handmade staff text over 300 characters that is cut inside an emoji gives a plain 500 and saves nothing. The forms stop at 300.
 - If the bank says yes to a late monthly payment after the page was closed, the daily job finishes it, not Stripe's message. So it can take up to a day.
 
+The checks on this computer: all of `npm test`, the build, 400 browser tests in Chromium (desktop and phone), the journeys on desktop and phone (also with Stripe's test bank saying yes and no), and `tests/live/stripe-sandbox.ts` against the Stripe test mode.
+
 ### Not checked
 
-A real bank window in a browser: our tests stop at the bank's question, and the yes was tested with a stand-in. Stripe's messages sent over the internet to a running copy. The real server, Cloudflare and Caddy. Real USPS scans and real email. Heavy load from many computers.
+Fault 1 up to its end in a real browser: the open payment was seen in the Stripe test mode, but the late yes in the other tab was tested with a stand-in. Stripe's messages sent over the internet to a running copy. The real server, Cloudflare and Caddy. Real USPS scans and real email. Heavy load from many computers.
