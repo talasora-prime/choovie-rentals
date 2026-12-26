@@ -1,137 +1,173 @@
 "use server";
 
-import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { signOut } from "@/auth";
-import { parseAddress, saveAddress } from "@/lib/account/addresses";
-import { changeEmail, changePassword, saveName } from "@/lib/account/details";
-import type { FormState } from "@/lib/account/form-state";
+import { bad, badFields, done, type FormState } from "@/components/account/form-state";
+import { listAddresses, parseAddress, saveAddress } from "@/lib/account/addresses";
+import { askForSingleOrder, reportDamagedDisc } from "@/lib/account/box-requests";
+import { changeEmail, changePassword, saveName, type DetailsResult } from "@/lib/account/details";
 import { getSessionMember } from "@/lib/account/member";
-import { cancelPlan, changePlan, pausePlan } from "@/lib/account/subscription";
-import { emailError, identifierError, normalizeEmail, requiredPassword } from "@/lib/auth/identifiers";
+import { cancelPlan, keepPlan, pausePlan, resumePlan, type PlanResult } from "@/lib/account/subscription";
+import { emailError } from "@/lib/auth/identifiers";
 import { logIn } from "@/lib/auth/login";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { completePasswordReset, requestPasswordReset, RESET_REQUEST_MESSAGE } from "@/lib/auth/reset";
 import { registerMember } from "@/lib/auth/users";
+import { makeDefaultCard, removeCard } from "@/lib/payments/cards";
 
-function field(formData: FormData, name: string): string {
-  const value = formData.get(name);
+const text = (form: FormData, name: string) => {
+  const value = form.get(name);
   return typeof value === "string" ? value : "";
-}
+};
 
-export async function loginAction(_state: FormState, formData: FormData): Promise<FormState> {
-  const identifier = field(formData, "identifier").trim();
-  const password = field(formData, "password");
-  const identifierProblem = identifierError(identifier);
-  if (identifierProblem) return { status: "error", message: "", fields: { identifier: identifierProblem } };
-  const passwordProblem = requiredPassword(password);
-  if (passwordProblem) return { status: "error", message: "", fields: { password: passwordProblem } };
-  const result = await logIn({ identifier, password, remember: field(formData, "remember") === "1" });
-  if (!result.ok) return { status: "error", message: result.error };
-  redirect(safeNextPath(field(formData, "next")));
-}
-
-export async function registerAction(_state: FormState, formData: FormData): Promise<FormState> {
-  const email = field(formData, "email");
-  const password = field(formData, "password");
-  const registered = await registerMember({ email, password, displayName: field(formData, "displayName") }, await headers());
-  if (!registered.ok) {
-    return registered.field === "email" || registered.field === "password"
-      ? { status: "error", message: "", fields: { [registered.field]: registered.error } }
-      : { status: "error", message: registered.error };
-  }
-  const result = await logIn({ identifier: email, password, remember: false });
-  if (!result.ok) return { status: "error", message: result.error };
-  redirect(safeNextPath(field(formData, "next")));
-}
-
-export async function requestResetAction(_state: FormState, formData: FormData): Promise<FormState> {
-  const identifier = field(formData, "identifier").trim();
-  const identifierProblem = identifierError(identifier);
-  if (identifierProblem) return { status: "error", message: "", fields: { identifier: identifierProblem } };
-  after(requestPasswordReset(identifier, await headers()));
-  return { status: "success", message: RESET_REQUEST_MESSAGE };
-}
-
-export async function completeResetAction(_state: FormState, formData: FormData): Promise<FormState> {
-  const result = await completePasswordReset(field(formData, "token"), field(formData, "password"));
-  if (!result.ok) return { status: "error", message: result.error };
-  return { status: "success", message: "Your password is updated. Sign in with the new password." };
-}
-
-export async function logoutAction() {
-  await signOut({ redirectTo: "/my-account" });
-}
-
-export async function saveAddressAction(_state: FormState, formData: FormData): Promise<FormState> {
+/** Every change below is for the member of this session. The browser never says who that is. */
+async function forMember(work: (memberId: string) => Promise<FormState>): Promise<FormState> {
   const member = await getSessionMember();
-  if (!member) return { status: "error", message: "Log in to continue." };
-  const fullName = [field(formData, "firstName"), field(formData, "lastName")].map((part) => part.trim()).filter(Boolean).join(" ") || field(formData, "fullName");
-  const parsed = parseAddress({
-    kind: field(formData, "kind"),
-    fullName,
-    line1: field(formData, "line1"),
-    line2: field(formData, "line2"),
-    city: field(formData, "city"),
-    region: field(formData, "region"),
-    postalCode: field(formData, "postalCode"),
-    country: field(formData, "country"),
-    phone: field(formData, "phone"),
-  });
-  if (!parsed.ok) return { status: "error", message: parsed.error };
-  let saved: Awaited<ReturnType<typeof saveAddress>> | undefined;
-  try {
-    saved = await saveAddress(member.id, parsed.value);
-  } catch {
-    return { status: "error", message: "The address could not be saved. Try again." };
-  }
-  if (!saved?.id || (saved.kind !== "billing" && saved.kind !== "shipping")) {
-    return { status: "error", message: "The address could not be saved. Try again." };
-  }
-  revalidatePath("/my-account/addresses");
-  revalidatePath("/my-account");
-  revalidatePath(`/my-account/addresses/${saved.kind}`);
-  redirect(`/my-account/addresses?saved=${saved.kind}`);
+  if (!member) return bad("You are logged out. Log in again in another tab, then try once more.");
+  const state = await work(member.id);
+  if (state.status === "done") revalidatePath("/my-account", "layout");
+  return state;
 }
 
-export async function saveDetailsAction(_state: FormState, formData: FormData): Promise<FormState> {
-  const member = await getSessionMember();
-  if (!member) return { status: "error", message: "Log in to continue." };
-  const email = field(formData, "email");
-  const currentPassword = field(formData, "currentPassword");
-  const newPassword = field(formData, "newPassword");
+const refused = (result: { error: string; field?: string }): FormState => (result.field ? badFields({ [result.field]: result.error }) : bad(result.error));
+
+/* Logging in and out */
+
+export async function loginAction(_before: FormState, form: FormData): Promise<FormState> {
+  const identifier = text(form, "identifier").trim();
+  const password = text(form, "password");
+  const fields = {
+    ...(identifier ? {} : { identifier: "Enter your email address or username." }),
+    ...(password ? {} : { password: "Enter your password." }),
+  };
+  if (Object.keys(fields).length > 0) return badFields(fields);
+  const result = await logIn({ identifier, password, remember: text(form, "remember") === "1" });
+  if (!result.ok) return bad(result.error);
+  redirect(safeNextPath(text(form, "next")));
+}
+
+export async function registerAction(_before: FormState, form: FormData): Promise<FormState> {
+  const email = text(form, "email").trim();
+  const password = text(form, "password");
+  // Both problems at once, so nobody fixes one only to meet the other.
   const emailProblem = emailError(email);
-  if (emailProblem) return { status: "error", message: "", fields: { email: emailProblem } };
-  if (newPassword !== field(formData, "confirmPassword")) {
-    return { status: "error", message: "", fields: { confirmPassword: "Enter the same new password in both fields." } };
-  }
-  const steps = [
-    () => saveName(member.id, field(formData, "displayName")),
-    ...(normalizeEmail(email) !== member.email ? [() => changeEmail(member.id, { email, currentPassword })] : []),
-    ...(newPassword ? [() => changePassword(member.id, { currentPassword, newPassword })] : []),
-  ];
-  for (const step of steps) {
-    const result = await step();
-    if (!result.ok) return { status: "error", message: result.error };
-  }
-  redirect("/my-account/account-details?saved=1");
+  if (emailProblem && password.length < 8) return badFields({ email: emailProblem, password: password ? "Use at least 8 characters." : "Choose a password with at least 8 characters." });
+  const result = await registerMember({ email, password, displayName: text(form, "displayName") }, await headers());
+  if (!result.ok) return refused(result);
+  const login = await logIn({ identifier: email, password, remember: false });
+  if (!login.ok) return bad("Your account is ready. Log in to go on.");
+  redirect(safeNextPath(text(form, "next")));
 }
 
-async function planAction(change: (memberId: string) => ReturnType<typeof changePlan>): Promise<FormState> {
-  const member = await getSessionMember();
-  if (!member) return { status: "error", message: "Log in to continue." };
-  const result = await change(member.id);
-  return result.ok ? { status: "success", message: result.message } : { status: "error", message: result.error };
+export async function lostPasswordAction(_before: FormState, form: FormData): Promise<FormState> {
+  const identifier = text(form, "identifier").trim();
+  if (!identifier) return badFields({ identifier: "Enter your email address or username." });
+  // The answer is the same for every name, and it does not wait for the email.
+  after(requestPasswordReset(identifier, await headers()));
+  return done(RESET_REQUEST_MESSAGE);
 }
 
-export async function changePlanAction(_state: FormState, formData: FormData): Promise<FormState> {
-  return planAction((id) => changePlan(id, field(formData, "plan")));
+export async function newPasswordAction(_before: FormState, form: FormData): Promise<FormState> {
+  const result = await completePasswordReset(text(form, "token"), text(form, "password"));
+  return result.ok ? done("Your new password is saved. Log in with it.") : refused(result);
 }
-export async function pausePlanAction(_state: FormState, _formData: FormData): Promise<FormState> {
-  return planAction(pausePlan);
+
+export async function logoutAction(): Promise<void> {
+  await signOut({ redirect: false });
+  redirect("/my-account");
 }
-export async function cancelPlanAction(_state: FormState, _formData: FormData): Promise<FormState> {
-  return planAction(cancelPlan);
+
+/* Boxes */
+
+export async function reportDamageAction(_before: FormState, form: FormData): Promise<FormState> {
+  const lineId = text(form, "lineId");
+  if (!lineId) return badFields({ lineId: "Choose the disc that is damaged." });
+  return forMember(async (memberId) => {
+    const result = await reportDamagedDisc(memberId, lineId, text(form, "note"));
+    return result.ok ? done("Damage reported.") : bad(result.error);
+  });
+}
+
+export async function shipSingleAction(_before: FormState, form: FormData): Promise<FormState> {
+  return forMember(async (memberId) => {
+    const result = await askForSingleOrder(memberId, text(form, "boxId"));
+    return result.ok ? done("You asked us to ship order 1. We'll email you.") : bad(result.error);
+  });
+}
+
+/* Plan */
+
+const planAnswer = (result: PlanResult): FormState => (result.ok ? done(result.message) : { ...bad(result.error), clientSecret: result.clientSecret });
+
+export async function pausePlanAction(): Promise<FormState> {
+  return forMember(async (memberId) => planAnswer(await pausePlan(memberId)));
+}
+export async function resumePlanAction(): Promise<FormState> {
+  return forMember(async (memberId) => planAnswer(await resumePlan(memberId)));
+}
+export async function cancelPlanAction(): Promise<FormState> {
+  return forMember(async (memberId) => planAnswer(await cancelPlan(memberId)));
+}
+export async function keepPlanAction(): Promise<FormState> {
+  return forMember(async (memberId) => planAnswer(await keepPlan(memberId)));
+}
+
+/* Addresses */
+
+export async function saveAddressAction(_before: FormState, form: FormData): Promise<FormState> {
+  const parsed = parseAddress(Object.fromEntries(form));
+  if (!parsed.ok) return parsed.errors.kind ? bad(parsed.errors.kind) : badFields(parsed.errors);
+  const state = await forMember(async (memberId) => {
+    await saveAddress(memberId, parsed.value);
+    return done("Address saved.");
+  });
+  if (state.status !== "done") return state;
+  redirect("/my-account/addresses?saved=1");
+}
+
+/** "Use my shipping address" for billing, and the other way round. */
+export async function copyAddressAction(_before: FormState, form: FormData): Promise<FormState> {
+  const kind = text(form, "kind") === "billing" ? "billing" : "shipping";
+  return forMember(async (memberId) => {
+    const from = (await listAddresses(memberId)).find((address) => address.kind !== kind);
+    const parsed = parseAddress({ ...from, kind });
+    if (!parsed.ok) return bad("We couldn't copy that address. Add it by hand.");
+    await saveAddress(memberId, parsed.value);
+    return done("Address saved.");
+  });
+}
+
+/* Cards */
+
+export async function defaultCardAction(_before: FormState, form: FormData): Promise<FormState> {
+  return forMember(async (memberId) => {
+    const result = await makeDefaultCard(memberId, text(form, "id"));
+    return result.ok ? done("This card is used for your payments now.") : bad(result.error);
+  });
+}
+
+export async function removeCardAction(_before: FormState, form: FormData): Promise<FormState> {
+  return forMember(async (memberId) => {
+    const result = await removeCard(memberId, text(form, "id"));
+    return result.ok ? done("Card removed.") : bad(result.error);
+  });
+}
+
+/* Details */
+
+const detailsAnswer = (result: DetailsResult, saved: string): FormState => (result.ok ? done(saved) : refused(result));
+
+export async function saveNameAction(_before: FormState, form: FormData): Promise<FormState> {
+  return forMember(async (memberId) => detailsAnswer(await saveName(memberId, text(form, "displayName")), "Name saved."));
+}
+export async function changeEmailAction(_before: FormState, form: FormData): Promise<FormState> {
+  return forMember(async (memberId) => detailsAnswer(await changeEmail(memberId, { email: text(form, "email"), currentPassword: text(form, "currentPassword") }), "Email saved."));
+}
+export async function changePasswordAction(_before: FormState, form: FormData): Promise<FormState> {
+  return forMember(async (memberId) =>
+    detailsAnswer(await changePassword(memberId, { currentPassword: text(form, "currentPassword"), newPassword: text(form, "newPassword") }), "Password changed. Your other devices are logged out."),
+  );
 }

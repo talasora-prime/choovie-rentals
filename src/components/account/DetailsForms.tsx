@@ -45,7 +45,7 @@ export function PasswordForm({ action, username }: { action: FormAction; usernam
       {/* Password managers save the new password under this name. */}
       <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
       <PasswordField label="Current password" name="currentPassword" autoComplete="current-password" error={errorOf("currentPassword")} />
-      <PasswordField label="New password" name="newPassword" autoComplete="new-password" hint="At least 8 characters. This logs you out on your other devices." error={errorOf("newPassword")} />
+      <PasswordField label="New password" name="newPassword" autoComplete="new-password" hint="At least 8 characters." error={errorOf("newPassword")} />
       <div><SubmitButton busy={busy} look="secondary">Change password</SubmitButton></div>
     </form>
   );

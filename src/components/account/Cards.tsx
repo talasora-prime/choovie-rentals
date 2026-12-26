@@ -1,16 +1,16 @@
 import { Notice } from "@/components/ui";
-import type { PaymentMethodRecord } from "@/lib/account/payment-methods";
+import type { SavedCard } from "@/lib/payments/cards";
 import { ActionDialog } from "./ActionDialog";
 import type { FormAction } from "./form-state";
 
 const BRANDS: Record<string, string> = { visa: "Visa", mastercard: "Mastercard", amex: "American Express", discover: "Discover", diners: "Diners Club", jcb: "JCB", unionpay: "UnionPay" };
-export const cardName = (card: Pick<PaymentMethodRecord, "brand" | "last4">) => `${BRANDS[card.brand.toLowerCase()] ?? "Card"} ending in ${card.last4}`;
+export const cardName = (card: Pick<SavedCard, "brand" | "last4">) => `${BRANDS[card.brand.toLowerCase()] ?? "Card"} ending in ${card.last4}`;
 
 /** A card works until the last day of its month. */
-export const isExpired = (card: Pick<PaymentMethodRecord, "expMonth" | "expYear">, today: Date) => card.expYear * 12 + card.expMonth < today.getFullYear() * 12 + today.getMonth() + 1;
-const expiry = (card: PaymentMethodRecord) => `${String(card.expMonth).padStart(2, "0")}/${String(card.expYear).slice(-2)}`;
+export const isExpired = (card: Pick<SavedCard, "expMonth" | "expYear">, today: Date) => card.expYear * 12 + card.expMonth < today.getFullYear() * 12 + today.getMonth() + 1;
+const expiry = (card: SavedCard) => `${String(card.expMonth).padStart(2, "0")}/${String(card.expYear).slice(-2)}`;
 
-export function CardList({ cards, today, makeDefault, remove }: { cards: PaymentMethodRecord[]; today: Date; makeDefault: FormAction; remove: FormAction }) {
+export function CardList({ cards, today, makeDefault, remove }: { cards: SavedCard[]; today: Date; makeDefault: FormAction; remove: FormAction }) {
   const main = cards.find((card) => card.isDefault);
   return (
     <>

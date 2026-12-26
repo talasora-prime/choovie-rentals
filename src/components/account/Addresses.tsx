@@ -2,9 +2,9 @@
 
 import { ButtonLink, SelectField, TextField } from "@/components/ui";
 import type { AddressKind, AddressRecord } from "@/lib/account/addresses";
+import { US_STATES } from "@/lib/account/states";
 import { FormMessage, SubmitButton } from "./fields";
 import type { FormAction } from "./form-state";
-import { STATES } from "./states";
 import { useForm } from "./useForm";
 
 export const ADDRESS_WORDS = {
@@ -38,7 +38,7 @@ export function CopyAddressForm({ action, from, to }: { action: FormAction; from
 
 export function AddressForm({ kind, address, name, action }: { kind: AddressKind; address: AddressRecord | null; /** The member's own name, for an empty form. */ name: string; action: FormAction }) {
   const { form, state, busy, errorOf } = useForm(action);
-  const known = STATES.some(([code]) => code === address?.region);
+  const known = US_STATES.some(([code]) => code === address?.region);
   return (
     <form {...form} className="acc-form acc-form-wide">
       <FormMessage state={state} />
@@ -52,7 +52,7 @@ export function AddressForm({ kind, address, name, action }: { kind: AddressKind
         <SelectField label="State" name="region" autoComplete={`${kind} address-level1`} defaultValue={address?.region ?? ""} error={errorOf("region")}>
           <option value="" disabled>Choose a state</option>
           {address && !known ? <option value={address.region}>{address.region}</option> : null}
-          {STATES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+          {US_STATES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
         </SelectField>
         <TextField label="ZIP code" name="postalCode" inputMode="numeric" autoComplete={`${kind} postal-code`} defaultValue={address?.postalCode} maxLength={10} error={errorOf("postalCode")} />
       </div>

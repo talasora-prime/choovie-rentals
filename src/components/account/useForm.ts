@@ -8,6 +8,14 @@ const failed = bad("We couldn't save that. Check your connection and try again."
 // Next's redirect() travels as a thrown value and must keep going.
 const isRedirect = (error: unknown) => String((error as { digest?: unknown } | null)?.digest ?? "").startsWith("NEXT_REDIRECT");
 
+async function send(action: FormAction, state: FormState, data: FormData): Promise<FormState> {
+  const answer = await action(state, data);
+  if (!answer?.clientSecret) return answer;
+  const { confirmWithBank } = await import("@/components/commerce/stripe-browser");
+  const confirmed = await confirmWithBank(answer.clientSecret);
+  return confirmed.ok ? action(state, data) : bad(confirmed.error);
+}
+
 /**
  * One way for every account form. Without scripts the browser posts to the action itself. With scripts we send the form
  * ourselves, because React empties a form after its action: here everything typed stays, also when the connection drops.
@@ -39,7 +47,7 @@ export function useForm(action: FormAction, onDone?: (state: FormState) => void)
       if (busy) return;
       const data = new FormData(event.currentTarget);
       start(async () => {
-        const answer = await action(state, data).catch((error: unknown) => {
+        const answer = await send(action, state, data).catch((error: unknown) => {
           if (isRedirect(error)) throw error;
           return failed;
         });

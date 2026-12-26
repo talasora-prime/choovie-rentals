@@ -1,23 +1,21 @@
+import type { FeeRecord, PaymentRecord } from "@/lib/account/records";
 import { dollars } from "@/lib/plans";
-import type { FeeKind, FeeStatus } from "@/lib/rentals/types";
 import { tableDay } from "./format";
 
-export type PaymentRow = { id: string; description: string; amountCents: number; status: "started" | "succeeded" | "failed" | "refunded"; createdAt: Date };
-export type FeeRow = { id: string; kind: FeeKind; reason: string; amountCents: number; status: FeeStatus; createdAt: Date; chargedAt: Date | null };
 
-const PAYMENT: Record<PaymentRow["status"], string> = { started: "In progress", succeeded: "Paid", failed: "Declined", refunded: "Refunded" };
-const FEE: Record<FeeStatus, string> = { pending: "Not charged yet", notified: "We emailed you. Not charged yet", charged: "Charged", waived: "Dropped, nothing to pay", failed: "Card declined" };
+const PAYMENT: Record<PaymentRecord["status"], string> = { started: "In progress", succeeded: "Paid", failed: "Declined", refunded: "Refunded" };
+const FEE: Record<FeeRecord["status"], string> = { pending: "Not charged yet", notified: "We emailed you. Not charged yet", charged: "Charged", waived: "Dropped, nothing to pay", failed: "Card declined" };
 
 type Row = { id: string; day: Date; what: string; amountCents: number; status: string; bad: boolean };
 
 /** Every payment, newest first. Each row reads as a sentence on a phone and as a table on a wide screen. */
-export function PaymentList({ payments }: { payments: PaymentRow[] }) {
+export function PaymentList({ payments }: { payments: PaymentRecord[] }) {
   if (payments.length === 0) return <p className="acc-muted">No payments yet.</p>;
   return <MoneyTable caption="Payments" rows={payments.map((row) => ({ id: row.id, day: row.createdAt, what: row.description, amountCents: row.amountCents, status: PAYMENT[row.status], bad: row.status === "failed" }))} />;
 }
 
 /** Fees with their reason. We always email before any charge, and the page says so. */
-export function FeeList({ fees }: { fees: FeeRow[] }) {
+export function FeeList({ fees }: { fees: FeeRecord[] }) {
   if (fees.length === 0) return null;
   return (
     <section className="acc-section">

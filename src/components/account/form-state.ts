@@ -5,6 +5,8 @@ export type FormState = {
   message?: string;
   /** Next to a field, keyed by the field's name. */
   fields?: Record<string, string>;
+  /** The bank wants the member to confirm a payment. The browser does that and sends the form again. */
+  clientSecret?: string;
 };
 
 export type FormAction = (state: FormState, form: FormData) => Promise<FormState>;
