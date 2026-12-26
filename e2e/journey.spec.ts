@@ -308,7 +308,7 @@ test.describe("the staff area", () => {
 
 const TEST_KEYS = /^sk_test_\w{12}/.test(process.env.STRIPE_SECRET_KEY ?? "") && /^pk_test_\w{12}/.test(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "");
 
-// The keys must have been there at build time too. Stripe checks the time, so the clock stays real.
+// Stripe checks the time, so the clock stays real.
 test.describe("with Stripe test keys", () => {
   test.use({ settings: { PAYMENTS_MODE: "stripe" }, realTime: true, allowErrors: [/status of 402/] });
   test.skip(!TEST_KEYS, "No Stripe test keys in .env");

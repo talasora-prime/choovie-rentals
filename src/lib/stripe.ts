@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { paymentsState } from "@/lib/payments/mode";
+import { paymentsState, publishableKey } from "@/lib/payments/mode";
 
 const BROWSER_KEY = /^pk_test_\w{12,}$/;
 
@@ -16,7 +16,7 @@ export function stripe(): Stripe {
 
 /** The key the card form in the browser needs. Read when the page is asked for, so one build works with every key. */
 export function stripeBrowserKey(): string | null {
-  const key = process.env["NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"]?.trim() ?? "";
+  const key = publishableKey();
   return BROWSER_KEY.test(key) ? key : null;
 }
 

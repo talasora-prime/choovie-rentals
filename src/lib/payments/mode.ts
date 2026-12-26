@@ -8,6 +8,14 @@ export const UNAVAILABLE = "Payments are not available right now. Nothing was ch
 
 const TEST_KEY = /^(sk|rk|rkcs)_test_\w{12,}$/;
 
+/**
+ * The publishable key as it is now. `next build` replaces `process.env.NEXT_PUBLIC_...`, also with brackets, by the value it
+ * finds while building. A lookup by a name it can't see stays a lookup, so one build works with every key and with none.
+ */
+export function publishableKey(env: NodeJS.ProcessEnv = process.env): string {
+  return env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() ?? "";
+}
+
 /** `problem` is for the server log. It names settings and never shows a value. */
 export function paymentsState(): { mode: PaymentsMode; problem: string | null } {
   const mode = process.env.PAYMENTS_MODE?.trim() || "stripe";
@@ -25,7 +33,7 @@ function previewProblem(): string | null {
   if (process.env.NODE_ENV !== "production") return null;
   const keys = {
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
-    NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: process.env["NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"],
+    NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: publishableKey(),
     STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
   };
   const found = Object.entries(keys).filter(([, value]) => value?.trim()).map(([name]) => name);

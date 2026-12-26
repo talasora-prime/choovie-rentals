@@ -18,10 +18,8 @@ COPY . .
 # Bundled so the tools image needs no node_modules of its own. sharp has native code and stays outside.
 RUN npx esbuild scripts/*.ts --bundle --platform=node --target=node24 --format=esm --outdir=/out/scripts --out-extension:.js=.mjs \
   --external:sharp --log-level=warning --banner:js="import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);"
-# NEXT_PUBLIC_ values are written into the browser code at build time, so this is a build argument. Public by nature, test keys only.
-ARG NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
 ARG APP_COMMIT=
-ENV NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY} APP_COMMIT=${APP_COMMIT}
+ENV APP_COMMIT=${APP_COMMIT}
 RUN npm run build
 
 FROM base AS runner
@@ -31,7 +29,9 @@ COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/static ./.next/static
 RUN mkdir -p .next/cache /media && chown node:node .next/cache /media
+# The card form gets this key when a page is asked for. Public by nature, test keys only.
 ARG NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
+ENV NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}
 LABEL choovie.stripe="key:${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}"
 ARG APP_COMMIT=
 ENV APP_COMMIT=${APP_COMMIT}

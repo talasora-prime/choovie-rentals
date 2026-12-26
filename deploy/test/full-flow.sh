@@ -102,8 +102,7 @@ same "SSH offers keys only" "$(ssh "${ssh_opts[@]}" -o PubkeyAuthentication=no -
 same ".env is private" "$(vm "stat -c '%a %U' /opt/choovie/.env")" "600 root"
 same "the app is not root and cannot write its code" "$(vm "sudo /opt/choovie/current/deploy/compose.sh exec -T app sh -c 'id -u; touch /app/x 2>/dev/null && echo writable || echo read-only'" | tr '\n' ' ')" "1000 read-only "
 
-chunk=$(vm "sudo /opt/choovie/current/deploy/compose.sh exec -T app grep -rlF pk_test_onlyForThisTest123 .next/static .next/server | wc -l")
-if [ "$chunk" -gt 0 ]; then ok "the publishable key is in the build"; else fail "the publishable key is missing"; fi
+same "the publishable key is in the image" "$(vm "sudo /opt/choovie/current/deploy/compose.sh exec -T app printenv NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY")" pk_test_onlyForThisTest123
 same "the Stripe webhook answers without a login" "$(site -X POST -d '{}' -o /dev/null -w '%{http_code} %{num_redirects}' https://choovie.talasoraprime.com/api/account/stripe/webhook)" "503 0"
 payments() { vm "curl -s http://$NET.81:3000/api/health" | jq -r .payments; }
 same "without a key payments are off" "$(payments)" off

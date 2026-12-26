@@ -2,7 +2,7 @@
 # Builds one exact Git commit on this machine and copies images, scripts and posters to the VM.
 #   deploy/build-and-send.sh talasora@192.168.252.81 [commit, default HEAD]
 # SSH_OPTS: extra ssh options, for example "-i ~/.ssh/id_ed25519_servers". MEDIA_DIR: the posters (default: from .env, else ./media).
-# The Stripe publishable key is written into the browser code, so it comes from here: NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY in the
+# The Stripe publishable key is a setting inside the image, so it comes from here: NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY in the
 # environment, else in .env. Test keys only. The secret key and the webhook secret are set on the VM: make-env.sh set NAME.
 set -euo pipefail
 cd "$(dirname "$0")/.."
