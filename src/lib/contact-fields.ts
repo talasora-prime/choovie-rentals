@@ -1,67 +1,51 @@
-// Client-safe contact validation and public copy. Delivery settings stay in contact-mail.ts.
+// The contact form's rules and words. Safe to import in the browser; the server checks everything again.
 
 export const contactLimits = { name: 120, email: 254, question: 4000 } as const;
 
-/** Public mailbox shown only as a manual mailto. It is not the delivery recipient. */
-export const contactManualAddress = "customersupport@choovierentals.com";
+/** A field people never see. Only bots fill it in. */
+export const HONEYPOT = "website";
 
-export const contactSentDetail = "Your question was sent.";
+export type ContactFields = { name: string; email: string; question: string };
+export type ContactErrors = Partial<Record<keyof ContactFields | "form", string>>;
 
-export const unavailableMessage =
-  "Email is not available yet. You can email customersupport@choovierentals.com directly.";
+/** preview: checked and dropped, nobody receives it. */
+export type ContactResult = "preview" | "invalid" | "limited" | "failed";
 
-export const failedMessage =
-  "The message could not be sent. You can email customersupport@choovierentals.com directly.";
-
-export const limitedMessage =
-  "Please wait a few minutes before sending another question. You can email customersupport@choovierentals.com directly.";
+export const contactMessages: Record<Exclude<ContactResult, "invalid">, string> = {
+  preview: "This is a preview of the new site, so your message was not sent to Choovie. Nothing was saved.",
+  limited: "Too many messages in a short time. Wait 10 minutes, then try again.",
+  failed: "We couldn't check your message. Check your connection and try again.",
+};
 
 const emailShape = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const controls = /[\u0000-\u001F\u007F]/;
 const questionControls = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
-const recipientKeys = ["to", "cc", "bcc", "recipient", "replyTo", "reply_to", "from"] as const;
+const recipientKeys = ["to", "cc", "bcc", "recipient", "replyTo", "reply_to", "from"];
 
-export type ContactFields = {
-  name: string;
-  email: string;
-  question: string;
-};
-
-export type ContactErrors = Partial<Record<keyof ContactFields | "form", string>>;
-
-export function isSingleEmail(value: string): boolean {
-  return value.length <= contactLimits.email && emailShape.test(value) && !controls.test(value);
-}
-
-function text(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
+const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
 export function validateContact(input: unknown): { ok: true; value: ContactFields } | { ok: false; errors: ContactErrors } {
-  const record =
-    input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
-  if (recipientKeys.some((key) => Object.prototype.hasOwnProperty.call(record, key))) {
-    return { ok: false, errors: { form: "The form cannot choose the recipient." } };
+  const record = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+  if (recipientKeys.some((key) => Object.hasOwn(record, key))) {
+    return { ok: false, errors: { form: "The form cannot choose who receives the message." } };
   }
 
   const name = text(record.name);
   const email = text(record.email);
-  const question = text(record.question).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const question = text(record.question).replace(/\r\n?/g, "\n");
   const errors: ContactErrors = {};
 
   if (!name) errors.name = "Enter your name.";
-  else if (controls.test(name)) errors.name = "Enter a valid name.";
-  else if (name.length > contactLimits.name) errors.name = "Name must be 120 characters or fewer.";
+  else if (controls.test(name)) errors.name = "Enter your name on one line.";
+  else if (name.length > contactLimits.name) errors.name = `Use ${contactLimits.name} characters or fewer.`;
 
-  if (!email) errors.email = "Enter your email.";
-  else if (!isSingleEmail(email)) errors.email = email.length > contactLimits.email
-    ? "Email must be 254 characters or fewer."
-    : "Enter a valid email address.";
+  if (!email) errors.email = "Enter your email address.";
+  else if (email.length > contactLimits.email) errors.email = `Use ${contactLimits.email} characters or fewer.`;
+  else if (!emailShape.test(email) || controls.test(email)) errors.email = "Enter an email address like name@example.com.";
 
   if (!question) errors.question = "Enter your question.";
-  else if (questionControls.test(question)) errors.question = "Enter a valid question.";
-  else if (question.length > contactLimits.question) errors.question = "Question must be 4000 characters or fewer.";
+  else if (questionControls.test(question)) errors.question = "Your question has characters we can't read. Type it again.";
+  else if (question.length > contactLimits.question) errors.question = `Use ${contactLimits.question} characters or fewer.`;
 
-  if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { name, email, question } };
+  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value: { name, email, question } };
 }

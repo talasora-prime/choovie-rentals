@@ -10,7 +10,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  return { title: findTitle(slug)?.name ?? "Title" };
+  return { title: findTitle(slug)?.name ?? "We don't have that disc" };
 }
 
 function catalogDateLabel(value: string) {
