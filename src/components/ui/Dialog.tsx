@@ -5,17 +5,21 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 
 /**
  * A native modal dialog: focus stays inside, Escape closes, focus returns to the opener.
- * look="sheet" slides up from the bottom on a phone and is a side panel on a wide screen.
+ * look="wide" is for video. look="sheet" slides up from the bottom on a phone and is a side panel on a wide screen.
  */
-export function Dialog({ open, onClose, title, children, footer, look = "dialog" }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; look?: "dialog" | "sheet" }) {
+export function Dialog({ open, onClose, title, children, footer, look = "dialog" }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; look?: "dialog" | "sheet" | "wide" }) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
+  const used = useRef(false);
+  used.current ||= open;
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
   }, [open]);
+  // A page can hold a button with a dialog for every poster: nothing is in the page until one opens.
+  if (!used.current) return null;
   return (
     <dialog
       ref={ref}

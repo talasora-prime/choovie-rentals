@@ -1,0 +1,162 @@
+// The shop window: home, catalog, search and title pages, by mouse, by keyboard, by touch and without scripts.
+import type { Page } from "@playwright/test";
+import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./helpers";
+
+const MOVIES = "/product-type/movies";
+const count = (page: Page) => page.getByRole("status").filter({ hasText: /^\d[\d,]* (movie|disc|title)s?$/ }).first();
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 900;
+
+test.describe("every state is whole", () => {
+  const states = {
+    search: "/search?s=the",
+    "search without words": "/search",
+    "nothing found": "/search?s=qqqqzzzz",
+    "filters that exclude each other": `${MOVIES}?format=3d&genre=Horror&rating=G`,
+    "list of movies": `${MOVIES}?view=list&decade=1980`,
+    "list of discs": "/product-type/tv-shows?view=list",
+    "last page": `${MOVIES}?page=999`,
+    film: "/product/interstellar",
+    "long title": "/product/dr-strangelove-or-how-i-learned-to-stop-worrying-and-love-the-bomb",
+    "disc of a show": "/product/fallout-s2-d1",
+  };
+  for (const [name, path] of Object.entries(states)) {
+    test(name, async ({ page }) => {
+      expect((await page.goto(path))?.status()).toBe(200);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+      await expectNoSidewaysScroll(page);
+      await expectAccessible(page);
+    });
+  }
+
+  test("on a tablet nothing is too wide", async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    for (const path of ["/", MOVIES, "/product-type/tv-shows", "/product-type/coming-soon", "/product/interstellar"]) {
+      await page.goto(path);
+      await expectNoSidewaysScroll(page);
+    }
+  });
+});
+
+test("a filter changes the address, keeps the place, and Back undoes it", async ({ page }) => {
+  test.skip(isPhone(page), "phones have the sheet");
+  await page.goto(MOVIES);
+  const all = await count(page).textContent();
+  await page.evaluate(() => scrollTo(0, 200));
+  const box = page.getByRole("complementary", { name: "Filters" }).getByRole("checkbox", { name: /DVD/ });
+  await box.click();
+  await expect(page).toHaveURL(/\?format=dvd$/);
+  await expect(count(page)).not.toHaveText(all!);
+  await expect(box).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  await page.goBack();
+  await expect(count(page)).toHaveText(all!);
+  await expect(box).not.toBeChecked();
+});
+
+test("chips take filters away and hand on the focus", async ({ page }) => {
+  await page.goto(`${MOVIES}?format=4k&decade=1980,1990`);
+  await page.getByRole("link", { name: "Remove 1980s" }).press("Enter");
+  await expect(page).toHaveURL(/\?format=4k&decade=1990$/);
+  await expect(page.getByRole("link", { name: "Remove 1990s" })).toBeFocused();
+  await page.getByRole("link", { name: "Clear all" }).click();
+  await expect(page).toHaveURL(new RegExp(`${MOVIES}$`));
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});
+
+test("on a phone the filters open in a sheet that says what you get", async ({ page }) => {
+  test.skip(!isPhone(page), "wide screens have the column");
+  await page.goto(MOVIES);
+  await page.getByRole("link", { name: "Filters" }).click();
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await sheet.getByRole("checkbox", { name: /DVD/ }).click();
+  await expect(page).toHaveURL(/format=dvd/);
+  await expect(count(page)).toHaveText(/movies/);
+  const button = sheet.getByRole("button", { name: /^Show [\d,]+ movies$/ });
+  await expect(button).toHaveText(`Show ${await count(page).textContent()}`);
+  await expectAccessible(page, "dialog[open]");
+  await button.click();
+  await expect(sheet).toBeHidden();
+});
+
+test("search opens with /, answers while typing and follows the arrows", async ({ page }) => {
+  await page.goto("/");
+  await expect(async () => {
+    await page.keyboard.press("/");
+    await expect(page.getByRole("dialog", { name: "Search" })).toBeVisible({ timeout: 500 });
+  }).toPass();
+  const box = page.getByRole("combobox", { name: "Search movies and shows" });
+  await expect(box).toBeFocused();
+  await box.fill("interstellar");
+  await expect(page.getByRole("option", { name: /^Interstellar/ })).toBeVisible();
+  await expectAccessible(page, "dialog[open]");
+  await page.keyboard.press("Escape");
+  await expect(box).toBeHidden();
+  await page.getByRole("banner").getByRole("link", { name: "Search" }).click();
+  await box.fill("interstellar");
+  await expect(page.getByRole("option", { name: /^Interstellar/ })).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/product\/interstellar$/);
+});
+
+test("old search links look through everything", async ({ page }) => {
+  for (const old of ["/?s=fallout&post_type=product", `${MOVIES}?s=fallout`]) {
+    await page.goto(old);
+    await expect(page).toHaveURL(/\/search\?s=fallout$/);
+    await expect(page.getByRole("main").getByRole("link", { name: /Fallout.*Season 2, disc 1/ }).first()).toBeVisible();
+  }
+});
+
+test("a title page: choose a format, watch the trailer only when asked", async ({ page }) => {
+  const asked: string[] = [];
+  await page.route(/youtube/, (route) => { asked.push(route.request().url()); return route.fulfill({ contentType: "text/html", body: "<title>Trailer</title>" }); });
+  await page.goto("/product/interstellar");
+  await page.getByRole("group", { name: "Choose a format" }).getByText("Blu-ray", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: /Blu-ray/ })).toBeChecked();
+  await expect(page.getByRole("button", { name: /queue/i }).first()).toBeEnabled();
+  expect(asked).toEqual([]);
+  const trailer = page.getByRole("button", { name: "Trailer" });
+  await trailer.click();
+  await expect(page.locator("dialog iframe")).toHaveAttribute("src", /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog iframe")).toHaveCount(0);
+  await expect(trailer).toBeFocused();
+});
+
+test("on a phone the format list and the bar at the bottom always agree", async ({ page }) => {
+  test.skip(!isPhone(page), "the bar is only on small screens");
+  await page.goto("/product/interstellar");
+  const bar = page.getByRole("combobox", { name: "Format" });
+  const list = page.getByRole("group", { name: "Choose a format" });
+  await expect(bar).toHaveValue("4K UHD");
+  await expect(list.getByRole("radio", { name: /4K UHD/ })).toBeChecked();
+  await list.getByText("Blu-ray", { exact: true }).click();
+  await expect(bar).toHaveValue("Blu-Ray");
+  await bar.selectOption("4K UHD");
+  await expect(list.getByRole("radio", { name: /4K UHD/ })).toBeChecked();
+});
+
+test("the keyboard reaches the content in one step", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "Safari skips links with Tab unless a person turns that on");
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+});
+
+test.describe("without scripts", () => {
+  test.use({ javaScriptEnabled: false });
+  test("filters, pages and titles still work", async ({ page }) => {
+    await page.goto(MOVIES);
+    const filters = page.getByRole("complementary", { name: "Filters" });
+    await filters.getByRole("checkbox", { name: /DVD/ }).check();
+    await filters.getByRole("button", { name: "Show results" }).click();
+    await expect(page).toHaveURL(/format=dvd/);
+    await page.getByRole("link", { name: "Next" }).click();
+    await expect(page).toHaveURL(/format=dvd.*page=2/);
+    await page.getByRole("main").locator('a[href^="/product/"]').first().click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Movie Queue" }).first()).toBeVisible();
+  });
+});
