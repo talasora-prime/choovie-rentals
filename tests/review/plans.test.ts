@@ -338,7 +338,7 @@ test("FINDING: Stripe is away for five days, that counts as four declined tries,
   assert.ok((await liveOf(member.id)).currentPeriodEnd! > new Date("2027-03-01T00:00:00Z"));
 });
 
-test("FINDING: a refunded payment buys Priority Mail when the member tries again from the same page", { todo: "open finding" }, async () => {
+test("FINDING: a refunded payment buys Priority Mail when the member tries again from the same page", async () => {
   const [stand, a, b, film] = [stripeStandIn(), await person(), await person(), await disc("Alien", { copies: 1 })];
   for (const one of [a, b]) {
     await subscribe(one.id, { currentPeriodStart: new Date("2027-02-01T00:00:00Z"), currentPeriodEnd: new Date("2027-03-01T00:00:00Z"), ordersCountedFrom: new Date("2027-02-01T00:00:00Z") });
@@ -361,7 +361,7 @@ test("FINDING: a refunded payment buys Priority Mail when the member tries again
   assert.equal(stand.keptCents(), again.ok ? 499 : 0, `order placed: ${again.ok}, kept ${stand.keptCents()} cents`);
 });
 
-test("FINDING: the job and the member finish the same open payment at once: the refunded payment stays open and the plan can never be changed again", { todo: "open finding" }, async () => {
+test("FINDING: the job and the member finish the same open payment at once: the refunded payment stays open and the plan can never be changed again", async () => {
   const [stand, member] = [stripeStandIn(), await person()];
   await due(member.id);
   stand.mode = "answer lost";

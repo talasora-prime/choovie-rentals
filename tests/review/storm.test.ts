@@ -23,8 +23,7 @@ const any = <T>(list: T[]): T | undefined => list[Math.floor(random() * list.len
 before(async () => { await migrateTestDatabase(); await emptyEverything(); });
 after(async () => { stripeGone(); await finish(); });
 
-// todo: fails now and then until "the job and the member finish the same open payment at once" (plans.test.ts) is fixed.
-test("two hundred days of everybody at once", { timeout: 90_000, todo: "waits for the fix of finishPayment" }, async () => {
+test("two hundred days of everybody at once", { timeout: 90_000 }, async () => {
   const stand = stripeStandIn();
   const at = (day: number) => new Date(Date.parse("2027-02-01T16:00:00Z") + day * 86_400_000);
   setClockForTests(at(0));
