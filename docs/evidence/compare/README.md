@@ -30,4 +30,6 @@ Speed needs a Chromium from `npx playwright install chromium`.
 | `shots/` | The single pictures. `shots/new/` is not in Git: each run makes it again |
 | `parity.md` | What a member can see or do on the original, to tick off on the new site |
 
+To check only our own budgets, `npm run speed -- <address>` is quicker.
+
 Don't measure the original again without a reason. Its numbers and pictures are here, and its robots.txt does not want AI crawlers.

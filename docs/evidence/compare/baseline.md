@@ -15,7 +15,8 @@ So the new column is a starting point, not proof. Run the command again when the
   posters are sent in full size, for example `titles/eddington.jpg` with 1.2 MB. The simulated numbers hide most of this; a member on mobile data pays for it.
 - **The original is better in substance**: over 3,000 movies (its own words, 173 pages) with real posters, against 24 movies, many of them coloured rectangles. It explains
   the box and the 21-day return on the first page. Our home page still says "No late fees", which `docs/WORKFLOW.md` calls wrong.
-- **Budgets missed by the new column on a phone**: JavaScript (156 to 169 KB, budget 130), LCP of home (2.71 s, budget 1.8), best practices of the title page (96, budget 100).
+- **Budgets missed by the new column on a phone**: LCP of home (2.71 s, budget 1.8) and best practices of the title page (96, budget 100). JavaScript is 156 to 169 KB
+  counted this way; see the limits below before holding it against the 130 KB.
 
 ## Limits: read this before quoting a number
 
@@ -24,6 +25,8 @@ So the new column is a starting point, not proof. Run the command again when the
 - **One run for the original, three for ours.** A single run can be off by several points. The gap on a phone is far larger than that; desktop differences of a few points mean nothing.
 - **Other agents used the machine at the same time** (load 12 to 30 on 48 cores). The three runs of each page differ by at most one point.
 - **The original does more**: more titles, robot protection, statistics and shop scripts. Part of its weight pays for that.
+- **JavaScript here is every script the page fetched**, also those for the next pages. `npm run speed` counts only the scripts named in the first HTML, which is
+  what the budget means, so its number is lower. Use that one to judge the 130 KB.
 - **INP cannot be measured this way**: it needs real use. TBT is the nearest number.
 - **390 px pictures** come from a narrow window, not a real phone. The Lighthouse phone numbers do use a phone setting.
 - **One replaced picture**: the original's title page at 1440 px was taken before its poster had faded in. The sheet uses the project's picture of the same day,
