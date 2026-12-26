@@ -38,7 +38,7 @@ export function BoxRows({ boxes }: { boxes: BoxView[] }) {
         const words = boxWords(box);
         return (
           <li key={box.id}>
-            <Link href={`/my-account/orders#box-${box.number}`} className="acc-row">
+            <Link prefetch={false} href={`/my-account/orders#box-${box.number}`} className="acc-row">
               <BoxMeter orders={trayOrders(box, box.discsPerOrder)} label={`Box ${box.number}`} />
               <span><strong data-tone={words.tone}>{words.label}</strong><span>Box {box.number}</span></span>
             </Link>
@@ -77,7 +77,7 @@ export function PastBoxes({ boxes, moreHref }: { boxes: BoxView[]; moreHref: str
           );
         })}
       </ul>
-      {moreHref ? <p><Link href={moreHref} scroll={false} className="acc-link">Show older boxes</Link></p> : null}
+      {moreHref ? <p><Link prefetch={false} href={moreHref} scroll={false} className="acc-link">Show older boxes</Link></p> : null}
     </>
   );
 }

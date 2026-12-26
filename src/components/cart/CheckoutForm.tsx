@@ -140,7 +140,7 @@ export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email
         </div>
 
         <aside className="ck-side" aria-label="Your order">
-          <div className="ck-discs-head"><h2 className="ui-h3">Order {order.slot}</h2><Link href="/cart">Change discs</Link></div>
+          <div className="ck-discs-head"><h2 className="ui-h3">Order {order.slot}</h2><Link prefetch={false} href="/cart">Change discs</Link></div>
           <BoxMeter label={`Order ${order.slot}`} orders={[{ title: `Order ${order.slot}`, size: order.size, note: `${cart.length} of ${order.size} discs`, discs: cart.map((disc) => ({ ...disc, key: disc.discId })) }]} />
           <ul className="ck-discs">
             {cart.map((disc) => (
@@ -153,7 +153,7 @@ export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email
           </dl>
           <p className="ck-total" role="status"><strong>{dollars(cents)} today</strong><span>{cents > 0 ? "Discs are included in your plan" : "Included in your plan"}</span></p>
           <div className="ck-terms">
-            <Choice name="terms" aria-invalid={errors.terms ? true : undefined} aria-describedby={errors.terms ? "terms-error" : undefined} disabled={busy} label={<>I accept the <Link href="/terms-and-conditions" target="_blank">terms and conditions</Link></>} />
+            <Choice name="terms" aria-invalid={errors.terms ? true : undefined} aria-describedby={errors.terms ? "terms-error" : undefined} disabled={busy} label={<>I accept the <Link prefetch={false} href="/terms-and-conditions" target="_blank">terms and conditions</Link></>} />
             {errors.terms ? <p id="terms-error" className="ui-error" role="alert">{errors.terms}</p> : null}
           </div>
           {problem ? (

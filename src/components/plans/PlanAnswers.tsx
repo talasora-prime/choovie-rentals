@@ -46,7 +46,7 @@ export function ReturnLabel() {
       </dl>
       <p className="pl-label-note">
         This applies to orders shipped on or after January 1, 2027. Earlier orders follow the policy in effect when they shipped.{" "}
-        <Link href="/terms-and-conditions#return-window">Read the full rule</Link>
+        <Link prefetch={false} href="/terms-and-conditions#return-window">Read the full rule</Link>
       </p>
     </section>
   );
@@ -57,7 +57,7 @@ function Answer({ question, id, children }: { question: string; id?: string; chi
     <div>
       <h3 className="ui-h3">{question}</h3>
       <p>{children}</p>
-      {id ? <Link href={`/faq#${faqById(id).id}`}>Full answer<span className="sr-only">: {question}</span></Link> : null}
+      {id ? <Link prefetch={false} href={`/faq#${faqById(id).id}`}>Full answer<span className="sr-only">: {question}</span></Link> : null}
     </div>
   );
 }

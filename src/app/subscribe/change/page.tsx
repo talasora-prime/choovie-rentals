@@ -41,7 +41,7 @@ export default async function ChangePage({ searchParams }: { searchParams: Query
   return (
     <div className="ui-wrap pl-page su-page">
       <div className="su-head">
-        <Link href="/subscribe">Back to the plans</Link>
+        <Link prefetch={false} href="/subscribe">Back to the plans</Link>
         <h1 className="ui-h1">Change to {plan.name}</h1>
       </div>
       <Summary plan={plan} discs={discs} lines={[{ label: "Today", value: price, strong: true }, { label: `Then each month, from ${from}`, value: price }]} />
@@ -69,7 +69,7 @@ export default async function ChangePage({ searchParams }: { searchParams: Query
             {live.cancelAtPeriodEnd ? <li>Your plan was going to end{live.periodEnd ? ` ${longDate(live.periodEnd)}` : ""}. After this change it goes on each month until you cancel.</li> : null}
           </ul>
           <PayForm gateway={gatewayName()} card={cards[0] ?? null} amountCents={plan.priceCents} pay={payAndChange.bind(null, plan.slug)} label={`Pay ${price} and change plan`} busyLabel="Changing your plan" doneHref="/my-account/subscriptions">
-            <p className="su-code-on"><Link href="/my-account/subscriptions">Keep {live.plan.name}</Link></p>
+            <p className="su-code-on"><Link prefetch={false} href="/my-account/subscriptions">Keep {live.plan.name}</Link></p>
             <p className="su-preview">Preview: no real orders or payments</p>
           </PayForm>
         </section>
