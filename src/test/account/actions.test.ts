@@ -80,12 +80,17 @@ describe.each(CHANGES)("%s", (_name, run, work) => {
 describe("logging in", () => {
   const login = (next: string) => actions.loginAction(idle, form({ identifier: " ada@example.com ", password: "secret 123", next }));
   it("goes back only to pages of our own site", async () => {
-    vi.mocked(logIn).mockResolvedValue({ ok: true });
+    vi.mocked(logIn).mockResolvedValue({ ok: true, staff: false });
     await expect(login("/movie-que?slot=2")).rejects.toThrow("/movie-que?slot=2");
     for (const away of ["https://evil.example", "//evil.example", "/\\evil.example", "/\t/evil.example", "javascript:alert(1)", "/api/auth/signout", ""]) await expect(login(away), away).rejects.toThrow(/^\/my-account$/);
   });
+  it("takes staff to the staff area, unless they were on their way to a page", async () => {
+    vi.mocked(logIn).mockResolvedValue({ ok: true, staff: true });
+    await expect(login("")).rejects.toThrow(/^\/staff$/);
+    await expect(login("/cart")).rejects.toThrow(/^\/cart$/);
+  });
   it("stays only when asked to", async () => {
-    vi.mocked(logIn).mockResolvedValue({ ok: true });
+    vi.mocked(logIn).mockResolvedValue({ ok: true, staff: false });
     await login("").catch(() => {});
     await actions.loginAction(idle, form({ identifier: "ada", password: "x", remember: "1" })).catch(() => {});
     expect(vi.mocked(logIn).mock.calls.map(([input]) => input.remember)).toEqual([false, true]);
@@ -98,7 +103,7 @@ describe("logging in", () => {
   });
   it("a new account goes on to where the visitor was, never elsewhere", async () => {
     vi.mocked(registerMember).mockResolvedValue(ok);
-    vi.mocked(logIn).mockResolvedValue({ ok: true });
+    vi.mocked(logIn).mockResolvedValue({ ok: true, staff: false });
     const register = (next: string) => actions.registerAction(idle, form({ email: "ada@example.com", password: "secret 123", displayName: "Ada", next }));
     await expect(register("/subscribe/start?plan=masterpiece")).rejects.toThrow("/subscribe/start?plan=masterpiece");
     await expect(register("https://evil.example")).rejects.toThrow(/^\/my-account$/);

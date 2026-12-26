@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { lazy, Suspense, useEffect, useState, type MouseEvent } from "react";
 import { useQueue } from "@/components/queue/QueueProvider";
 import { MenuIcon, QueueIcon, SearchIcon } from "./icons";
-import { isCurrent, mainNav, QUEUE, SEARCH } from "./nav";
+import { isCurrent, mainNav, QUEUE, SEARCH, STAFF } from "./nav";
 
 // Both load when someone reaches for them, not with the page.
 const loadSearch = () => import("@/components/search/SearchOverlay");
@@ -13,11 +13,11 @@ const loadMenu = () => import("./MenuSheet");
 const SearchOverlay = lazy(loadSearch);
 const MenuSheet = lazy(loadMenu);
 
-export function MainNav() {
+export function MainNav({ staff }: { staff: boolean }) {
   const pathname = usePathname();
   return (
     <ul>
-      {mainNav.map((item) => (
+      {(staff ? [...mainNav, STAFF] : mainNav).map((item) => (
         <li key={item.href}>
           <Link href={item.href} prefetch={false} aria-current={isCurrent(pathname, item.href) ? "page" : undefined}>{item.label}</Link>
         </li>
@@ -73,7 +73,7 @@ export function QueueLink({ known }: { known: number }) {
 }
 
 /** Phone only. Without script it jumps to the same links in the footer. */
-export function MenuButton({ signedIn }: { signedIn: boolean }) {
+export function MenuButton({ signedIn, staff }: { signedIn: boolean; staff: boolean }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   useEffect(() => setOpen(false), [pathname]);
@@ -94,7 +94,7 @@ export function MenuButton({ signedIn }: { signedIn: boolean }) {
       >
         <MenuIcon />
       </a>
-      {open ? <Suspense><MenuSheet signedIn={signedIn} pathname={pathname} onClose={() => setOpen(false)} /></Suspense> : null}
+      {open ? <Suspense><MenuSheet signedIn={signedIn} staff={staff} pathname={pathname} onClose={() => setOpen(false)} /></Suspense> : null}
     </>
   );
 }
