@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { plural } from "@/components/account/format";
+import { OnTheShelf } from "@/components/queue/OnTheShelf";
 import { stateWords } from "@/components/queue/QueueItem";
 import { BoxMeter, Button, ButtonLink, EmptyState, FormatMark, Notice, Poster, useToast } from "@/components/ui";
+import type { OrderSize } from "@/lib/cart/service";
 import { fillOrderAction, moveBackAction, putBackAction, type CartAnswer } from "@/lib/cart/actions";
 import { discName, type DiscView } from "@/lib/queue/disc-view";
 import type { OrderStatus } from "@/lib/queue/status";
@@ -14,20 +16,23 @@ import "./cart.css";
 
 type Props = {
   cart: DiscView[];
-  order: { slot: 1 | 2; size: number };
+  order: OrderSize;
   /** Discs in the queue that could fill the free places now. */
   waiting: number;
   status: OrderStatus;
+  /** Discs in stock, when the queue can't complete the order. */
+  shelf: DiscView[];
 };
 
 /** The discs of the order being built. They stay in the queue until the order is placed. */
-export function CartBoard({ cart, order, waiting, status }: Props) {
+export function CartBoard({ cart, order, waiting, status, shelf }: Props) {
   const router = useRouter();
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [refreshing, startRefresh] = useTransition();
   const free = order.size - cart.length;
   const stuck = cart.filter((disc) => disc.state !== "ready");
+  const enough = cart.length >= order.fewest && free >= 0;
   const canFill = Math.min(free, waiting);
 
   async function run(name: string, action: () => Promise<CartAnswer>, done?: () => void) {
@@ -82,17 +87,18 @@ export function CartBoard({ cart, order, waiting, status }: Props) {
           <aside className="od-side" aria-label="Your order">
             <BoxMeter label={`Order ${order.slot}`} orders={[{ title: `Order ${order.slot}`, size: order.size, note: `${cart.length} of ${order.size} discs`, discs: cart.map((disc) => ({ ...disc, key: disc.discId })) }]} />
             <p className="od-total"><strong>$0.00 today</strong><span>Included in your plan</span></p>
-            {free > 0 ? <p>Order {order.slot} needs {order.size} discs. Add {free} more.</p> : null}
+            {free > 0 && !enough ? <p>Order {order.slot} needs {order.size} discs. Add {free} more.</p> : null}
             {free < 0 ? <p className="od-note">Order {order.slot} is full at {order.size} discs. Move {plural(-free, "disc")} back to your queue.</p> : null}
             {stuck.length > 0 && free <= 0 ? <p className="od-note">{plural(stuck.length, "disc")} can&apos;t ship now. Move {stuck.length === 1 ? "it" : "them"} back to your queue.</p> : null}
             <div className="od-actions">
               {free > 0 ? fill : null}
-              {free === 0 && stuck.length === 0 && status.canOrder ? <ButtonLink look="primary" href="/checkout">Go to checkout</ButtonLink> : null}
+              {enough && stuck.length === 0 && status.canOrder ? <ButtonLink look="primary" href="/checkout">Go to checkout</ButtonLink> : null}
               <ButtonLink look={free > 0 && !fill ? "primary" : "secondary"} href={free > 0 && !fill ? "/product-type/movies" : "/movie-que"}>{free > 0 && !fill ? "Add discs" : "Open your queue"}</ButtonLink>
             </div>
           </aside>
         </div>
       )}
+      <OnTheShelf discs={shelf} where="order" busy={busy !== null || refreshing} onAdd={(disc) => void run(disc.discId, () => putBackAction(disc.discId))} />
     </>
   );
 }

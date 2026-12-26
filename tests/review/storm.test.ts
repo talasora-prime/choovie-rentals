@@ -8,9 +8,10 @@ import { boxes, discCopies, rentalOrderLines } from "../../src/db/schema";
 import { askForSingleOrder, reportDamagedDisc } from "../../src/lib/account/box-requests";
 import { changePlan, pausePlan, resumePlan } from "../../src/lib/account/subscription";
 import { setClockForTests } from "../../src/lib/clock";
-import { acceptSingleOrder, checkInDisc, markDelivered, packScan, returnScanned, shipBox, unpackBox } from "../../src/lib/rentals/fulfilment";
+import { acceptSingleOrder, checkInDisc, finishWithoutReplacements, markDelivered, packScan, returnScanned, shipBox, unpackBox } from "../../src/lib/rentals/fulfilment";
 import { runDaily } from "../../src/lib/rentals/jobs";
 import { placeOrderInBox, PlacementError } from "../../src/lib/rentals/placement";
+import { readRentalState } from "../../src/lib/rentals/state";
 import { disc, emptyEverything, finish, migrateTestDatabase, person, subscribe, tracking } from "../staff/fixtures";
 import { stripeGone, stripeStandIn } from "./stripe-stand-in";
 
@@ -29,6 +30,7 @@ test("two hundred days of everybody at once", { timeout: 90_000 }, async () => {
   setClockForTests(at(0));
   const staff = await person("staff");
   const films = await Promise.all(Array.from({ length: 14 }, (_, i) => disc(`Film ${i}`, { copies: 3, cost: 1000 })));
+  const filler = await Promise.all(Array.from({ length: 8 }, (_, i) => disc(`Filler ${i}`, { copies: 40, cost: 1000 })));
   const members = await Promise.all(Array.from({ length: 8 }, () => person()));
   for (const [i, one] of members.entries()) await subscribe(one.id, { currentPeriodStart: at(0), currentPeriodEnd: at(28), ordersCountedFrom: at(0), createdAt: at(0) }, i % 3 ? "cinematic-gold" : "infinite");
   const crashes: string[] = [];
@@ -45,7 +47,11 @@ test("two hundred days of everybody at once", { timeout: 90_000 }, async () => {
     const work: Promise<unknown>[] = [run("daily", () => runDaily()), run("daily", () => runDaily())];
     for (const one of members) for (let i = 0; i < 2; i += 1) {
       const wanted = [...new Set([any(films)!, any(films)!, any(films)!])].map((film) => film.id);
-      work.push(run("order", () => db().transaction((tx) => placeOrderInBox(tx, { memberId: one.id, idempotencyKey: randomUUID(), discIds: wanted, service: "ground", billing: address, delivery: address }))));
+      work.push(run("order", async () => {
+        const { next } = await readRentalState(one.id);
+        const discIds = [...wanted, ...filler.map((film) => film.id)].slice(0, next.ok ? next.discsPerOrder : 6);
+        return db().transaction((tx) => placeOrderInBox(tx, { memberId: one.id, idempotencyKey: randomUUID(), discIds, service: "ground", billing: address, delivery: address }));
+      }));
     }
     const someone = any(members)!;
     work.push(run("change plan", () => changePlan(someone.id, any(["cinematic-gold", "masterpiece", "infinite"]))), run("pause", async () => { await pausePlan(someone.id); return resumePlan(someone.id); }));
@@ -53,6 +59,7 @@ test("two hundred days of everybody at once", { timeout: 90_000 }, async () => {
       const mine = codes.filter((one) => one.boxId === box.id);
       if (box.status === "open") work.push(run("ask single", () => askForSingleOrder(box.memberId, box.id)), ...(random() < 0.3 ? [run("single", () => acceptSingleOrder(staff, { boxId: box.id, note: "asked" }))] : []));
       if (box.status === "ready") for (const one of mine) work.push(run("pack", () => packScan(staff, { boxId: box.id, code: one.code })));
+      if (box.status === "ready" && random() < 0.5) work.push(run("finish without replacement", () => finishWithoutReplacements(staff, box.id)));
       if (box.status === "packed") work.push(random() < 0.1 ? run("unpack", () => unpackBox(staff, box.id)) : run("ship", () => shipBox(staff, { boxId: box.id, tracking: tracking(), overruleReason: "test" })));
       if (box.status === "shipped") work.push(run("deliver", () => markDelivered(staff, { boxId: box.id })));
       if (box.status === "delivered" && random() < 0.1) work.push(run("scan", () => returnScanned(staff, { boxId: box.id })));

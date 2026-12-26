@@ -18,6 +18,7 @@ export type PlacementCode =
   | Extract<Placement, { ok: false }>["code"]
   | "payment_due"
   | "no_discs"
+  | "order_not_full"
   | "too_many_discs"
   | "same_disc_twice"
   | "not_available"
@@ -128,12 +129,19 @@ async function findPlaced(tx: Tx, request: OrderRequest): Promise<PlacedOrder | 
   };
 }
 
+/** The plans say "2 orders of 6", so an order is placed full. Set to false when Choovie allows smaller ones. */
+export const ORDERS_MUST_BE_FULL = true;
+
+/** The fewest discs an order can be placed with. */
+export const fewestDiscs = (size: number) => (ORDERS_MUST_BE_FULL ? size : 1);
+
 async function checkDiscs(tx: Tx, ids: string[], limit: number, slot: number): Promise<DiscView[]> {
-  if (ids.length === 0) throw new PlacementError("no_discs", `Add at least one disc to place order ${slot}.`);
+  if (ids.length === 0) throw new PlacementError("no_discs", `Order ${slot} needs ${limit} discs. Add them from your queue.`);
+  if (new Set(ids).size !== ids.length) throw new PlacementError("same_disc_twice", "Each disc can be in an order once.");
+  if (ids.length < fewestDiscs(limit)) throw new PlacementError("order_not_full", `Order ${slot} needs ${limit} discs. Add ${limit - ids.length} more.`);
   if (ids.length > limit) {
     throw new PlacementError("too_many_discs", `Order ${slot} is full at ${limit} discs. Remove ${ids.length - limit} to place it.`);
   }
-  if (new Set(ids).size !== ids.length) throw new PlacementError("same_disc_twice", "Each disc can be in an order once.");
   const found = await readDiscs(ids, tx);
   const missing = ids.filter((id) => !found.has(id));
   if (missing.length > 0) throw new PlacementError("not_available", "One of these discs is no longer in our catalog. Remove it to place this order.", missing);
