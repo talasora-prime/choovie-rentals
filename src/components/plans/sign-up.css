@@ -67,8 +67,8 @@
   .wl-page .pl-head { margin-bottom: 0; }
   .wl-fill { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(28px, 3vw, 44px); }
   .wl-box { max-width: 980px; }
-  .wl-next { position: sticky; z-index: 5; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-inline: calc(-1 * var(--gutter)); padding: 10px var(--gutter); border-bottom: 1px solid var(--color-line); background: var(--color-night); }
-  html:has(.wl-next) { scroll-padding-top: 90px; }
+  .wl-next { position: sticky; z-index: 5; top: var(--head); display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-inline: calc(-1 * var(--gutter)); padding: 10px var(--gutter); border-bottom: 1px solid var(--color-line); background: var(--color-night); }
+  html:has(.wl-next) { scroll-padding-top: calc(var(--head) + 90px); }
   @media (max-height: 560px) { .wl-next { position: static; } }
   .wl-next p { line-height: 1.3; }
   .wl-next .ui-btn { flex: none; }

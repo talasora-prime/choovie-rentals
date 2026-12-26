@@ -19,6 +19,8 @@ export { expect };
 
 /** WCAG 2.2 A and AA, plus axe's best practices for headings and landmarks. Pass a selector to check one part. */
 export async function expectAccessible(page: Page, selector?: string): Promise<void> {
+  // In a scrolled page a bar that stays on the screen can cover half of a button, and axe then calls the button too small.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.evaluate(axe.source);
   const results = await page.evaluate(async (part) => {
     const axe = (window as unknown as { axe: { run: (context: unknown, options: unknown) => Promise<AxeResults> } }).axe;

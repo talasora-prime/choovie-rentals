@@ -2,23 +2,25 @@
 // keyboard alone. The pages are in accessibility-pages.ts. What was checked by hand is in docs/evidence/accessibility.md.
 // The members come from scripts/dev/account-states.ts: members.ts makes one set before the tests, and a test that changes
 // something makes its own with `fresh`.
-import { readdirSync } from "node:fs";
-import type { Browser, Locator, Page } from "@playwright/test";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Cookie, Locator, Page } from "@playwright/test";
 import { E2E, ENTRIES, JOURNEY, STAFF_CATALOG } from "./accessibility-pages";
 import { expect, expectAccessible, test as base } from "./helpers";
 import { makeMembers, PASSWORD } from "./members";
 
-type Login = Awaited<ReturnType<Awaited<ReturnType<Browser["newContext"]>>["storageState"]>>;
+const loginFile = (member: string) => join(process.env.E2E_LOGINS!, `${member}.json`);
 
 /**
- * `as("waiting")` logs this page in as the member in that state who is there for all tests. Every worker logs in once for each.
+ * `as("waiting")` logs this page in as the member in that state who is there for all tests. A login is kept for all workers: the shop
+ * refuses an account that logs in too often.
  * `fresh("waiting")` makes a new one for this test alone, logs in, and gives the start of the email address.
  */
-const test = base.extend<{ login: (member: string) => Promise<void>; as: (state: string) => Promise<void>; fresh: (state: string) => Promise<string> }, { logins: Map<string, Login> }>({
-  logins: [async ({}, use) => use(new Map()), { scope: "worker" }],
-  login: async ({ browser, context, logins }, use, info) => {
+const test = base.extend<{ login: (member: string) => Promise<void>; as: (state: string) => Promise<void>; fresh: (state: string) => Promise<string> }>({
+  login: async ({ browser, context }, use, info) => {
     await use(async (member) => {
-      if (!logins.has(member)) {
+      const file = loginFile(member);
+      if (!existsSync(file)) {
         const other = await browser.newContext({ baseURL: info.project.use.baseURL });
         const page = await other.newPage();
         await page.goto("/my-account");
@@ -26,18 +28,18 @@ const test = base.extend<{ login: (member: string) => Promise<void>; as: (state:
         await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
         await page.getByRole("main").getByRole("button", { name: "Log in" }).click();
         await expect(page.getByRole("main").getByRole("button", { name: "Log out" }), `${member} can't log in`).toBeVisible();
-        logins.set(member, await other.storageState());
+        writeFileSync(file, JSON.stringify(await other.cookies()));
         await other.close();
       }
-      await context.addCookies(logins.get(member)!.cookies);
+      await context.addCookies(JSON.parse(readFileSync(file, "utf8")) as Cookie[]);
     });
   },
   as: async ({ login }, use) => use((state) => login(`${E2E}${state}`)),
-  fresh: async ({ login, logins }, use, info) => {
+  fresh: async ({ login }, use, info) => {
     await use(async (state) => {
-      const prefix = `${E2E}${info.project.name}-`;
+      const prefix = `${E2E}${info.parallelIndex}-`; // Tests at the same time never share one.
       makeMembers(prefix, state);
-      logins.delete(`${prefix}${state}`);
+      rmSync(loginFile(`${prefix}${state}`), { force: true });
       await login(`${prefix}${state}`);
       return `${prefix}${state}`;
     });

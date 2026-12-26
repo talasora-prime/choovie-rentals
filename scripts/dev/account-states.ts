@@ -4,9 +4,9 @@
 // Log in as <state>@example.com with the password below. Late returns need a server with the same moved clock, because the
 // return rules start on January 1, 2027: NODE_OPTIONS="--require ./scripts/dev/moved-clock.cjs" MOVED_CLOCK=2027-03-10 npm run dev
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNotNull, like, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, like, or, sql } from "drizzle-orm";
 import { closeDb, db } from "../../src/db";
-import { addresses, boxes, discCopies, discIssues, discs, fees, paymentMethods, payments, plans, queueItems, rentalOrderLines, rentalOrders, subscriptions, titles, users } from "../../src/db/schema";
+import { addresses, boxes, discCopies, discIssues, discs, fees, paymentMethods, payments, plans, queueItems, rateLimits, rentalOrderLines, rentalOrders, subscriptions, titles, users } from "../../src/db/schema";
 import { hashPassword } from "../../src/lib/auth/password";
 import { planBySlug } from "../../src/lib/plans";
 import type { BoxStatus, DiscCondition, FeeStatus } from "../../src/lib/rentals/types";
@@ -80,10 +80,11 @@ async function main() {
   const states = Object.entries(STATES).filter(([state]) => only.length === 0 || only.includes(state));
   const emails = states.map(([state]) => `${prefix}${state}@example.com`);
   // new-...@example.com are the members that signed up on the page, by hand or in a browser test.
-  const old = await db().select({ id: users.id }).from(users).where(only.length === 0 ? or(inArray(users.email, emails), like(users.email, "new-%@example.com")) : inArray(users.email, emails));
+  const old = await db().select({ id: users.id }).from(users).where(only.length > 0 ? inArray(users.email, emails) : or(inArray(users.email, emails), like(users.email, "new-%@example.com"), prefix ? like(users.email, `${prefix}%@example.com`) : undefined));
   if (old.length > 0) {
     const ids = old.map((row) => row.id);
-    const used = await db().select({ id: rentalOrderLines.copyId }).from(rentalOrderLines).innerJoin(rentalOrders, eq(rentalOrders.id, rentalOrderLines.orderId)).where(and(inArray(rentalOrders.memberId, ids), isNotNull(rentalOrderLines.copyId)));
+    // A copy that is back can be in the next box already, so it stays as it is.
+    const used = await db().select({ id: rentalOrderLines.copyId }).from(rentalOrderLines).innerJoin(rentalOrders, eq(rentalOrders.id, rentalOrderLines.orderId)).where(and(inArray(rentalOrders.memberId, ids), isNotNull(rentalOrderLines.copyId), isNull(rentalOrderLines.checkedInAt)));
     for (const table of [queueItems, subscriptions]) await db().delete(table).where(inArray(table.userId, ids));
     await db().delete(discIssues).where(inArray(discIssues.memberId, ids));
     await db().delete(fees).where(inArray(fees.memberId, ids));
@@ -91,6 +92,8 @@ async function main() {
     await db().delete(users).where(inArray(users.id, ids));
     if (used.length > 0) await db().update(discCopies).set({ status: "available" }).where(inArray(discCopies.id, used.map((row) => row.id!)));
   }
+  // A new member has no used-up login tries.
+  await db().delete(rateLimits).where(or(...emails.map((email) => like(rateLimits.key, `login%:${email}`))));
   const passwordHash = await hashPassword(PASSWORD);
   for (const [state, setup] of states) await addMember(`${prefix}${state}`, setup, passwordHash);
   console.log(`${emails.length} members ready. Password: ${PASSWORD}`);
@@ -175,7 +178,10 @@ async function addBox(memberId: string, member: MemberSetup, setup: BoxSetup, tu
 async function wellStocked(): Promise<Disc[]> {
   const rows = await db().select({ id: discCopies.discId }).from(discCopies).where(eq(discCopies.status, "available")).groupBy(discCopies.discId).having(sql`count(*) > 2`);
   const ids = new Set(rows.map((row) => row.id));
-  return shelf.filter((disc) => ids.has(disc.id));
+  const stocked = shelf.filter((disc) => ids.has(disc.id));
+  // Browser tests run side by side: each starts somewhere else, so they don't all take the last copy of the same disc.
+  const start = prefix ? Math.floor(Math.random() * stocked.length) : 0;
+  return [...stocked.slice(start), ...stocked.slice(0, start)];
 }
 
 async function giveCopy(lineId: string, discId: string, inHouse: boolean, packed: boolean) {
