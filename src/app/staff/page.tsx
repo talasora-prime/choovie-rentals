@@ -60,7 +60,7 @@ export default async function TodayPage() {
         </>
       ) : null}
       <h2 className="st-h2">Boxes out</h2>
-      <ul className="st-row">
+      <ul className="st-row items-baseline">
         {quiet.map(([what, n, href]) => <li key={what}><Link className="st-link" href={href} prefetch={false}>{what}: {n}</Link></li>)}
         {today.openIssues ? <li className="st-dim">Free replacements still to send: {today.openIssues}. They are packed with the member&apos;s next box.</li> : null}
       </ul>

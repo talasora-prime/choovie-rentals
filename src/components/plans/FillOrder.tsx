@@ -5,25 +5,29 @@ import { AddToQueue } from "@/components/queue/AddToQueue";
 import { useQueue } from "@/components/queue/QueueProvider";
 import { BoxTray, ButtonLink, PosterCard } from "@/components/ui";
 import type { TitleCard } from "@/lib/catalog/types";
+import type { DiscView } from "@/lib/queue/disc-view";
 
-/** The first order fills while you pick. The box shows the discs from this page that are in the queue, and counts the others. */
-export function FillOrder({ titles, size }: { titles: TitleCard[]; size: number }) {
+/** The first order fills while you pick. `queue` holds the discs that were chosen before the plan. */
+export function FillOrder({ titles, queue, size }: { titles: TitleCard[]; queue: DiscView[]; size: number }) {
   const { ids, ready, refresh } = useQueue();
   // The login happened on the page before, so the queue is read again here.
   useEffect(() => void refresh(), [refresh]);
 
-  const known = new Map(titles.flatMap((title) => title.discs.map((disc) => [disc.discId, { title, format: disc.format }] as const)));
+  const known = new Map([
+    ...titles.flatMap(({ name, posterKey, posterColor, discs }) => discs.map(({ discId, format }) => [discId, { name, posterKey, posterColor, format }] as const)),
+    ...queue.map(({ discId, name, posterKey, posterColor, format }) => [discId, { name, posterKey, posterColor, format }] as const),
+  ]);
   const first = ids.slice(0, size);
   const discs = first.map((id) => {
     const found = known.get(id);
-    return { key: id, name: found?.title.name ?? "In your queue", format: found?.format ?? ("Blu-Ray" as const), posterKey: found?.title.posterKey ?? null, posterColor: found?.title.posterColor ?? null };
+    return found ? { key: id, ...found } : { key: id, name: "In your queue", format: "Blu-Ray" as const, posterKey: null, posterColor: null };
   });
   const missing = Math.max(0, size - ids.length);
   const word = (n: number) => (n === 1 ? "disc" : "discs");
   return (
     <div className="wl-fill">
       <div className="wl-box"><BoxTray label="Your first order" orders={[{ title: "Order 1", size, discs, note: `${discs.length} of ${size}` }]} /></div>
-      <h2 className="ui-h2 wl-title">Pick your first discs</h2>
+      <h2 className="ui-h2 wl-title">{queue.length > 0 ? "Pick more discs" : "Pick your first discs"}</h2>
       {/* Stays in sight while you scroll through the posters. */}
       <div className="wl-next">
         <p aria-live="polite">{!ready ? "Reading your queue" : missing === 0 ? "You have enough discs for order 1." : ids.length === 0 ? `Order 1 needs ${size} discs.` : `Add ${missing} more ${word(missing)} for order 1.`}</p>

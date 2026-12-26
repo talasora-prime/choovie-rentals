@@ -15,7 +15,7 @@ const button = (page: Page, name: string) => page.getByRole("main").getByRole("b
 async function register(page: Page, next = "", name = "Ada Lindqvist") {
   const email = `e2e-${randomUUID()}@example.com`;
   await page.goto(`/my-account/register${next && `?next=${encodeURIComponent(next)}`}`);
-  await field(page, "Your name").fill(name);
+  await field(page, "Your name (optional)").fill(name);
   await field(page, "Email").fill(email);
   await field(page, "Password").fill(PASSWORD);
   await button(page, "Create account").click();
