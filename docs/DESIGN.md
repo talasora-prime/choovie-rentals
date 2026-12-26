@@ -68,5 +68,5 @@ Loading, empty, error, long-text, signed-out, no-plan and out-of-stock states; k
 
 ## Speed budget (production build, mobile Lighthouse, median of 3)
 
-Performance >= 95, accessibility 100, best practices 100. LCP < 1.8 s, CLS < 0.02, INP < 150 ms, first-load JS < 130 KB
+Performance >= 95, accessibility 100, best practices 100. LCP < 1.8 s, CLS < 0.02, INP < 150 ms, first-load JS: at most 20 KB of our own on top of React and Next (131 KB)
 gzip on public pages, search answers < 100 ms on the server. Posters: AVIF/WebP, sized per slot, lazy below the fold.
