@@ -1,0 +1,91 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import type { PayAnswer } from "@/app/subscribe/actions";
+import { CardFields, type CardFieldsHandle } from "@/components/commerce/CardFields";
+import { payWithBank } from "@/components/commerce/stripe-browser";
+import { Button, Notice } from "@/components/ui";
+import type { GatewayName } from "@/lib/payments";
+import type { SavedCard } from "@/lib/payments/cards";
+
+const FAILED = { ok: false as const, error: "We got no answer. Check your connection and try again. You won't pay twice." };
+const cardName = (brand: string) => (brand === "amex" ? "American Express" : brand.charAt(0).toUpperCase() + brand.slice(1));
+const month = (card: SavedCard) => `${String(card.expMonth).padStart(2, "0")}/${String(card.expYear).slice(-2)}`;
+
+type Props = {
+  gateway: GatewayName;
+  card: SavedCard | null;
+  /** Server action that takes the money and makes the change. Safe to send twice. */
+  pay: () => Promise<PayAnswer>;
+  label: string;
+  busyLabel: string;
+  doneHref: string;
+  children?: ReactNode;
+};
+
+/** Card and payment behind one button. The card goes from this page straight to Stripe. */
+export function PayForm({ gateway, card, pay, label, busyLabel, doneHref, children }: Props) {
+  const router = useRouter();
+  const fields = useRef<CardFieldsHandle>(null);
+  const running = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [another, setAnother] = useState(false);
+  const [ready, setReady] = useState(false);
+  /** A new number gives empty card fields. */
+  const [round, setRound] = useState(0);
+  const cards = gateway === "stripe";
+  const typing = cards && (!card || another);
+
+  async function run(): Promise<PayAnswer> {
+    if (typing) {
+      const saved = await fields.current!.save();
+      if (!saved.ok) return saved;
+    }
+    const answer = await payWithBank(pay);
+    // The card is on the account now. Unless it was refused, a second try uses it instead of saving it again.
+    if (typing && !answer.ok) {
+      const refused = "reason" in answer && (answer.reason === "declined" || answer.reason === "no_card");
+      if (refused) { setAnother(true); setReady(false); setRound((n) => n + 1); } else setAnother(false);
+      router.refresh();
+    }
+    return answer;
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    setError(null);
+    const answer = await run().catch(() => FAILED);
+    if (answer.ok) return router.replace(doneHref); // The button stays busy until the next page is there.
+    running.current = false;
+    setBusy(false);
+    setError(answer.error);
+    if ("reload" in answer && answer.reload) router.refresh();
+  }
+
+  return (
+    <form className="su-form" onSubmit={submit}>
+      {!cards ? null : typing ? (
+        <div className="su-card">
+          <CardFields key={round} ref={fields} onReady={setReady} />
+          {card ? <Button look="quiet" size="sm" disabled={busy} onClick={() => setAnother(false)}>Use {cardName(card.brand)} ending in {card.last4}</Button> : null}
+        </div>
+      ) : (
+        <div className="su-saved">
+          <p><strong>{cardName(card!.brand)} ending in {card!.last4}</strong><span>Expires {month(card!)}</span></p>
+          <Button look="quiet" size="sm" disabled={busy} onClick={() => { setAnother(true); setReady(false); }}>Use another card</Button>
+        </div>
+      )}
+      {error ? <Notice tone="bad">{error}</Notice> : null}
+      <div className="su-pay">
+        <Button type="submit" look="primary" block busy={busy} disabled={typing && !ready}>{busy ? busyLabel : label}</Button>
+        <noscript><p>Turn on JavaScript to pay. The card form needs it.</p></noscript>
+        {children}
+      </div>
+    </form>
+  );
+}
