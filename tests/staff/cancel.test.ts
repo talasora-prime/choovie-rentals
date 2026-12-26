@@ -24,9 +24,21 @@ beforeEach(async () => {
 });
 after(finish);
 
+/** An order is six discs. The extra ones sort last, so they come after the named ones. */
+const six = async (...films: TestDisc[]) => [...films, ...(await Promise.all(Array.from({ length: 6 - films.length }, (_, i) => disc(`Z ${i}`))))];
+const ids = (films: TestDisc[]) => films.map((film) => film.id);
+const byTitle = async (memberId: string) => {
+  const queue = await queuedIds(memberId);
+  return { ids: queue, sorted: (from: number, to: number) => queue.slice(from, to).sort() };
+};
+
+async function fillCart(memberId: string, films: TestDisc[]) {
+  await db().delete(cartLines).where(eq(cartLines.memberId, memberId));
+  await db().insert(cartLines).values(films.map((film) => ({ memberId, slug: film.slug, title: film.name, format: film.format })));
+}
+
 async function order(member: { id: string; email: string }, films: TestDisc[], service = "ground", key: string = randomUUID()) {
-  await db().delete(cartLines).where(eq(cartLines.memberId, member.id));
-  await db().insert(cartLines).values(films.map((film) => ({ memberId: member.id, slug: film.slug, title: film.name, format: film.format })));
+  await fillCart(member.id, films);
   const done = await placeOrder(member, { key, discIds: films.map((film) => film.id), service, shipping: address, billing: null, notes: "", termsAccepted: true });
   assert.ok(done.ok, JSON.stringify(done));
   return done.orderId;
@@ -38,24 +50,27 @@ async function fullBox(service = "ground") {
   await subscribe(member.id, month);
   const [alien, brazil, casino, dune] = [await disc("Alien"), await disc("Brazil"), await disc("Casino"), await disc("Dune")];
   await db().insert(queueItems).values({ userId: member.id, discId: dune.id, position: 1 });
-  const first = await order(member, [alien, brazil], service);
-  const second = await order(member, [casino]);
+  const [one, two] = [await six(alien, brazil), await six(casino)];
+  const first = await order(member, one, service);
+  const second = await order(member, two);
   const box = (await readRentalState(member.id)).live[0]!;
-  return { staff, member, films: { alien, brazil, casino, dune }, first, second, boxId: box.id, number: box.number };
+  return { staff, member, films: { alien, brazil, casino, dune }, one, two, first, second, boxId: box.id, number: box.number };
 }
 const codeOf = (film: TestDisc) => film.copies[0]!.code;
 const shelf = (film: TestDisc) => copyStatus(film.copies[0]!.id);
 
 test("the whole box: discs on the shelf, titles on top of the queue, both orders of the month free, one line in the log", async () => {
-  const { staff, member, films, boxId, number, second } = await fullBox();
+  const { staff, member, films, one, two, boxId, number, second } = await fullBox();
   assert.equal((await readRentalState(member.id)).ordersLeft, 0);
   await packScan(staff, { boxId, code: codeOf(films.alien) });
   const mails = (await mailsOf(member.id)).length;
   const done = await cancelBeforeShipping(staff, { boxId, reason: "Moving house" });
-  assert.deepEqual(done, { ok: true, message: `Box ${number} is cancelled. Put 3 discs back on the shelf.` });
+  assert.deepEqual(done, { ok: true, message: `Box ${number} is cancelled. Put 12 discs back on the shelf.` });
 
-  for (const film of [films.alien, films.brazil, films.casino]) assert.equal(await shelf(film), "available", film.name);
-  assert.deepEqual(await queuedIds(member.id), [films.alien.id, films.brazil.id, films.casino.id, films.dune.id]);
+  for (const film of [...one, ...two]) assert.equal(await shelf(film), "available", film.name);
+  const queue = await byTitle(member.id);
+  assert.deepEqual([queue.ids.slice(0, 2), queue.ids[6], queue.ids[12]], [[films.alien.id, films.brazil.id], films.casino.id, films.dune.id]);
+  assert.deepEqual([queue.sorted(0, 6), queue.sorted(6, 12)], [ids(one).sort(), ids(two).sort()], "order 1 first, then order 2");
   const state = await readRentalState(member.id);
   assert.deepEqual([state.live.length, state.ordersLeft, state.next.ok && state.next.slot], [0, 2, 1]);
   assert.equal((await readBox(boxId)).status, "cancelled");
@@ -74,24 +89,25 @@ test("the whole box: discs on the shelf, titles on top of the queue, both orders
 });
 
 test("order 1 of a packed box: order 2 becomes order 1 and waits, and a new order joins it", async () => {
-  const { staff, member, films, first, second, boxId } = await fullBox();
-  for (const film of [films.alien, films.brazil, films.casino]) await packScan(staff, { boxId, code: codeOf(film) });
+  const { staff, member, films, one, two, first, second, boxId } = await fullBox();
+  for (const film of [...one, ...two]) await packScan(staff, { boxId, code: codeOf(film) });
   assert.equal((await readBox(boxId)).status, "packed");
   const done = await cancelBeforeShipping(staff, { boxId, orderId: first, reason: "Asked by phone" });
   assert.ok(done.ok);
-  assert.equal(done.message, "Order 1 is cancelled. Put 2 discs back on the shelf. Take out the other discs too, because the box waits for a second order again.");
+  assert.equal(done.message, "Order 1 is cancelled. Put 6 discs back on the shelf. Take out the other discs too, because the box waits for a second order again.");
 
   const box = await readBox(boxId);
   assert.deepEqual([box.status, box.readyAt, box.packedAt], ["open", null, null]);
   assert.deepEqual([await shelf(films.alien), await shelf(films.brazil), await shelf(films.casino)], ["available", "available", "reserved"]);
-  assert.deepEqual(await queuedIds(member.id), [films.alien.id, films.brazil.id, films.dune.id]);
+  const queue = await byTitle(member.id);
+  assert.deepEqual([queue.sorted(0, 6), queue.ids.slice(6)], [ids(one).sort(), [films.dune.id]]);
   const detail = (await readDetail(box.number))!;
-  assert.deepEqual(detail.orders.map((one) => [one.id, one.slot]), [[second, 1]]);
+  assert.deepEqual(detail.orders.map((row) => [row.id, row.slot]), [[second, 1]]);
   assert.ok(detail.items.every((item) => !item.packed));
 
-  const third = await order(member, [films.alien]);
+  const third = await order(member, one);
   const after = (await readRentalState(member.id)).live;
-  assert.deepEqual(after.map((one) => [one.id, one.status, one.orders.map((o) => o.id)]), [[boxId, "ready", [second, third]]]);
+  assert.deepEqual(after.map((row) => [row.id, row.status, row.orders.map((o) => o.id)]), [[boxId, "ready", [second, third]]]);
   const repeat = await cancelBeforeShipping(staff, { boxId, orderId: first, reason: "Again" });
   assert.ok(repeat.ok && repeat.repeat);
   assert.equal((await readBox(boxId)).status, "ready");
@@ -102,7 +118,7 @@ test("the only order of a box takes the box with it, also when it was set to shi
     await emptyEverything();
     const [staff, member, film] = [await person("staff"), await person(), await disc("Alien")];
     await subscribe(member.id, month);
-    const orderId = await order(member, [film]);
+    const orderId = await order(member, await six(film));
     const boxId = (await readRentalState(member.id)).live[0]!.id;
     if (single) assert.ok((await acceptSingleOrder(staff, { boxId, note: "Email" })).ok);
     assert.ok((await cancelBeforeShipping(staff, { boxId, orderId, reason: "Changed their mind" })).ok);
@@ -112,11 +128,11 @@ test("the only order of a box takes the box with it, also when it was set to shi
 });
 
 test("refused: no reason, a shipped box, an order of another box", async () => {
-  const { staff, films, first, boxId } = await fullBox();
+  const { staff, films, one, two, first, boxId } = await fullBox();
   assert.deepEqual(await cancelBeforeShipping(staff, { boxId, reason: "  " }), { ok: false, message: "Write down why it is cancelled." });
   assert.equal((await cancelBeforeShipping(staff, { boxId, orderId: randomUUID(), reason: "x" })).ok, false);
   assert.equal((await cancelBeforeShipping(staff, { boxId: "nope", reason: "x" })).ok, false);
-  for (const film of [films.alien, films.brazil, films.casino]) await packScan(staff, { boxId, code: codeOf(film) });
+  for (const film of [...one, ...two]) await packScan(staff, { boxId, code: codeOf(film) });
   assert.ok((await shipBox(staff, { boxId, tracking: tracking() })).ok);
   for (const orderId of [first, undefined]) assert.match((await cancelBeforeShipping(staff, { boxId, orderId, reason: "x" })).message, /already shipped/);
   assert.equal(await shelf(films.alien), "out");
@@ -126,7 +142,8 @@ test("refused: no reason, a shipped box, an order of another box", async () => {
 test("paid Priority Mail: staff are told, no money moves, and the same page can place a new order", async () => {
   const [staff, member, film] = [await person("staff"), await person(), await disc("Alien")];
   await subscribe(member.id, month);
-  await order(member, [film], "priority");
+  const films = await six(film);
+  await order(member, films, "priority");
   const boxId = (await readRentalState(member.id)).live[0]!.id;
   const paid = await db().select().from(payments);
   assert.equal(paid.length, 1);
@@ -135,19 +152,20 @@ test("paid Priority Mail: staff are told, no money moves, and the same page can 
   assert.deepEqual(await db().select().from(payments), paid);
 
   const key = randomUUID();
-  const free = await order(member, [film], "ground", key);
+  const free = await order(member, films, "ground", key);
   await cancelBeforeShipping(staff, { boxId: (await readRentalState(member.id)).live[0]!.id, reason: "Again" });
-  assert.notEqual(await order(member, [film], "ground", key), free, "the page is still open and places a new order");
+  assert.notEqual(await order(member, films, "ground", key), free, "the page is still open and places a new order");
 });
 
 test("a page that already paid for a cancelled order says so instead of showing nothing", async () => {
   const [staff, member, film] = [await person("staff"), await person(), await disc("Alien")];
   await subscribe(member.id, month);
   const key = randomUUID();
-  await order(member, [film], "priority", key);
+  const films = await six(film);
+  await order(member, films, "priority", key);
   await cancelBeforeShipping(staff, { boxId: (await readRentalState(member.id)).live[0]!.id, reason: "x" });
-  await db().insert(cartLines).values({ memberId: member.id, slug: film.slug, title: film.name, format: film.format });
-  const again = await placeOrder(member, { key, discIds: [film.id], service: "priority", shipping: address, billing: null, notes: "", termsAccepted: true });
+  await fillCart(member.id, films);
+  const again = await placeOrder(member, { key, discIds: ids(films), service: "priority", shipping: address, billing: null, notes: "", termsAccepted: true });
   assert.deepEqual(again, { ok: false, error: "Reload this page and try again." });
   assert.equal((await db().select().from(payments)).length, 1);
 });
@@ -170,8 +188,8 @@ test("a damaged copy stays off the shelf, and a free replacement waits for the n
 test("at the same moment: cancelling and shipping, two people cancelling, a member's second order", async () => {
   const other = secondDatabase();
   try {
-    const { staff, films, boxId } = await fullBox();
-    for (const film of [films.alien, films.brazil, films.casino]) await packScan(staff, { boxId, code: codeOf(film) });
+    const { staff, films, one, two, boxId } = await fullBox();
+    for (const film of [...one, ...two]) await packScan(staff, { boxId, code: codeOf(film) });
     const [cancelled, shipped] = await Promise.all([cancelBeforeShipping(staff, { boxId, reason: "x" }), shipBox(staff, { boxId, tracking: tracking() }, other.database)]);
     assert.notEqual(cancelled.ok, shipped.ok, "one of the two");
     assert.equal(await shelf(films.alien), cancelled.ok ? "available" : "out");
@@ -179,18 +197,19 @@ test("at the same moment: cancelling and shipping, two people cancelling, a memb
     await emptyEverything();
     const [packer, member, alien, brazil] = [await person("staff"), await person(), await disc("Alien"), await disc("Brazil")];
     await subscribe(member.id, month);
-    await order(member, [alien]);
+    await order(member, await six(alien));
     const id = (await readRentalState(member.id)).live[0]!.id;
-    await db().insert(cartLines).values({ memberId: member.id, slug: brazil.slug, title: brazil.name, format: brazil.format });
-    const input = { key: randomUUID(), discIds: [brazil.id], service: "ground", shipping: address, billing: null, notes: "", termsAccepted: true };
-    const [one, two, placed] = await Promise.all([cancelBeforeShipping(packer, { boxId: id, reason: "a" }), cancelBeforeShipping(packer, { boxId: id, reason: "b" }, other.database), placeOrder(member, input)]);
-    assert.ok(one.ok && two.ok && placed.ok);
+    const next = await six(brazil);
+    await fillCart(member.id, next);
+    const input = { key: randomUUID(), discIds: ids(next), service: "ground", shipping: address, billing: null, notes: "", termsAccepted: true };
+    const [mine, theirs, placed] = await Promise.all([cancelBeforeShipping(packer, { boxId: id, reason: "a" }), cancelBeforeShipping(packer, { boxId: id, reason: "b" }, other.database), placeOrder(member, input)]);
+    assert.ok(mine.ok && theirs.ok && placed.ok);
     assert.equal((await audits("box.cancelled")).length, 1);
     // Every placed order is in a live box, and every cancelled one is in a cancelled box.
     const rows = await db().execute<{ o: string; b: string }>(sql`select o.status as o, b.status as b from rental_orders o join boxes b on b.id = o.box_id`);
     for (const row of rows) assert.equal(row.o === "cancelled", row.b === "cancelled", JSON.stringify(row));
     const live = (await db().select().from(rentalOrders).where(eq(rentalOrders.status, "placed"))).length;
-    assert.equal((await db().select().from(discCopies).where(eq(discCopies.status, "reserved"))).length, live);
+    assert.equal((await db().select().from(discCopies).where(eq(discCopies.status, "reserved"))).length, live * 6);
   } finally {
     await other.close();
   }
