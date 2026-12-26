@@ -274,9 +274,12 @@ test("in Shows a season adds the discs that are not queued yet, and Undo leaves 
   queue.ids = [first!];
   await page.goto("/product-type/tv-shows");
   const season = page.locator(".season").filter({ has: page.getByRole("heading", { name: "Fallout", exact: true }) });
+  const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+  const before = await height();
   await season.getByRole("button", { name: /^Add the other 2 discs/ }).click();
   await expect(page.locator(".ui-toast")).toContainText(/2 discs on .+ are in your queue.*1 was there already/);
   await expect(season.getByText("All 3 discs are in your queue", { exact: true })).toBeVisible();
+  expect(await height(), "nothing below moves").toBe(before);
   expect(queue.ids).toHaveLength(3);
   await expectAccessible(page);
   await expectNoSidewaysScroll(page);
