@@ -14,9 +14,16 @@ import type { Database } from "../../src/lib/staff/box-tx";
 import { migrateLoginDatabase } from "../auth/db";
 import { requireDisposableTarget } from "../disposable-target";
 
+// The titles made here must never reach the search index of a developer's .env.
+delete process.env.TYPESENSE_API_KEY;
+
 const { boxes, discCopies, discs, plans, rentalOrderLines, rentalOrders, subscriptions, titles, users } = schema;
 
-export const migrateTestDatabase = () => migrateLoginDatabase();
+export async function migrateTestDatabase() {
+  // Keys from a local .env would send these tests to the real Stripe sandbox. A test that needs a key sets its own.
+  for (const name of Object.keys(process.env)) if (/^(NEXT_PUBLIC_)?STRIPE_/.test(name)) delete process.env[name];
+  await migrateLoginDatabase();
+}
 
 export async function emptyEverything() {
   requireDisposableTarget(process.env.DATABASE_URL);

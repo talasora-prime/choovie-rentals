@@ -6,6 +6,7 @@ import { auditLog, jobRuns, payments, plans, subscriptions } from "@/db/schema";
 import { applyRenewal } from "@/lib/account/renewal";
 import { audit } from "@/lib/audit";
 import { forgetEndedLogins } from "@/lib/auth/ended-logins";
+import { repairSearchIndex } from "@/lib/catalog/search-index";
 import { now, shopDay } from "@/lib/clock";
 import { sendQueuedEmails, type MailCounts } from "@/lib/mail/send";
 import { payFor, type PaidResult } from "@/lib/payments";
@@ -172,10 +173,21 @@ export async function runDaily(actor: Actor = { id: null }, database: Database =
   return result ? { ran: true, result } : { ran: false, reason: "busy" };
 }
 
-/** Only the emails, every few minutes. A run is saved only when there was something to do. */
-export async function runEmails(database: Database = db()): Promise<JobResult<MailCounts>> {
-  const result = await sendQueuedEmails(database);
-  if (!result) return { ran: false, reason: "busy" };
+/** Titles that search could not be told about when staff changed them. The search server may still be away: then the next run tries again. */
+async function repairSearch(): Promise<number> {
+  try {
+    return await repairSearchIndex();
+  } catch (error) {
+    console.error(`Search repair failed, the next run tries again: ${describe(error)}`);
+    return 0;
+  }
+}
+
+/** Every few minutes: the waiting emails, and the search index. A run is saved only when there was something to do. */
+export async function runEmails(database: Database = db()): Promise<JobResult<MailCounts & { searchTitles: number }>> {
+  const [mail, searchTitles] = await Promise.all([sendQueuedEmails(database), repairSearch()]);
+  if (!mail) return { ran: false, reason: "busy" };
+  const result = { ...mail, searchTitles };
   if (Object.values(result).some((count) => count > 0)) await finishRun(await startRun("emails", now(), database), result, database);
   return { ran: true, result };
 }

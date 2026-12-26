@@ -53,6 +53,15 @@ export async function putInQueue(tx: Tx, memberId: string, ids: string[], discId
   return next;
 }
 
+/** Under the member lock: these discs come first, in this order. Also past the limit, so a cancelled order loses nothing. */
+export async function putOnTop(tx: Tx, memberId: string, discIds: string[]): Promise<void> {
+  const top = [...new Set(discIds)];
+  if (top.length === 0) return;
+  const rest = (await queuedIds(memberId, tx)).filter((id) => !top.includes(id));
+  await tx.insert(queueItems).values(top.map((discId, place) => ({ userId: memberId, discId, position: place + 1 }))).onConflictDoNothing();
+  await savePlaces(tx, memberId, [...top, ...rest]);
+}
+
 /** Take a disc out of the queue and out of the order being built. */
 export async function removeFromQueue(memberId: string, discId: string): Promise<string[]> {
   return change(memberId, discId, async (tx, ids) => {

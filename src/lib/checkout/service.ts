@@ -74,7 +74,9 @@ export async function placeOrder(member: Pick<SessionMember, "id" | "email">, in
       { present: true },
     );
     if (!paid.ok) return { ok: false, error: paid.error, code: paid.reason, ...(paid.clientSecret ? { clientSecret: paid.clientSecret } : {}) };
-    return { ok: true, orderId: paid.value ?? (await findOrder(member.id, input.key))! };
+    const orderId = paid.value ?? (await findOrder(member.id, input.key));
+    // Staff cancelled the order this key paid for. A new one needs a new key.
+    return orderId ? { ok: true, orderId } : { ok: false, error: "Reload this page and try again." };
   } catch (error) {
     if (error instanceof PlacementError) return { ok: false, error: error.message, code: error.code, discIds: error.discIds };
     if (error instanceof CartChanged) return { ok: false, error: error.message, code: "cart_changed" };
@@ -114,10 +116,10 @@ async function findOrder(memberId: string, key: string, reader: Pick<Tx, "select
 
 export type PlacedOrderView = { id: string; slot: 1 | 2; service: ShippingService; shippingCents: number; delivery: PostalAddress; box: BoxView };
 
-/** For the page after "Place order". Null for somebody else's order. */
+/** For the page after "Place order". Null for somebody else's order and for a cancelled one. */
 export async function readPlacedOrder(memberId: string, orderId: string): Promise<PlacedOrderView | null> {
   if (!isUuid(orderId)) return null;
-  const [row] = await db().select().from(rentalOrders).where(and(eq(rentalOrders.id, orderId), eq(rentalOrders.memberId, memberId))).limit(1);
+  const [row] = await db().select().from(rentalOrders).where(and(eq(rentalOrders.id, orderId), eq(rentalOrders.memberId, memberId), eq(rentalOrders.status, "placed"))).limit(1);
   const [box] = row?.boxId ? await loadBoxes([row.boxId]) : [];
   if (!row || !box) return null;
   return { id: row.id, slot: row.slot === 2 ? 2 : 1, service: row.shippingMethod === "priority" ? "priority" : "ground", shippingCents: row.shippingCents, delivery: row.delivery as PostalAddress, box };
