@@ -171,6 +171,7 @@ export async function changeEmailAction(_before: FormState, form: FormData): Pro
   return forMember(async (memberId) => detailsAnswer(await changeEmail(memberId, { email: text(form, "email"), currentPassword: text(form, "currentPassword") }), "Email saved."));
 }
 export async function changePasswordAction(_before: FormState, form: FormData): Promise<FormState> {
+  if (!text(form, "currentPassword")) return badFields({ currentPassword: "Enter your current password." });
   return forMember(async (memberId) =>
     detailsAnswer(await changePassword(memberId, { currentPassword: text(form, "currentPassword"), newPassword: text(form, "newPassword") }), "Password changed. Your other devices are logged out."),
   );

@@ -5,10 +5,7 @@ import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./helper
 const WAITING: Record<string, string> = {
   "/product-type/tv-shows": "lane B: a card heading skips a level",
   "/product-type/coming-soon": "lane B: aria-pressed on links",
-  "/my-account": "lane C: no h1 on a phone, and the small button in the password field is under 24 px",
-  "/movie-que": "lane C: a signed-out visitor lands on the login page above",
   "/faq": "lane E: two landmarks of the same kind without a name",
-  "/cart": "lane C: a signed-out visitor lands on the login page above",
   "title page": "lane B: asks for the queue while signed out, which logs a 401",
   "missing page": "lane E: no way back in the page itself",
 };
