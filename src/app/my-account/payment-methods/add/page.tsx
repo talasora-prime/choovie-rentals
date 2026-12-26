@@ -1,20 +1,20 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getSessionMember } from "@/lib/account/member";
-import { stripeTestConfigured } from "@/lib/stripe";
-import { addPaymentMethodAction } from "../../actions";
-import { AddPaymentForm } from "../../account-forms";
-import { CardSetupForm } from "../../card-setup-form";
+import { AddCard } from "@/components/account/AddCard";
+import { accountMember } from "@/components/account/session";
+import { gatewayName } from "@/lib/payments";
+import { pageMeta } from "@/lib/seo";
 
-function cardFieldReady(key: string) {
-  return key.startsWith("pk_test_") && !key.includes("_live") && key.length >= "pk_test_".length + 12;
-}
+export const metadata: Metadata = pageMeta({ title: "Add a card", path: "/my-account/payment-methods/add", personal: true });
 
-export default async function AddPaymentMethodPage() {
-  const member = await getSessionMember();
-  if (!member) redirect("/my-account?next=/my-account/payment-methods/add");
-  const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
-  if (cardFieldReady(publishableKey) && stripeTestConfigured()) {
-    return <CardSetupForm publishableKey={publishableKey} />;
-  }
-  return <AddPaymentForm action={addPaymentMethodAction} cardReady={false} />;
+export default async function Page() {
+  await accountMember("/my-account/payment-methods/add");
+  if (gatewayName() === "preview") redirect("/my-account/payment-methods");
+  return (
+    <>
+      <h1 className="acc-h1">Add a card</h1>
+      <p className="acc-lede">Nothing is charged now. The card goes to Stripe, and we never see its number.</p>
+      <AddCard />
+    </>
+  );
 }

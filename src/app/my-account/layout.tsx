@@ -1,22 +1,22 @@
-import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { AccountTabs } from "@/components/account/AccountTabs";
+import { memberName } from "@/components/account/session";
 import { getSessionMember } from "@/lib/account/member";
-import { AccountHeading } from "./account-heading";
-import { AccountNav } from "./account-nav";
+import { logoutAction } from "./actions";
+import "@/components/account/account.css";
 
-export const metadata: Metadata = { title: "My account" };
-export const dynamic = "force-dynamic";
-
-export default async function AccountLayout({ children }: { children: React.ReactNode }) {
+/** Logged out, the pages bring their own look: log in, create an account, reset. */
+export default async function AccountLayout({ children }: { children: ReactNode }) {
   const member = await getSessionMember();
   if (!member) return children;
-  const name = member.name?.trim() || member.username;
   return (
-    <div className="w-full px-4 py-7 sm:py-8 xl:px-20">
-      <AccountHeading />
-      <div className="mt-6 grid items-start gap-6 lg:mt-8 lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:gap-8">
-        <AccountNav name={name} />
-        <div className="grid min-w-0 gap-6">{children}</div>
+    <div className="ui-wrap acc">
+      <div className="acc-top">
+        <p className="acc-who">{memberName(member)}</p>
+        <form action={logoutAction}><button type="submit" className="acc-link acc-logout">Log out</button></form>
       </div>
+      <AccountTabs />
+      <div className="acc-page">{children}</div>
     </div>
   );
 }
