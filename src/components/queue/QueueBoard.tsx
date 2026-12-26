@@ -4,11 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { BoxTray, Button, ButtonLink, Dialog, EmptyState, Notice, useToast, type BoxOrderView } from "@/components/ui";
 import { plural } from "@/components/account/format";
+import type { OrderSize } from "@/lib/cart/service";
 import { startOrderAction } from "@/lib/cart/actions";
 import { discName, type DiscView } from "@/lib/queue/disc-view";
 import { insertAt, moveTo } from "@/lib/queue/order";
 import { splitQueue, type QueueRow, type QueueSection } from "@/lib/queue/sections";
 import type { OrderStatus } from "@/lib/queue/status";
+import { OnTheShelf } from "./OnTheShelf";
 import { QueueItem } from "./QueueItem";
 import { useQueue, type QueueAnswer } from "./QueueProvider";
 import { useDragOrder, useSlide } from "./useDragOrder";
@@ -18,18 +20,20 @@ export const BROWSE = "/product-type/movies";
 
 type Props = {
   queue: DiscView[];
-  next: { slot: 1 | 2; size: number };
+  next: OrderSize;
   status: OrderStatus;
   /** Orders that are already in the open box. */
   placed: BoxOrderView[];
   /** Boxes on their way, at home or coming back: one line each. */
   boxes: { number: number; label: string }[];
+  /** Discs in stock that are not in the queue. */
+  shelf: DiscView[];
 };
 
 type Part = { key: string; head: QueueSection } | { key: string; row: QueueRow };
 
 /** The queue as the next orders, beside the box they fill. */
-export function QueueBoard({ queue, next, status, placed, boxes }: Props) {
+export function QueueBoard({ queue, next, status, placed, boxes, shelf }: Props) {
   const list = useRef<HTMLOListElement>(null);
   const router = useRouter();
   const toast = useToast();
@@ -71,8 +75,14 @@ export function QueueBoard({ queue, next, status, placed, boxes }: Props) {
     toast({ text: `${discName(disc)} is out of your queue`, action: { label: "Undo", run: () => board.putBack(disc.discId, place) } });
   }
 
+  function add(disc: DiscView) {
+    board.add(disc);
+    setNews(`${discName(disc)} is in your queue.`);
+  }
+
   const first = sections[0]!;
-  const full = first.ready.length === next.size;
+  const short = next.size - first.ready.length;
+  const enough = first.ready.length >= next.fewest;
 
   async function placeOrder() {
     setBusy(true);
@@ -105,10 +115,10 @@ export function QueueBoard({ queue, next, status, placed, boxes }: Props) {
           <div className="qb-bar">
             <p>
               <strong>Order {next.slot}: {first.ready.length} of {next.size} discs</strong>
-              <span>{full ? "$0.00 today, included in your plan" : `Add ${plural(next.size - first.ready.length, "more disc")} to place order ${next.slot}.`}</span>
+              <span>{enough ? "$0.00 today, included in your plan" : `Add ${plural(short, "more disc")} to place order ${next.slot}.`}</span>
             </p>
-            {full
-              ? <Button look="primary" block busy={busy} onClick={() => void placeOrder()}>Place order {next.slot} with these {next.size}</Button>
+            {enough
+              ? <Button look="primary" block busy={busy} onClick={() => void placeOrder()}>Place order {next.slot} with these {first.ready.length}</Button>
               : <ButtonLink look="primary" block href={BROWSE}>Add discs</ButtonLink>}
           </div>
         ) : null}
@@ -140,6 +150,7 @@ export function QueueBoard({ queue, next, status, placed, boxes }: Props) {
           })}
         </ol>
       )}
+      {short > 0 ? <OnTheShelf discs={shelf.filter((disc) => !board.ids.includes(disc.discId)).slice(0, 8)} where="queue" onAdd={add} /> : null}
       <p className="sr-only" role="status">{news}</p>
       <Dialog open={menu !== null} onClose={() => setMenu(null)} title={menu ? `Move ${discName(menu)}` : ""} look="sheet">
         {menu ? <MoveMenu place={board.ids.indexOf(menu.discId)} last={board.ids.length - 1} onPick={(place) => { move(menu.discId, place, true); setMenu(null); }} /> : null}
@@ -202,6 +213,10 @@ function useQueueOrder(queue: DiscView[]) {
   }
   const good = useRef(ids);
   const waiting = useRef(0);
+  const all = useRef(known);
+  useEffect(() => {
+    all.current = known;
+  }, [known]);
   const line = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
     good.current = queue.map((disc) => disc.discId);
@@ -226,7 +241,7 @@ function useQueueOrder(queue: DiscView[]) {
         else toast({ text: answer.error, tone: "bad" });
         if (waiting.current > 0) return;
         setIds(good.current);
-        if (!answer.ok || answer.ids.some((id) => !known.has(id))) router.refresh();
+        if (!answer.ok || answer.ids.some((id) => !all.current.has(id))) router.refresh();
       });
     }
     return {
@@ -235,6 +250,10 @@ function useQueueOrder(queue: DiscView[]) {
       saved: () => line.current,
       move: (id: string, place: number) => save(moveTo(ids, ids.indexOf(id), place), () => store.move(id, place)),
       remove: (id: string) => save(ids.filter((one) => one !== id), () => store.remove(id)),
+      add: (disc: DiscView) => {
+        setKnown((before) => new Map(before).set(disc.discId, disc));
+        save([...ids, disc.discId], () => store.add(disc.discId));
+      },
       putBack: (id: string, place: number) => save(insertAt(good.current.filter((one) => one !== id), id, place), () => store.add(id, place)),
     };
   }, [ids, known, router, store, toast]);
