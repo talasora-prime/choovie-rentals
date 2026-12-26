@@ -26,3 +26,26 @@ Give SSH its key once: `export SSH_OPTS="-i ~/.ssh/id_ed25519_servers"`. `VM=tal
 - **Caddy**: `caddy/choovie.caddy` is what to add on VM 216. `caddy/check-sites.sh` lists the status of every site there, for before and after.
 - After Cloudflare works, check that visitor addresses are real: `sudo compose.sh exec postgres psql -U choovie -c "select key from rate_limits"` after a
   wrong login must show your own address, not 192.168.252.x and not a Cloudflare one.
+
+## Check the live site
+
+From the repository on your workstation. The first command only reads. The others make one member per run, `e2e-<time>-<4 letters>@example.com`,
+pay with a test card and cancel the plan again. The last line they print says what is left on the site.
+
+```sh
+export E2E_BASE_URL=https://choovie.talasoraprime.com
+npm run e2e -- --project=chromium-desktop --project=chromium-phone
+E2E_LIVE=1 npm run e2e -- --project=live-desktop        # or live-phone. Orders nothing.
+```
+
+With a staff login it also orders a box, packs, ships, delivers and checks it in, so every disc is back on its shelf:
+
+```sh
+STAFF='node scripts/make-staff.mjs e2e-staff@example.com --out /tmp/staff.txt >&2'
+tools() { ssh $SSH_OPTS $VM "sudo /opt/choovie/current/deploy/compose.sh run --rm -T --entrypoint sh tools -c '$1'"; }
+(umask 077; tools "$STAFF && cat /tmp/staff.txt" > /tmp/e2e-staff.txt)
+E2E_LIVE=1 E2E_STAFF_FILE=/tmp/e2e-staff.txt npm run e2e -- --project=live-desktop
+rm /tmp/e2e-staff.txt; tools "$STAFF"                   # A new password that nobody has seen, and the old login ends.
+```
+
+If a run stops halfway, its last line names the box: cancel or finish it in `/staff/boxes/<number>`.
