@@ -28,6 +28,14 @@ describe("the state of a box", () => {
     expect(boxWords(finished)).toMatchObject({ label: "Checked in", text: "1 disc counted as purchased. The others are back." });
   });
 
+  it("does not say that all discs are back when one was lost", () => {
+    const finished = outFor(30, { status: "closed", closedAt: daysAgo(1) });
+    finished.orders[0]!.discs[0] = disc("lost", { condition: "lost" });
+    expect(boxWords(finished)).toMatchObject({ label: "Checked in", text: "1 disc did not come back. The others are back." });
+    finished.orders[0]!.discs[1] = disc("kept", { condition: "purchased" });
+    expect(boxWords(finished).text).toBe("1 disc did not come back. 1 disc counted as purchased. The others are back.");
+  });
+
   it("dates only the steps that really happened", () => {
     expect(boxSteps(box({ orders: 1 }))[0]).toEqual({ label: "1 of 2 orders in", day: null, state: "half" });
     const steps = boxSteps(outFor(3));

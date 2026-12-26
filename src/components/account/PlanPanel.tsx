@@ -52,7 +52,7 @@ export function PlanPanel({ state, monthOver, preview, today, actions }: { state
                   {preview ? null : <p>We charge your default card.</p>}
                 </>
               ) : (
-                <p>This costs nothing now. Your next payment is {price} on {end}.</p>
+                <p>This costs nothing now. {ending ? `Your plan still ends ${end}.` : `Your next payment is ${price} on ${end}.`}</p>
               )}
             </ActionDialog>
           }
@@ -70,7 +70,7 @@ export function PlanPanel({ state, monthOver, preview, today, actions }: { state
             </ActionDialog>
           }
         >
-          You can use it until then. Mail back any discs you still have by their return date.
+          {paused ? "Resume it to use it until then." : "You can use it until then."} Mail back any discs you still have by their return date.
         </Notice>
       ) : null}
 
