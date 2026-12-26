@@ -176,8 +176,11 @@ test("the daily job asks first; a question from the contact form can be read", a
   await expectAccessible(page);
 });
 
-test("a visitor finds no staff page", async ({ browser, baseURL }) => {
+test("a visitor is sent to the login, and back afterwards", async ({ browser, baseURL }) => {
   const visitor = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
-  for (const path of ["titles", "members", "codes", "emails", "jobs", "log"]) expect((await visitor.request.get(`/staff/${path}`)).status(), path).toBe(404);
+  for (const path of ["titles", "members", "codes", "emails", "jobs", "log"]) {
+    const answer = await visitor.request.get(`/staff/${path}?page=2`, { maxRedirects: 0 });
+    expect([answer.status(), answer.headers().location], path).toEqual([307, `/my-account?next=${encodeURIComponent(`/staff/${path}?page=2`)}`]);
+  }
   await visitor.close();
 });

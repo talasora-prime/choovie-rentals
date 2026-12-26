@@ -5,6 +5,7 @@ import { Button, type ButtonLook } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { useToast } from "@/components/ui/Toast";
 import type { UndoAnswer } from "@/lib/staff/form";
+import { AnswerLinkText } from "../AnswerLink";
 
 type Action = (state: UndoAnswer, form: FormData) => Promise<UndoAnswer>;
 const NO_ANSWER = { ok: false, message: "We couldn't save that. Check the connection, load the page again and look before you repeat it." };
@@ -22,11 +23,11 @@ function useStaffAction(action: Action, undoAction?: Action) {
   const send = (run: Action, form: FormData, done: (answer: NonNullable<UndoAnswer>) => void) =>
     start(async () => done((await run(null, form).catch(() => NO_ANSWER)) ?? NO_ANSWER));
   const say = (answer: NonNullable<UndoAnswer>) => {
-    const { undo } = answer;
+    const { undo, link } = answer;
     toast({
       text: answer.message,
       tone: answer.ok ? "plain" : "bad",
-      ...(undo && undoAction ? { action: { label: "Undo", run: () => send(undoAction, toForm(undo), (last) => toast({ text: last.message, tone: last.ok ? "plain" : "bad" })) } } : {}),
+      ...(undo && undoAction ? { action: { label: "Undo", run: () => send(undoAction, toForm(undo), (last) => say({ ...last, undo: undefined })) } } : link?.newTab ? { action: { label: link.label, run: () => window.open(link.href, "_blank") } } : {}),
     });
   };
   return { busy, say, send: (form: FormData, done: (answer: NonNullable<UndoAnswer>) => void) => send(action, form, done) };
@@ -47,7 +48,7 @@ export function DialogAction({ action, undoAction, values = {}, button, name, ti
 }) {
   const { busy, say, send } = useStaffAction(action, undoAction);
   const [open, setOpen] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<UndoAnswer>(null);
   const close = () => {
     setOpen(false);
     setProblem(null);
@@ -58,7 +59,7 @@ export function DialogAction({ action, undoAction, values = {}, button, name, ti
     const form = new FormData(event.currentTarget);
     for (const [key, value] of Object.entries(values)) form.set(key, value);
     send(form, (answer) => {
-      if (!answer.ok) return setProblem(answer.message);
+      if (!answer.ok) return setProblem(answer);
       close();
       say(answer);
     });
@@ -71,7 +72,7 @@ export function DialogAction({ action, undoAction, values = {}, button, name, ti
       <Dialog open={open} onClose={close} title={title}>
         <form className="st-stack" onSubmit={onSubmit}>
           {children}
-          <div role="alert">{problem ? <p className="st-answer" data-ok="false">{problem}</p> : null}</div>
+          <div role="alert">{problem ? <p className="st-answer" data-ok="false">{problem.message} {problem.link ? <AnswerLinkText link={problem.link} /> : null}</p> : null}</div>
           <div className="st-row">
             <Button type="submit" look={submitLook} busy={busy}>{submit}</Button>
             <Button look="quiet" onClick={close}>Cancel</Button>
