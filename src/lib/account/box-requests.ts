@@ -6,6 +6,7 @@ import { audit } from "@/lib/audit";
 import { now } from "@/lib/clock";
 import { isUuid } from "@/lib/queue/discs";
 import { lockMember } from "@/lib/rentals/lock";
+import { cleanText } from "@/lib/text";
 
 export type Asked = { ok: true } | { ok: false; error: string };
 export const NOTE_LIMIT = 500;
@@ -13,7 +14,7 @@ export const NOTE_LIMIT = 500;
 const no = (error: string): Asked => ({ ok: false, error });
 
 export async function reportDamagedDisc(memberId: string, lineId: string, note: string): Promise<Asked> {
-  const text = note.trim();
+  const text = cleanText(note);
   if (text.length > NOTE_LIMIT) return no(`Use at most ${NOTE_LIMIT} characters.`);
   if (!isUuid(lineId)) return no("We couldn't find that disc in your boxes.");
   return db().transaction(async (tx) => {

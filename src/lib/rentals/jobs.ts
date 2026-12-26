@@ -3,6 +3,7 @@
 import { and, asc, eq, isNull, like, lte, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { jobRuns, payments, plans, subscriptions } from "@/db/schema";
+import { applyRenewal } from "@/lib/account/renewal";
 import { audit } from "@/lib/audit";
 import { now, shopDay } from "@/lib/clock";
 import { sendQueuedEmails, type MailCounts } from "@/lib/mail/send";
@@ -10,29 +11,13 @@ import { payFor, type PaidResult } from "@/lib/payments";
 import { finishOpenPayments } from "@/lib/payments/open";
 import type { Actor, Database } from "@/lib/staff/box-tx";
 import { oneAtATime } from "@/lib/staff/one-at-a-time";
-import { closeMootPayments, closePayment, renewalPrefix } from "./debts";
-import { chargeFee, dueFees } from "./fees";
+import { chargeFee, closeFeePayments, dueFees } from "./fees";
 import { applyReturnRules, boxesToWatch } from "./returns";
 
 /** A renewal that keeps failing is tried on this many days, then left to staff. */
 export const RENEWAL_TRIES = 4;
 
 const HOUR = 3_600_000;
-
-/**
- * One month later on the member's sign-up day, or on the last day of a shorter month: Jan 31, Feb 28, Mar 31.
- * A plan change can start the month on another day. Then that day counts.
- */
-export function nextPeriodEnd(end: Date, signedUp: Date): Date {
-  const clamp = (year: number, month: number, day: number) => Math.min(day, new Date(Date.UTC(year, month + 1, 0)).getUTCDate());
-  const [year, month] = [end.getUTCFullYear(), end.getUTCMonth()];
-  const onSignUpDay = clamp(year, month, signedUp.getUTCDate()) === end.getUTCDate();
-  const next = new Date(end);
-  next.setUTCDate(1);
-  next.setUTCMonth(month + 1);
-  next.setUTCDate(clamp(next.getUTCFullYear(), next.getUTCMonth(), onSignUpDay ? signedUp.getUTCDate() : end.getUTCDate()));
-  return next;
-}
 
 /** Plans the first team started as Stripe Subscriptions are billed by Stripe, so we must never charge or end them. */
 const ours = isNull(subscriptions.stripeSubscriptionId);
@@ -59,8 +44,8 @@ type Renewal = "renewed" | "failed" | "unanswered" | "none";
 class NotDue extends Error {}
 
 /**
- * Charge the next month and move the period, both or neither. The plan is checked again under the member lock, right before the card is charged.
- * When the job was off for more than a whole month, the member pays for one month that starts now, not for months nobody could use.
+ * Charge the next month and move the period, both or neither. applyRenewal checks the plan again under the member lock, right before
+ * the card is charged. The key belongs to the month: My Account uses the same one when the member pays a failed month.
  */
 export async function renewPlan(id: string, at: Date, database: Database = db()): Promise<Renewal> {
   const [row] = await database
@@ -70,25 +55,19 @@ export async function renewPlan(id: string, at: Date, database: Database = db())
     .where(and(eq(subscriptions.id, id), due(at)));
   const end = row?.sub.currentPeriodEnd;
   if (!row || !end) return "none";
-  const prefix = renewalPrefix(id, end);
+  const prefix = `renewal:${id}:${end.toISOString()}:`;
   const tries = await database.select({ key: payments.idempotencyKey, status: payments.status }).from(payments).where(like(payments.idempotencyKey, `${prefix}%`));
   // A try without an answer is asked again with its own key. Only a refused one gets a new key, once a day.
   const open = tries.find((one) => one.status === "started");
   const today = `${prefix}${shopDay(at)}`;
   if (!open && (tries.filter((one) => one.status === "failed").length >= RENEWAL_TRIES || tries.some((one) => one.key === today))) return "none";
 
+  const key = open?.key ?? today;
   let charge: PaidResult<void>;
   try {
-    charge = await payFor({ memberId: row.sub.userId, purpose: "subscription", amountCents: row.priceCents, description: `${row.planName}, monthly plan`, idempotencyKey: open?.key ?? today }, async (tx) => {
-      const next = nextPeriodEnd(end, row.sub.createdAt);
-      const [start, until] = next > at ? [end, next] : [at, nextPeriodEnd(at, at)];
-      const moved = await tx
-        .update(subscriptions)
-        .set({ currentPeriodStart: start, currentPeriodEnd: until, ordersCountedFrom: start })
-        .where(and(eq(subscriptions.id, id), due(at), eq(subscriptions.currentPeriodEnd, end), eq(subscriptions.planId, row.sub.planId)))
-        .returning({ id: subscriptions.id });
-      if (moved.length === 0) throw new NotDue();
-      await audit(tx, { actorId: null, action: "plan.renewed", entity: "subscription", entityId: id, data: { amountCents: row.priceCents, from: start.toISOString() } });
+    charge = await payFor({ memberId: row.sub.userId, purpose: "subscription", amountCents: row.priceCents, description: `${row.planName}, monthly plan`, idempotencyKey: key }, async (tx) => {
+      if (!(await applyRenewal(tx, row.sub.userId, key))) throw new NotDue();
+      await audit(tx, { actorId: null, action: "plan.renewed", entity: "subscription", entityId: id, data: { amountCents: row.priceCents, from: end.toISOString() } });
     });
   } catch (error) {
     if (error instanceof NotDue) return "none";
@@ -96,7 +75,6 @@ export async function renewPlan(id: string, at: Date, database: Database = db())
   }
   if (charge.ok) return charge.replayed ? "none" : "renewed";
   if (charge.paymentId === null) return "unanswered";
-  if (charge.reason === "confirm") await closePayment(charge.paymentId, database);
   await audit(database, { actorId: null, action: "plan.renewal_failed", entity: "subscription", entityId: id, data: { error: charge.error.slice(0, 200) } });
   return "failed";
 }
@@ -171,8 +149,8 @@ export async function runDaily(actor: Actor = { id: null }, database: Database =
       if (outcome === "waived") n.waived += 1;
       if (outcome === "unanswered") n.unanswered += 1;
     });
-    await step("closing payments", async () => {
-      const closed = await closeMootPayments(database);
+    await step("fee payments", async () => {
+      const closed = await closeFeePayments(database);
       n.paymentsRefunded += closed.refunded;
       n.paymentsDropped += closed.dropped;
       n.unanswered += closed.waiting;

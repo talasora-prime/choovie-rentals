@@ -1,43 +1,40 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { NextRequest } from "next/server";
-import { eq, sql } from "drizzle-orm";
-import { db } from "../../src/db";
-import { passwordResetOutbox, passwordResetTokens, users } from "../../src/db/schema";
-import { POST as registerPost } from "../../src/app/api/auth/register/route";
-import { POST as resetCompletePost } from "../../src/app/api/auth/reset/complete/route";
-import { POST as resetRequestPost } from "../../src/app/api/auth/reset/request/route";
+import { eq } from "drizzle-orm";
 import { GET as authGet, POST as authPost } from "../../src/app/api/auth/[...nextauth]/route";
-import { usernameError } from "../../src/lib/auth/identifiers";
-import { updateAccountDetails } from "../../src/lib/account/details";
-import { authenticate, registerMember } from "../../src/lib/auth/users";
-import { completePasswordReset, hashResetToken, requestPasswordReset, waitForResetDeliveries, RESET_REQUEST_MESSAGE, storeResetToken } from "../../src/lib/auth/reset";
-import { clearResetRateLimits, clientIp, trustedProxies, UNKNOWN_CLIENT } from "../../src/lib/auth/rate-limit";
-import { setEmailSender } from "../../src/lib/email";
-import { FakeEmailSender } from "../support/fake-email";
-import { readLatestResetDelivery, readLatestResetPath } from "../support/reset";
+import { db } from "../../src/db";
+import { emailOutbox, passwordResetTokens, users } from "../../src/db/schema";
+import { changeEmail, changePassword, saveName } from "../../src/lib/account/details";
+import { memberOfSession } from "../../src/lib/account/member";
+import { setClockForTests } from "../../src/lib/clock";
+import { safeNextPath } from "../../src/lib/auth/next-path";
+import { completePasswordReset, requestPasswordReset, resetLinkWorks, waitForResetDeliveries } from "../../src/lib/auth/reset";
 import { BROWSER_SESSION_MAX_AGE_SECONDS, jwtMaxAgeSeconds, REMEMBER_MAX_AGE_SECONDS, rewriteSetCookie } from "../../src/lib/auth/session-duration";
+import { authenticate, registerMember } from "../../src/lib/auth/users";
+import { mailsOf } from "../support/shop";
+import { readLatestResetPath } from "../support/reset";
 import { emptyAccountTables, finishDatabase, migrateLoginDatabase } from "./db";
 
 const origin = "http://127.0.0.1:3001";
 const TEST_PROXY = "10.0.0.1";
 
-before(async () => {
-  await migrateLoginDatabase();
-});
-
+before(() => migrateLoginDatabase());
 beforeEach(async () => {
   await emptyAccountTables();
-  clearResetRateLimits();
-  // Never reach Resend from tests, even if a developer .env has a key.
-  setEmailSender(null);
-  // Tests act as if a reverse proxy at TEST_PROXY appends the client address.
+  setClockForTests(null);
+  // Tests act as if a reverse proxy at TEST_PROXY adds the visitor's address.
   process.env.TRUSTED_PROXY = TEST_PROXY;
 });
+after(finishDatabase);
 
-after(async () => {
-  await finishDatabase();
-});
+const from = (ip: string) => new Headers({ "x-forwarded-for": `${ip}, ${TEST_PROXY}` });
+
+async function register(email = "ada@example.com", password = "password-1", displayName = "") {
+  const result = await registerMember({ email, password, displayName });
+  assert.ok(result.ok);
+  return result.memberId;
+}
 
 function cookieHeader(response: Response, previous = ""): string {
   const next = response.headers
@@ -58,12 +55,12 @@ async function csrf(jar = ""): Promise<{ token: string; jar: string }> {
   return { token: body.csrfToken ?? "", jar: cookieHeader(response, jar) };
 }
 
-async function signIn(identifier: string, password: string, remember: boolean) {
+async function signIn(identifier: string, password: string, remember = false, ip = "203.0.113.7") {
   const { token, jar } = await csrf();
   const response = await authPost(
     new NextRequest(`${origin}/api/auth/callback/credentials`, {
       method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded", cookie: jar },
+      headers: { "content-type": "application/x-www-form-urlencoded", cookie: jar, "x-forwarded-for": `${ip}, ${TEST_PROXY}` },
       body: new URLSearchParams({
         csrfToken: token,
         identifier,
@@ -91,130 +88,84 @@ test("remember durations are 30 days or a browser session with a 12-hour JWT", a
   assert.equal(await rewriteSetCookie(cleared, false), cleared);
 });
 
-test("registration rejects a short password and a duplicate email or username", async () => {
-  const short = await registerPost(
-    new Request(`${origin}/api/auth/register`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: "ada@example.com", username: "ada", password: "short" }),
-    }),
-  );
-  assert.equal(short.status, 400);
-  assert.match(await short.text(), /at least 8 characters/);
-
-  const created = await registerMember({ email: "Ada@Example.com", username: "Ada", password: "password-1" });
-  assert.equal(created.ok, true);
-  const duplicateEmail = await registerMember({ email: "ada@example.com", username: "ada-other", password: "password-1" });
-  const duplicateUsername = await registerMember({ email: "other@example.com", username: "ADA", password: "password-1" });
-  assert.equal(duplicateEmail.ok, false);
-  assert.equal(duplicateUsername.ok, false);
-  if (!duplicateEmail.ok && !duplicateUsername.ok) {
-    assert.equal(duplicateEmail.error, duplicateUsername.error);
-    assert.equal(duplicateEmail.error.includes("email or username"), true);
-  }
-  const [row] = await db().select().from(users);
-  assert.equal(row.email, "ada@example.com");
-  assert.equal(row.passwordHash?.includes("password-1"), false);
-});
-
-test("email-only registration generates a username and still signs in by email", async () => {
-  const missingUsername = await registerPost(
-    new Request(`${origin}/api/auth/register`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: "api@example.com", password: "password-1" }),
-    }),
-  );
-  assert.equal(missingUsername.status, 200);
-
-  const short = await registerMember({ email: "short@example.com", password: "short" });
-  assert.equal(short.ok, false);
-
-  const blank = await registerMember({ email: "blank@example.com", username: "", password: "password-1" });
-  assert.equal(blank.ok, false);
-
-  await registerMember({ email: "taken-name@example.com", username: "u1111111111111111", password: "password-1" });
-  const created = await registerMember({
-    email: "Second@Example.com",
-    password: "password-1",
-    displayName: "Named Person",
-    usernameCandidates: ["u1111111111111111", "not valid", "u2222222222222222"],
-  });
-  assert.equal(created.ok, true);
-  const [row] = await db().select().from(users).where(eq(users.email, "second@example.com"));
-  assert.equal(row.username, "u2222222222222222");
-  assert.equal(usernameError(row.username), null);
-  assert.equal(row.name, "Named Person");
+test("a new member logs in with their email or the login name made from it", async () => {
+  const id = await register("Dhan+qa@Example.com", "password-1", "  Named Person ");
+  const [row] = await db().select().from(users).where(eq(users.id, id));
+  assert.deepEqual([row!.email, row!.username, row!.name, row!.role], ["dhan+qa@example.com", "dhanqa", "Named Person", "member"]);
+  assert.equal(row!.passwordHash!.includes("password-1"), false);
+  for (const name of ["dhan+qa@example.com", " DHAN+QA@example.com ", "dhanqa", "DhanQA"]) assert.ok(await authenticate(name, "password-1"), name);
   assert.equal(await authenticate("Named Person", "password-1"), null);
-  assert.equal(await authenticate("second@example.com", "password-1") !== null, true);
-  assert.equal(await authenticate("u2222222222222222", "password-1") !== null, true);
-
-  const duplicate = await registerMember({ email: "second@example.com", password: "password-1" });
-  assert.equal(duplicate.ok, false);
-  if (!duplicate.ok) assert.equal(duplicate.error.includes("email or username"), true);
-
-  const another = await registerMember({ email: "generated@example.com", password: "password-1" });
-  assert.equal(another.ok, true);
-  const [generated] = await db().select().from(users).where(eq(users.email, "generated@example.com"));
-  assert.equal(usernameError(generated.username), null);
-  assert.equal(generated.name, null);
-  assert.equal(generated.username, "generated");
-  assert.equal(await authenticate("generated", "password-1") !== null, true);
-
-  const prefixed = await registerMember({ email: "dhan@example.com", password: "password-1" });
-  assert.equal(prefixed.ok, true);
-  const collided = await registerMember({ email: "Dhan@other.example", password: "password-1", displayName: "Not Dhan" });
-  assert.equal(collided.ok, true);
-  const names = await db().select({ email: users.email, username: users.username }).from(users);
-  const byEmail = new Map(names.map((row) => [row.email, row.username]));
-  assert.equal(byEmail.get("dhan@example.com"), "dhan");
-  assert.equal(byEmail.get("dhan@other.example"), "dhan2");
-  assert.equal(await authenticate("dhan2", "password-1") !== null, true);
-  assert.equal(await authenticate("Not Dhan", "password-1"), null);
-
-  const [firstRace, secondRace] = await Promise.all([
-    registerMember({ email: "pat@one.example", password: "password-1" }),
-    registerMember({ email: "pat@two.example", password: "password-1" }),
-  ]);
-  assert.equal(firstRace.ok && secondRace.ok, true);
-  const raced = await db().select({ username: users.username }).from(users).where(sql`lower(${users.email}) in ('pat@one.example', 'pat@two.example')`);
-  assert.deepEqual(raced.map((row) => row.username).sort(), ["pat", "pat2"]);
-
-  const explicit = await registerMember({ email: "kept@example.com", username: "kept-name", password: "password-1" });
-  assert.equal(explicit.ok, true);
-  if (!explicit.ok) return;
-  const renamed = await updateAccountDetails(explicit.memberId, {
-    email: "changed@example.com",
-    username: "kept-name",
-    displayName: "",
-    currentPassword: "password-1",
-    newPassword: "",
-  });
-  assert.equal(renamed.ok, true);
-  const [kept] = await db().select().from(users).where(eq(users.email, "changed@example.com"));
-  assert.equal(kept.username, "kept-name");
-  assert.equal(await authenticate("kept-name", "password-1") !== null, true);
-  assert.equal(await authenticate("changed@example.com", "password-1") !== null, true);
+  assert.deepEqual(await mailsOf(id), ["welcome"]);
 });
 
-test("bad credentials do not reveal which field matched", async () => {
-  await registerMember({ email: "ada@example.com", username: "ada", password: "password-1" });
-  assert.equal(await authenticate("ada", "nope"), null);
-  assert.equal(await authenticate("missing-person", "password-1"), null);
-  const wrongPassword = await signIn("ada", "wrong-password", false);
-  const unknownUser = await signIn("nobody", "password-1", false);
-  const wrongText = await wrongPassword.response.text();
-  const unknownText = await unknownUser.response.text();
-  assert.equal(wrongText.includes("wrong-password"), false);
-  assert.equal(unknownText.includes("password-1"), false);
-  assert.equal(/unknown user|no account|wrong password|email does not/i.test(wrongText + unknownText), false);
-  assert.equal(sessionCookie(wrongPassword.response), undefined);
-  assert.equal(await authenticate("ada@example.com", "password-1") !== null, true);
-  assert.equal(await authenticate("Ada", "password-1") !== null, true);
+test("registration says which field is wrong, and one email has one account", async () => {
+  const bad = async (input: Parameters<typeof registerMember>[0]) => {
+    const result = await registerMember(input);
+    return result.ok ? "ok" : result.field;
+  };
+  assert.equal(await bad({ email: "ada", password: "password-1" }), "email");
+  assert.equal(await bad({ email: "ada@example.com", password: "short" }), "password");
+  assert.equal(await bad({ email: "ada@example.com", password: "password-1", displayName: "x".repeat(81) }), "displayName");
+  const same = await Promise.all([bad({ email: "ada@example.com", password: "password-1" }), bad({ email: "ADA@example.com", password: "password-1" })]);
+  assert.deepEqual(same.sort(), ["email", "ok"]);
+  const names = await Promise.all([register("pat@one.example"), register("pat@two.example")]);
+  assert.equal(new Set(names).size, 2);
+  assert.deepEqual((await db().select({ username: users.username }).from(users)).map((row) => row.username).sort(), ["ada", "pat", "pat2"]);
+});
+
+test("control characters are dropped and never reach the database", async () => {
+  await register("ada@example.com", "password-1", "A\u0000da");
+  assert.equal((await db().select().from(users))[0]!.name, "Ada");
+  assert.equal(await authenticate("no\u0000body", "password-1"), null);
+  assert.equal((await registerMember({ email: "b\u0000@example.com", password: "password-1" })).ok, false);
+});
+
+test("a wrong password and an unknown name look the same and cost the same work", async () => {
+  await register();
+  const wrong = await signIn("ada", "wrong-password");
+  const unknown = await signIn("nobody", "password-1");
+  assert.equal(sessionCookie(wrong.response), undefined);
+  assert.equal(sessionCookie(unknown.response), undefined);
+  assert.equal(wrong.response.status, unknown.response.status);
+  assert.equal(wrong.response.headers.get("location"), unknown.response.headers.get("location"));
+  const time = async (name: string) => {
+    const start = performance.now();
+    for (let i = 0; i < 5; i += 1) await authenticate(name, "wrong-password");
+    return performance.now() - start;
+  };
+  await time("ada");
+  const [known, nobody] = [await time("ada"), await time("nobody")];
+  assert.ok(nobody > known / 3 && nobody < known * 3, `${known} ms and ${nobody} ms`);
+});
+
+test("ten wrong passwords lock that name for that visitor, also through the Auth.js route", async () => {
+  await register();
+  for (let i = 0; i < 10; i += 1) await signIn("ada", "wrong-password");
+  const locked = await signIn("ada", "password-1");
+  assert.equal(sessionCookie(locked.response), undefined);
+  assert.match(locked.response.headers.get("location") ?? "", /too_many/);
+  assert.ok(sessionCookie((await signIn("ada", "password-1", false, "203.0.113.99")).response), "the member at home still gets in");
+  setClockForTests(new Date(Date.now() + 16 * 60_000));
+  assert.ok(sessionCookie((await signIn("ada", "password-1")).response), "after 15 minutes it is open again");
+});
+
+test("a right password forgets the wrong ones", async () => {
+  await register();
+  for (let round = 0; round < 3; round += 1) {
+    for (let i = 0; i < 6; i += 1) await signIn("ada", "wrong-password");
+    assert.ok(sessionCookie((await signIn("ada", "password-1")).response));
+  }
+});
+
+test("one visitor can't open many accounts in an hour", async () => {
+  const results = [];
+  for (let i = 0; i < 12; i += 1) results.push((await registerMember({ email: `m${i}@example.com`, password: "password-1" }, from("198.51.100.7"))).ok);
+  assert.equal(results.filter(Boolean).length, 10);
+  assert.ok((await registerMember({ email: "other@example.com", password: "password-1" }, from("198.51.100.8"))).ok);
 });
 
 test("remember me sets a 30-day cookie and logout clears it", async () => {
-  await registerMember({ email: "ada@example.com", username: "ada", password: "password-1" });
+  await registerMember({ email: "ada@example.com", password: "password-1" });
   const remembered = await signIn("ada", "password-1", true);
   const rememberedCookie = sessionCookie(remembered.response);
   assert.ok(rememberedCookie);
@@ -242,292 +193,107 @@ test("remember me sets a 30-day cookie and logout clears it", async () => {
   assert.equal(body?.user ?? null, null);
 });
 
-test("reset tokens expire, work once, and stay out of the response body", async () => {
-  const created = await registerMember({ email: "ada@example.com", username: "ada", password: "password-1" });
-  assert.equal(created.ok, true);
-  if (!created.ok) return;
-
-  const expiredToken = "local-reset-token-expired";
-  await storeResetToken(created.memberId, expiredToken, { expiresAt: new Date(Date.now() - 1000) });
-  const expired = await completePasswordReset(expiredToken, "password-9");
-  assert.equal(expired.ok, false);
-  if (!expired.ok) assert.equal(expired.reason, "expired");
-  assert.equal(await authenticate("ada", "password-1") !== null, true);
-
-  const request = await resetRequestPost(
-    new Request(`${origin}/api/auth/reset/request`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ identifier: "ada@example.com" }),
-    }),
-  );
-  const requestText = await request.text();
-  assert.equal(request.status, 200);
-  assert.equal(requestText.includes(RESET_REQUEST_MESSAGE), true);
-  assert.equal(/email was sent|we sent|check your inbox/i.test(requestText), false);
-  const hashes = await db().select({ tokenHash: passwordResetTokens.tokenHash }).from(passwordResetTokens);
-  assert.equal(hashes.length > 0, true);
-  for (const row of hashes) assert.equal(requestText.includes(row.tokenHash), false);
-  const resetPath = await readLatestResetPath(created.memberId);
-  assert.equal(typeof resetPath, "string");
-  assert.equal(requestText.includes(resetPath ?? "missing-reset-path"), false);
-  const raw = new URL(resetPath ?? "", origin).searchParams.get("token") ?? "";
-  assert.equal(raw.length > 20, true);
-  assert.equal(requestText.includes(raw), false);
-
-  const [stored] = await db().select().from(passwordResetTokens).where(eq(passwordResetTokens.tokenHash, hashResetToken(raw)));
-  assert.equal(stored.tokenHash === raw, false);
-  const completed = await resetCompletePost(
-    new Request(`${origin}/api/auth/reset/complete`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token: raw, password: "password-2" }),
-    }),
-  );
-  const completedText = await completed.text();
-  assert.equal(completed.status, 200);
-  assert.equal(completedText.includes(raw), false);
-  const reused = await completePasswordReset(raw, "password-3");
-  assert.equal(reused.ok, false);
-  if (!reused.ok) assert.equal(reused.reason, "used");
-  assert.equal(await authenticate("ada", "password-2") !== null, true);
-  assert.equal(await authenticate("ada", "password-3"), null);
+test("a new password ends every session, a changed name does not", async () => {
+  const id = await register();
+  const { jar } = await signIn("ada", "password-1", true);
+  const session = (await (await authGet(new NextRequest(`${origin}/api/auth/session`, { headers: { cookie: jar } }))).json()) as { user: { id: string; version: number } };
+  assert.deepEqual([session.user.id, session.user.version], [id, 0]);
+  assert.ok(await memberOfSession(session.user.id, session.user.version));
+  assert.ok((await saveName(id, "Ada L.")).ok);
+  assert.ok(await memberOfSession(session.user.id, session.user.version));
+  assert.ok((await changePassword(id, { currentPassword: "password-1", newPassword: "password-2" })).ok);
+  assert.equal(await memberOfSession(session.user.id, session.user.version), null);
+  assert.equal(await memberOfSession(session.user.id, -1), null, "a session from before this rule");
   assert.equal(await authenticate("ada", "password-1"), null);
+  assert.ok(await authenticate("ada", "password-2"));
 });
 
-async function resetRequest(identifier: string, ip = "203.0.113.7", forwarded = `${ip}, ${TEST_PROXY}`) {
-  const response = await resetRequestPost(
-    new Request(`${origin}/api/auth/reset/request`, {
-      method: "POST",
-      headers: { "content-type": "application/json", host: "evil.example", "x-forwarded-for": forwarded },
-      body: JSON.stringify({ identifier }),
-    }),
-  );
-  // Email delivery runs after the response; wait for it so assertions are deterministic.
-  await waitForResetDeliveries();
-  return response;
-}
-
-test("reset email goes through the sender with an APP_URL link and marks the outbox row sent", async () => {
-  const previousAppUrl = process.env.APP_URL;
-  process.env.APP_URL = "https://choovie.test";
-  const fake = new FakeEmailSender();
-  setEmailSender(fake);
-  try {
-    const created = await registerMember({ email: "grace@example.com", username: "grace", password: "password-1" });
-    assert.equal(created.ok, true);
-    if (!created.ok) return;
-
-    const response = await resetRequest("grace");
-    const body = await response.text();
-    assert.equal(response.status, 200);
-    assert.equal(body.includes(RESET_REQUEST_MESSAGE), true);
-
-    assert.equal(fake.sent.length, 1);
-    const [mail] = fake.sent;
-    assert.equal(mail.to, "grace@example.com");
-    assert.match(mail.idempotencyKey ?? "", /^password-reset\/[0-9a-f-]{36}$/);
-    const resetPath = await readLatestResetPath(created.memberId);
-    const link = new URL(resetPath ?? "", "https://choovie.test").toString();
-    assert.equal(link.startsWith("https://choovie.test/my-account/reset?token="), true);
-    assert.equal(mail.text.includes(link), true);
-    assert.equal(mail.html.includes(link), true);
-    assert.equal(mail.text.includes("evil.example") || mail.html.includes("evil.example"), false);
-    assert.equal(body.includes(new URL(link).searchParams.get("token") ?? "missing"), false);
-
-    const delivery = await readLatestResetDelivery(created.memberId);
-    assert.equal(delivery?.sentAt instanceof Date, true);
-    assert.equal(delivery?.attempts, 1);
-    assert.equal(delivery?.lastError, null);
-
-    // Unknown accounts get the same response and no email.
-    const unknown = await resetRequest("nobody@example.com", "203.0.113.8");
-    assert.equal(unknown.status, 200);
-    assert.equal((await unknown.text()) === body, true);
-    assert.equal(fake.sent.length, 1);
-  } finally {
-    if (previousAppUrl === undefined) delete process.env.APP_URL;
-    else process.env.APP_URL = previousAppUrl;
-  }
+test("email and password changes need the current password", async () => {
+  const id = await register();
+  await register("bey@example.com");
+  const field = async (result: Promise<{ ok: boolean; field?: string }>) => (await result).field ?? "none";
+  assert.equal(await field(changeEmail(id, { email: "new@example.com", currentPassword: "wrong" })), "currentPassword");
+  assert.equal(await field(changeEmail(id, { email: "new@example.com", currentPassword: "" })), "currentPassword");
+  assert.equal(await field(changeEmail(id, { email: "new", currentPassword: "password-1" })), "email");
+  assert.equal(await field(changeEmail(id, { email: "BEY@example.com", currentPassword: "password-1" })), "email");
+  assert.equal(await field(changePassword(id, { currentPassword: "wrong", newPassword: "password-2" })), "currentPassword");
+  assert.equal(await field(changePassword(id, { currentPassword: "password-1", newPassword: "short" })), "newPassword");
+  assert.ok((await changeEmail(id, { email: "New@example.com", currentPassword: "password-1" })).ok);
+  assert.ok(await authenticate("new@example.com", "password-1"));
+  for (let i = 0; i < 10; i += 1) await changeEmail(id, { email: "x@example.com", currentPassword: "wrong" });
+  assert.equal((await changeEmail(id, { email: "x@example.com", currentPassword: "password-1" })).ok, false, "no guessing from an open session");
 });
 
-test("a failed reset email keeps the generic response and records the error without the token", async () => {
-  const previousAppUrl = process.env.APP_URL;
-  process.env.APP_URL = "https://choovie.test";
-  const fake = new FakeEmailSender();
-  fake.failWith = "validation_error: domain is not verified";
-  setEmailSender(fake);
-  try {
-    const created = await registerMember({ email: "linus@example.com", username: "linus", password: "password-1" });
-    assert.equal(created.ok, true);
-    if (!created.ok) return;
-    const response = await resetRequest("linus@example.com");
-    assert.equal(response.status, 200);
-    assert.equal((await response.text()).includes(RESET_REQUEST_MESSAGE), true);
-    const delivery = await readLatestResetDelivery(created.memberId);
-    assert.equal(delivery?.sentAt, null);
-    assert.equal(delivery?.attempts, 1);
-    assert.equal(delivery?.lastError?.includes("domain is not verified"), true);
-    const token = new URL((await readLatestResetPath(created.memberId)) ?? "", origin).searchParams.get("token") ?? "missing";
-    assert.equal(delivery?.lastError?.includes(token), false);
-  } finally {
-    if (previousAppUrl === undefined) delete process.env.APP_URL;
-    else process.env.APP_URL = previousAppUrl;
-  }
+const tokenOf = (path: string | null) => new URL(path ?? "/", origin).searchParams.get("token") ?? "";
+
+test("a reset link works once, for an hour, and logs out every device", async () => {
+  const id = await register();
+  await requestPasswordReset("ada", from("198.51.100.1"));
+  const token = tokenOf(await readLatestResetPath(id));
+  assert.ok(token.length > 40);
+  assert.equal((await db().select().from(passwordResetTokens)).some((row) => row.tokenHash.includes(token)), false);
+  const [mail] = await db().select().from(emailOutbox).where(eq(emailOutbox.kind, "password_reset"));
+  assert.equal(mail!.toAddress, "ada@example.com");
+  assert.equal(JSON.stringify(mail).includes(token), false, "the email queue never holds the link");
+
+  assert.equal(await resetLinkWorks(token), true);
+  assert.equal(await resetLinkWorks("made-up"), false);
+  assert.deepEqual(await completePasswordReset(token, "short"), { ok: false, field: "password", error: "Use at least 8 characters." });
+  const results = await Promise.all([completePasswordReset(token, "password-2"), completePasswordReset(token, "password-3")]);
+  assert.equal(results.filter((result) => result.ok).length, 1);
+  assert.equal(await resetLinkWorks(token), false);
+  assert.equal(await authenticate("ada", "password-1"), null);
+  assert.equal(await memberOfSession(id, 0), null);
+
+  setClockForTests(new Date(Date.now() + 2 * 60_000));
+  await requestPasswordReset("ada", from("198.51.100.1"));
+  const late = tokenOf(await readLatestResetPath(id));
+  setClockForTests(new Date(Date.now() + 63 * 60_000));
+  assert.equal(await resetLinkWorks(late), false);
+  assert.equal((await completePasswordReset(late, "password-4")).ok, false);
 });
 
-test("without a sender the reset stays in the outbox unsent", async () => {
-  const created = await registerMember({ email: "hopper@example.com", username: "hopper", password: "password-1" });
-  assert.equal(created.ok, true);
-  if (!created.ok) return;
-  const response = await resetRequest("hopper");
-  assert.equal(response.status, 200);
-  assert.equal(typeof (await readLatestResetPath(created.memberId)), "string");
-  const delivery = await readLatestResetDelivery(created.memberId);
-  assert.equal(delivery?.sentAt, null);
-  assert.equal(delivery?.attempts, 0);
-  assert.equal(delivery?.lastError, "email not configured");
-});
-
-test("EMAIL_PROVIDER=none leaves the outbox row without an error", async () => {
-  const previous = process.env.EMAIL_PROVIDER;
-  process.env.EMAIL_PROVIDER = "none";
-  try {
-    const created = await registerMember({ email: "none@example.com", username: "nonemail", password: "password-1" });
-    assert.equal(created.ok, true);
-    if (!created.ok) return;
-    const response = await resetRequest("nonemail");
-    assert.equal(response.status, 200);
-    const delivery = await readLatestResetDelivery(created.memberId);
-    assert.equal(delivery?.sentAt, null);
-    assert.equal(delivery?.lastError, null);
-  } finally {
-    if (previous === undefined) delete process.env.EMAIL_PROVIDER;
-    else process.env.EMAIL_PROVIDER = previous;
-  }
-});
-
-test("reset requests are rate limited per identifier and per IP with the same response", async () => {
-  const created = await registerMember({ email: "ken@example.com", username: "ken", password: "password-1" });
-  assert.equal(created.ok, true);
-  if (!created.ok) return;
-  const countRows = async () =>
-    (await db().select().from(passwordResetOutbox).where(eq(passwordResetOutbox.userId, created.memberId))).length;
-
-  const first = await resetRequest("ken", "198.51.100.1");
-  const second = await resetRequest("ken", "198.51.100.2");
-  assert.equal(second.status, 200);
-  assert.equal(await second.text(), await first.text());
-  assert.equal(await countRows(), 1);
-
-  clearResetRateLimits();
-  for (let i = 0; i < 5; i += 1) await resetRequest(`stranger${i}@example.com`, "198.51.100.9");
-  await resetRequest("ken", "198.51.100.9");
-  assert.equal(await countRows(), 1);
-  // A fresh identifier string for the same account is still limited per account.
-  await resetRequest("ken@example.com", "198.51.100.10");
-  assert.equal(await countRows(), 1);
-});
-
-test("username, email and case variants of one account share the per-account reset limit", async () => {
-  const created = await registerMember({ email: "Barbara@Example.com", username: "barbara", password: "password-1" });
-  assert.equal(created.ok, true);
-  if (!created.ok) return;
-  const countRows = async () =>
-    (await db().select().from(passwordResetOutbox).where(eq(passwordResetOutbox.userId, created.memberId))).length;
-
-  const first = await resetRequest("barbara", "198.51.100.20");
-  const bodies = [await first.text()];
-  for (const [variant, ip] of [["barbara@example.com", "198.51.100.21"], ["  BARBARA  ", "198.51.100.22"]]) {
-    const response = await resetRequest(variant, ip);
-    assert.equal(response.status, 200);
-    bodies.push(await response.text());
-  }
-  assert.equal(await countRows(), 1);
-  assert.equal(new Set(bodies).size, 1);
-
-  // Unknown identifiers are limited on the normalized string and get the same body.
-  const unknownA = await resetRequest("Ghost@Example.com", "198.51.100.30");
-  const unknownB = await resetRequest(" ghost@example.com ", "198.51.100.31");
-  assert.equal(await unknownA.text(), bodies[0]);
-  assert.equal(await unknownB.text(), bodies[0]);
-});
-
-test("client IP uses only trusted proxies and the right-most untrusted X-Forwarded-For hop", () => {
-  const req = (xff?: string, extra: Record<string, string> = {}) =>
-    new Request(`${origin}/x`, { headers: { ...(xff ? { "x-forwarded-for": xff } : {}), ...extra } });
-  const none = trustedProxies("");
-  const one = trustedProxies(" 10.0.0.1 ");
-  const two = trustedProxies("10.0.0.1,10.0.0.2");
-
-  // Without TRUSTED_PROXY forwarded headers are ignored: one shared bucket.
-  assert.equal(clientIp(req("198.51.100.5"), none), UNKNOWN_CLIENT);
-  assert.equal(clientIp(req(undefined, { "x-real-ip": "198.51.100.5" }), none), UNKNOWN_CLIENT);
-
-  // A spoofed left-most value is ignored; the hop our proxy appended wins.
-  assert.equal(clientIp(req("6.6.6.6, 198.51.100.5, 10.0.0.1"), one), "198.51.100.5");
-  assert.equal(clientIp(req("198.51.100.5"), one), "198.51.100.5");
-  assert.equal(clientIp(req("6.6.6.6, 198.51.100.5, 10.0.0.2, 10.0.0.1"), two), "198.51.100.5");
-  assert.equal(clientIp(req("::ffff:198.51.100.5, 10.0.0.1"), one), "198.51.100.5");
-  assert.equal(clientIp(req("10.0.0.1"), one), UNKNOWN_CLIENT);
-  assert.equal(clientIp(req(), one), UNKNOWN_CLIENT);
-  assert.equal(clientIp(req(undefined, { "x-real-ip": "198.51.100.5" }), one), UNKNOWN_CLIENT);
-  assert.equal(clientIp(new Headers({ "x-forwarded-for": "198.51.100.5, 10.0.0.1" }), one), "198.51.100.5");
-});
-
-test("spoofed X-Forwarded-For prefixes cannot dodge the per-IP limit", async () => {
-  for (let i = 0; i < 5; i += 1) await resetRequest(`spoof${i}@example.com`, "198.51.100.40", `1.1.1.${i}, 198.51.100.40, ${TEST_PROXY}`);
-  const created = await registerMember({ email: "mallory@example.com", username: "mallory", password: "password-1" });
-  assert.equal(created.ok, true);
-  if (!created.ok) return;
-  await resetRequest("mallory", "198.51.100.40", `9.9.9.9, 198.51.100.40, ${TEST_PROXY}`);
-  const rows = await db().select().from(passwordResetOutbox).where(eq(passwordResetOutbox.userId, created.memberId));
-  assert.equal(rows.length, 0);
-});
-
-test("without TRUSTED_PROXY all requests share the unknown IP bucket", async () => {
-  delete process.env.TRUSTED_PROXY;
-  for (let i = 0; i < 5; i += 1) await resetRequest(`shared${i}@example.com`, `198.51.100.${50 + i}`);
-  const created = await registerMember({ email: "oscar@example.com", username: "oscar", password: "password-1" });
-  assert.equal(created.ok, true);
-  if (!created.ok) return;
-  await resetRequest("oscar", "198.51.100.99");
-  const rows = await db().select().from(passwordResetOutbox).where(eq(passwordResetOutbox.userId, created.memberId));
-  assert.equal(rows.length, 0);
-});
-
-test("the reset response does not wait for the email send; delivery is still recorded", async () => {
-  const previousAppUrl = process.env.APP_URL;
-  process.env.APP_URL = "https://choovie.test";
-  let release!: () => void;
-  const gate = new Promise<void>((resolve) => (release = resolve));
-  const fake = new FakeEmailSender();
-  const send = fake.send.bind(fake);
-  fake.send = async (message) => {
-    await gate;
-    return send(message);
+test("an open reset link dies when the member changes the password or the email address", async () => {
+  const id = await register();
+  const link = async (minutes: number) => {
+    setClockForTests(new Date(Date.now() + minutes * 60_000));
+    await requestPasswordReset("ada", from("198.51.100.1"));
+    return tokenOf(await readLatestResetPath(id));
   };
-  setEmailSender(fake);
-  try {
-    const created = await registerMember({ email: "turing@example.com", username: "turing", password: "password-1" });
-    assert.equal(created.ok, true);
-    if (!created.ok) return;
-    const result = await requestPasswordReset("turing", { ip: "198.51.100.60" });
-    assert.notEqual(result.delivery, null);
-    // The call returned while the send is still blocked.
-    assert.equal(fake.sent.length, 0);
-    release();
-    await waitForResetDeliveries();
-    assert.equal(fake.sent.length, 1);
-    const delivery = await readLatestResetDelivery(created.memberId);
-    assert.equal(delivery?.sentAt instanceof Date, true);
-    assert.equal(delivery?.attempts, 1);
+  const first = await link(0);
+  assert.ok((await changeEmail(id, { email: "safe@example.com", currentPassword: "password-1" })).ok);
+  assert.equal(await resetLinkWorks(first), false);
+  const second = await link(2);
+  assert.equal(await resetLinkWorks(second), true);
+  assert.ok((await changePassword(id, { currentPassword: "password-1", newPassword: "password-2" })).ok);
+  assert.equal(await resetLinkWorks(second), false);
+});
 
-    const unknown = await requestPasswordReset("nobody-here", { ip: "198.51.100.61" });
-    assert.equal(unknown.delivery, null);
-  } finally {
-    release();
-    if (previousAppUrl === undefined) delete process.env.APP_URL;
-    else process.env.APP_URL = previousAppUrl;
-  }
+test("asking for a reset never tells whether the account exists, and is limited", async () => {
+  await register();
+  const sent = async () => {
+    await waitForResetDeliveries();
+    return (await db().select().from(emailOutbox).where(eq(emailOutbox.kind, "password_reset"))).length;
+  };
+  // The answer is the same promise of nothing for everybody, before any lookup.
+  assert.equal(await requestPasswordReset("nobody@example.com", from("198.51.100.1")), undefined);
+  assert.equal(await requestPasswordReset("ada", from("198.51.100.1")), undefined);
+  assert.equal(await sent(), 1);
+  await requestPasswordReset("ADA@example.com ", from("198.51.100.2"));
+  assert.equal(await sent(), 1, "one link a minute for one account, whatever the spelling");
+  await register("bey@example.com");
+  for (let i = 0; i < 5; i += 1) await requestPasswordReset(`stranger${i}`, from("198.51.100.9"));
+  await requestPasswordReset("bey", from("198.51.100.9"));
+  assert.equal(await sent(), 1, "five a minute for one visitor");
+  await requestPasswordReset("bey", from("198.51.100.10"));
+  assert.equal(await sent(), 2);
+});
+
+test("only our own pages pass as an address to go back to", () => {
+  for (const good of ["/cart", "/subscribe/start?plan=infinite&code=20OFF", "/my-account/addresses#billing", "/product/a%20b"]) assert.equal(safeNextPath(good), good);
+  const bad = [
+    "//evil.com", "///evil.com", "/\\evil.com", "\\\\evil.com", "/\t/evil.com", "/\n/evil.com", "https://evil.com", "javascript:alert(1)", "evil.com", "",
+    "/a/..//evil.com", "/./\\evil.com", "/api/auth/signout", "/API/cart", "/x/../api/queue", `/${"a".repeat(600)}`, null, undefined, 5, ["/cart"],
+  ];
+  for (const value of bad) assert.equal(safeNextPath(value, "/home"), "/home", String(value));
 });

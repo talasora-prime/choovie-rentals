@@ -3,6 +3,7 @@ import { db, type DbOrTx, type Tx } from "@/db";
 import { discountCodes, discountRedemptions } from "@/db/schema";
 import { now } from "@/lib/clock";
 import type { Plan } from "@/lib/plans";
+import { cleanText } from "@/lib/text";
 
 /** The code behind /20off. */
 export const OFFER_CODE = "20OFF";
@@ -16,7 +17,7 @@ export function firstMonthCents(plan: Pick<Plan, "priceCents">, discount: Pick<D
 
 /** Is this code good right now, and unused by this member? Codes are checked here only, never in the browser. */
 export async function checkDiscount(input: string, memberId: string | null, reader: DbOrTx = db()): Promise<DiscountCheck> {
-  const code = input.trim().toUpperCase().slice(0, 40);
+  const code = cleanText(input).toUpperCase().slice(0, 40);
   const at = now();
   const [row] = await reader.select().from(discountCodes).where(eq(discountCodes.code, code)).limit(1);
   const open = row?.active && (!row.startsAt || row.startsAt <= at) && (!row.endsAt || row.endsAt > at) && (row.maxUses === null || row.uses < row.maxUses);

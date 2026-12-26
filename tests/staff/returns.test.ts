@@ -3,11 +3,12 @@ import { after, afterEach, before, beforeEach, test } from "node:test";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/db";
 import { emailOutbox, fees, jobRuns, payments, subscriptions } from "../../src/db/schema";
+import { nextPeriodEnd } from "../../src/lib/account/period";
 import { setClockForTests, shopDayAfter } from "../../src/lib/clock";
 import { setStripeCharger } from "../../src/lib/payments";
 import { approveFee, chargeFee, retryFee, waiveFee } from "../../src/lib/rentals/fees";
 import { chargeMissingDiscs, checkInDisc, returnScanned } from "../../src/lib/rentals/fulfilment";
-import { nextPeriodEnd, runDaily, type DailyCounts } from "../../src/lib/rentals/jobs";
+import { runDaily, type DailyCounts } from "../../src/lib/rentals/jobs";
 import { audits, copyStatus, deliveredBox, disc, emptyEverything, feesOf, finish, lineOf, mailsOf, migrateTestDatabase, paymentsOf, person, readBox, secondDatabase, subscribe, type TestDisc } from "./fixtures";
 
 before(migrateTestDatabase);

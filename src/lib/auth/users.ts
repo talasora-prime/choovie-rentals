@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { now } from "@/lib/clock";
 import { queueEmail } from "@/lib/outbox";
+import { cleanText } from "@/lib/text";
 import { emailError, isEmailIdentifier, normalizeEmail, normalizeUsername, passwordError, usernameFromEmail, usernameWithSuffix } from "./identifiers";
 import { allowRegister } from "./limits";
 import { hashPassword, verifyPassword } from "./password";
@@ -17,7 +18,7 @@ export const NAME_LIMIT = 80;
 const nobodysHash = hashPassword("nobody has this password");
 
 export async function findUserByIdentifier(identifier: string): Promise<MemberRecord | null> {
-  const name = identifier.trim();
+  const name = cleanText(identifier);
   if (!name) return null;
   const match = isEmailIdentifier(name) ? eq(users.email, normalizeEmail(name)) : sql`lower(${users.username}) = ${normalizeUsername(name).toLowerCase()}`;
   const [row] = await db().select().from(users).where(match).limit(1);
@@ -37,7 +38,7 @@ export type RegisterResult = { ok: true; memberId: string } | { ok: false; error
 /** A new member. The login name comes from the email address. Pass the request headers for the limit per visitor. */
 export async function registerMember(input: RegisterInput, headers?: Headers): Promise<RegisterResult> {
   const email = normalizeEmail(input.email);
-  const name = input.displayName?.trim() ?? "";
+  const name = cleanText(input.displayName);
   const emailProblem = emailError(email);
   if (emailProblem) return { ok: false, error: emailProblem, field: "email" };
   const passwordProblem = passwordError(input.password);

@@ -1,6 +1,7 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { db, type DbOrTx } from "@/db";
 import { discCopies, discs, titles } from "@/db/schema";
+import { cleanText } from "@/lib/text";
 import type { DiscFormat } from "@/lib/catalog/types";
 import { shopDay } from "@/lib/clock";
 
@@ -82,6 +83,7 @@ function labelOf(kind: string, season: number | null, number: number | null): st
 
 /** The disc of a title in one format. */
 export async function findDisc(slug: string, format: string, reader: DbOrTx = db()): Promise<string | null> {
+  if (cleanText(slug) !== slug || cleanText(format) !== format) return null;
   const [row] = await reader
     .select({ id: discs.id })
     .from(discs)

@@ -1,56 +1,73 @@
-import type { CardAnswer, CardGateway, Charge } from "../../src/lib/payments";
+import { setCardGateway, type CardAnswer, type CardGateway, type Charge } from "../../src/lib/payments";
 
-/** What the card company does with the next payment. "lost": it takes the money, but its answer never arrives. */
-export type Mood = "pay" | "decline" | "down" | "lost" | "confirm";
+type Intent = { charge: Charge; paid: boolean; cancelled: boolean; refunded: boolean };
+export type CardMood = "ok" | "declined" | "confirm" | "pays, then silence" | "silence" | "no card";
 
-/** A card company in memory, with the money it holds. Set it with setCardGateway. */
+const KEYS = ["STRIPE_SECRET_KEY", "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "STRIPE_WEBHOOK_SECRET"] as const;
+
+/** Stands in for Stripe: remembers each payment and lets a test choose how the card behaves. Never calls the network. */
 export class FakeCards implements CardGateway {
-  mood: Mood = "pay";
-  /** Runs inside the payment, right before the card is charged. */
+  readonly intents = new Map<string, Intent>();
+  mood: CardMood = "ok";
+  /** Runs before the card is charged. */
   beforePay: (() => Promise<void>) | null = null;
-  readonly intents = new Map<string, { charge: Charge; state: "unpaid" | "paid" | "cancelled" | "refunded" }>();
 
-  /** Cents we really hold now. */
-  get taken(): number {
-    return [...this.intents.values()].reduce((sum, one) => sum + (one.state === "paid" ? one.charge.amountCents : 0), 0);
-  }
-  states = () => [...this.intents.values()].map((one) => one.state);
-
-  async open(charge: Charge, cancelled: string | null): Promise<string> {
-    const reference = `pi_${charge.idempotencyKey}${cancelled ? `:${this.intents.size}` : ""}`;
-    if (!this.intents.has(reference)) this.intents.set(reference, { charge, state: "unpaid" });
-    return reference;
+  async open(charge: Charge, cancelledReference: string | null) {
+    if (this.mood === "no card") return null;
+    const id = `pi_${charge.idempotencyKey}${cancelledReference ? ":again" : ""}`;
+    if (!this.intents.has(id)) this.intents.set(id, { charge, paid: false, cancelled: false, refunded: false });
+    return id;
   }
 
   async read(reference: string): Promise<CardAnswer> {
-    if (this.mood === "down") throw new Error("Down for the test.");
-    const { charge, state } = this.intents.get(reference)!;
-    if (state === "paid") return { state, amountCents: charge.amountCents, details: charge.details ?? {} };
-    return { state: state === "unpaid" ? state : "cancelled" };
+    if (this.mood === "silence") throw new Error("timeout");
+    const intent = this.intents.get(reference)!;
+    if (intent.paid) return { state: "paid", amountCents: intent.charge.amountCents, details: intent.charge.details ?? {} };
+    return { state: intent.cancelled ? "cancelled" : "unpaid" };
   }
 
   async pay(reference: string): Promise<CardAnswer> {
     await this.beforePay?.();
-    if (this.mood === "down") throw new Error("Down for the test.");
-    if (this.mood === "decline") return { state: "declined", error: "Your card was declined." };
-    if (this.mood === "confirm") return { state: "confirm", clientSecret: "for-the-browser" };
     const intent = this.intents.get(reference)!;
-    if (intent.state !== "unpaid") throw new Error(`Paid a payment that is ${intent.state}.`);
-    intent.state = "paid";
-    if (this.mood === "lost") throw new Error("The answer got lost for the test.");
-    return { state: "paid", amountCents: intent.charge.amountCents, details: intent.charge.details ?? {} };
+    if (intent.paid || intent.cancelled) throw new Error("This payment is closed.");
+    if (this.mood === "silence") throw new Error("timeout");
+    if (this.mood === "declined") return { state: "declined", error: "Your card was declined. Check the details or use another card." };
+    if (this.mood === "confirm") return { state: "confirm", clientSecret: `${reference}_secret` };
+    intent.paid = true;
+    if (this.mood === "pays, then silence") throw new Error("timeout");
+    return this.read(reference);
   }
 
-  async cancel(reference: string): Promise<void> {
-    if (this.mood === "down") throw new Error("Down for the test.");
+  async cancel(reference: string) {
     const intent = this.intents.get(reference)!;
-    if (intent.state !== "unpaid") throw new Error(`Cancelled a payment that is ${intent.state}.`);
-    intent.state = "cancelled";
+    if (intent.paid) throw new Error("Already paid.");
+    intent.cancelled = true;
   }
 
-  async refund(reference: string): Promise<void> {
-    const intent = this.intents.get(reference)!;
-    if (intent.state !== "paid") throw new Error(`Refunded a payment that is ${intent.state}.`);
-    intent.state = "refunded";
+  async refund(reference: string) {
+    this.intents.get(reference)!.refunded = true;
   }
+
+  /** The member confirmed in the bank's window. */
+  confirm(reference: string) {
+    this.intents.get(reference)!.paid = true;
+  }
+
+  /** What members really paid, in cents. */
+  get taken(): number[] {
+    return [...this.intents.values()].filter((intent) => intent.paid && !intent.refunded).map((intent) => intent.charge.amountCents);
+  }
+}
+
+/** Every test file calls this first: no keys, so the preview gateway, whatever the developer's .env says. */
+export function usePreviewGateway(): void {
+  for (const key of KEYS) delete process.env[key];
+  setCardGateway(null);
+}
+
+export function useFakeCards(): FakeCards {
+  const cards = new FakeCards();
+  process.env.STRIPE_SECRET_KEY = "sk_test_notarealkey0000";
+  setCardGateway(cards);
+  return cards;
 }

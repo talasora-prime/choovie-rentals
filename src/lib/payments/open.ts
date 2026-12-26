@@ -2,6 +2,7 @@
 import { and, eq, like, lt, ne, or } from "drizzle-orm";
 import { db } from "@/db";
 import { payments } from "@/db/schema";
+import { applyRenewal } from "@/lib/account/renewal";
 import { applyPaidPlan, PlanError } from "@/lib/account/subscription";
 import { audit } from "@/lib/audit";
 import { now } from "@/lib/clock";
@@ -22,9 +23,12 @@ export async function finishPayment(row: PaymentRow): Promise<Finished> {
     return "dropped";
   }
   if (row.purpose === "subscription") {
+    const { memberId, purpose, amountCents, description, idempotencyKey } = row;
     try {
-      const { memberId, purpose, amountCents, description, idempotencyKey } = row;
-      await payFor({ memberId, purpose, amountCents, description, idempotencyKey }, (tx, paid) => applyPaidPlan(tx, memberId, seen.details, amountCents, paid));
+      await payFor({ memberId, purpose, amountCents, description, idempotencyKey }, async (tx, paid) => {
+        if (!idempotencyKey.startsWith("renewal:")) return applyPaidPlan(tx, memberId, seen.details, amountCents, paid);
+        if (!(await applyRenewal(tx, memberId, idempotencyKey))) throw new PlanError("This month is not due anymore.");
+      });
       return "applied";
     } catch (error) {
       if (!(error instanceof PlanError)) throw error;
@@ -39,23 +43,26 @@ export async function finishPayment(row: PaymentRow): Promise<Finished> {
 
 const HOUR = 3_600_000;
 
-/** For the daily job. Renewals and fees are not touched: their own job tries them again with the same key. */
+// Fees are left alone: their own job asks again with the same key.
+const ours = or(...["plan:%", "renewal:%", "shipping:%"].map((keys) => like(payments.idempotencyKey, keys)));
+
+/** For the daily job. */
 export async function finishOpenPayments(at: Date = now()): Promise<Record<Finished | "waiting", number>> {
   const counts = { applied: 0, refunded: 0, dropped: 0, waiting: 0 };
   const rows = await db()
     .select()
     .from(payments)
-    .where(and(eq(payments.status, "started"), lt(payments.createdAt, new Date(at.getTime() - HOUR)), or(like(payments.idempotencyKey, "plan:%"), like(payments.idempotencyKey, "shipping:%"))));
+    .where(and(eq(payments.status, "started"), lt(payments.createdAt, new Date(at.getTime() - HOUR)), ours));
   for (const row of rows) counts[await finishPayment(row).catch(() => "waiting" as const)] += 1;
   return counts;
 }
 
-/** Before a member pays for a plan, any other open plan payment of theirs is brought to an end, so two are never paid. */
+/** Before a member pays for a plan, any other open plan payment or renewal of theirs is brought to an end, so two are never paid. */
 export async function finishOtherPlanPayments(memberId: string, idempotencyKey: string): Promise<boolean> {
   const rows = await db()
     .select()
     .from(payments)
-    .where(and(eq(payments.memberId, memberId), eq(payments.status, "started"), like(payments.idempotencyKey, "plan:%"), ne(payments.idempotencyKey, idempotencyKey)));
+    .where(and(eq(payments.memberId, memberId), eq(payments.status, "started"), eq(payments.purpose, "subscription"), ne(payments.idempotencyKey, idempotencyKey)));
   let applied = false;
   for (const row of rows) applied = (await finishPayment(row)) === "applied" || applied;
   return applied;

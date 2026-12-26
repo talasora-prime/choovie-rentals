@@ -21,9 +21,9 @@ export function setSessionMemberForTests(memberId: string | null | undefined): v
 
 /** The signed-in member, read from the database each time. A password change ends every older session. */
 export const getSessionMember = cache(async (): Promise<SessionMember | null> => {
-  if (testMember !== undefined) return testMember ? readMember(testMember) : null;
+  if (testMember !== undefined) return testMember ? memberOfSession(testMember) : null;
   const session = await readSession();
-  return session?.user?.id ? readMember(session.user.id, session.user.version) : null;
+  return session?.user?.id ? memberOfSession(session.user.id, session.user.version) : null;
 });
 
 export async function readSession() {
@@ -36,7 +36,8 @@ export async function readSession() {
   }
 }
 
-async function readMember(id: string, version?: number): Promise<SessionMember | null> {
+/** Null when the password changed since this session began. */
+export async function memberOfSession(id: string, version?: number): Promise<SessionMember | null> {
   const [row] = await db()
     .select({ id: users.id, email: users.email, name: users.name, username: users.username, sessionVersion: users.sessionVersion })
     .from(users)

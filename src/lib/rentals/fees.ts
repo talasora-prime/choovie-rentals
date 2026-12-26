@@ -1,16 +1,16 @@
 // Label, replacement and damage fees. The member always gets an email first, and the money moves NOTICE_HOURS later at the earliest.
-import { and, asc, desc, eq, inArray, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like, lte, or, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
-import { discIssues, emailOutbox, fees, rentalOrderLines } from "@/db/schema";
+import { discIssues, emailOutbox, fees, payments, rentalOrderLines } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { FORMAT_LABEL } from "@/lib/catalog/types";
 import { now } from "@/lib/clock";
 import { deliveryIsLive } from "@/lib/mail/delivery";
 import { queueEmail } from "@/lib/outbox";
 import { payFor, type PaidResult } from "@/lib/payments";
+import { finishPayment } from "@/lib/payments/open";
 import { dollars } from "@/lib/plans";
 import { boxItems, change, closeBoxIfDone, emailDiscs, emailOf, isId, lockBox, Refused, setCopyStatus, type Actor, type Box, type BoxItem, type Database, type Done, type No } from "@/lib/staff/box-tx";
-import { closePayment, feeKey } from "./debts";
 import { LABEL_FEE_CENTS, NOTICE_HOURS } from "./rules";
 import type { EmailKind } from "./types";
 
@@ -169,6 +169,9 @@ async function isBack(tx: Tx, fee: Fee, box: Box | null): Promise<boolean> {
   return !item || item.settled || Boolean(box.returnScannedAt && box.returnScannedAt > fee.createdAt);
 }
 
+/** One notice is one debt. Staff can open a waived fee again with a new notice, and that is a new debt. */
+const feeKey = (fee: Fee) => `fee:${fee.id}:${fee.notifiedAt?.toISOString()}`;
+
 /**
  * Charge one fee. Whether it is still owed is checked again inside the payment, with the member, the box and the fee locked,
  * right before the card is charged. So a disc that comes back first is never paid for, also when an earlier try got no answer.
@@ -211,7 +214,6 @@ export async function chargeFee(actor: Actor, feeId: string, retry = false, data
   // No answer: nobody knows if the money moved. The fee stays open, and the next run asks about the same payment.
   if (result.paymentId === null) return "unanswered";
   const { paymentId, error } = result;
-  if (result.reason === "confirm") await closePayment(paymentId, database);
   return database.transaction(async (tx): Promise<ChargeOutcome> => {
     const failed = await tx.update(fees).set({ status: "failed", paymentId }).where(and(eq(fees.id, feeId), eq(fees.status, "notified"), eq(fees.notifiedAt, fee.notifiedAt!))).returning({ id: fees.id });
     if (failed.length === 0) return "skipped";
@@ -254,4 +256,22 @@ export async function dueFees(at: Date, database: Database = db()): Promise<stri
     .where(and(eq(fees.status, "notified"), lte(fees.notifiedAt, new Date(at.getTime() - NOTICE_HOURS * 3_600_000))))
     .orderBy(asc(fees.notifiedAt));
   return rows.map((row) => row.id);
+}
+
+export type Closed = { dropped: number; refunded: number; waiting: number };
+
+/**
+ * Payments that were started for a fee nobody owes any more: it was waived, or the disc came back, before the answer was in.
+ * Money that was taken goes back. Money that was not taken cannot be taken later. A fee that is still owed asks again by itself.
+ */
+export async function closeFeePayments(database: Database = db()): Promise<Closed> {
+  const n: Closed = { dropped: 0, refunded: 0, waiting: 0 };
+  const rows = await database.select().from(payments).where(and(eq(payments.status, "started"), like(payments.idempotencyKey, "fee:%")));
+  for (const row of rows) {
+    const [fee] = await database.select().from(fees).where(eq(fees.id, row.idempotencyKey.split(":")[1]!));
+    if (fee?.status === "notified" && feeKey(fee) === row.idempotencyKey) continue;
+    const result = await finishPayment(row).catch(() => "waiting" as const);
+    if (result !== "applied") n[result] += 1;
+  }
+  return n;
 }
