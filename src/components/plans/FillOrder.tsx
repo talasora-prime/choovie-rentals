@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { AddToQueue } from "@/components/queue/AddToQueue";
 import { useQueue } from "@/components/queue/QueueProvider";
 import { BoxTray, ButtonLink, PosterCard } from "@/components/ui";
@@ -18,6 +19,15 @@ export function FillOrder({ titles, queue, size }: { titles: TitleCard[]; queue:
     ...queue.map(({ discId, name, posterKey, posterColor, format }) => [discId, { name, posterKey, posterColor, format }] as const),
   ]);
   const first = ids.slice(0, size);
+  // Discs picked before the login arrive after this page was made: ask once for their names and posters.
+  const router = useRouter();
+  const asked = useRef(false);
+  const unknown = first.some((id) => !known.has(id));
+  useEffect(() => {
+    if (!unknown || asked.current) return;
+    asked.current = true;
+    router.refresh();
+  }, [unknown, router]);
   const discs = first.map((id) => {
     const found = known.get(id);
     return found ? { key: id, ...found } : { key: id, name: "In your queue", format: "Blu-Ray" as const, posterKey: null, posterColor: null };
