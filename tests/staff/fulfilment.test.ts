@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "../../src/db";
-import { discCopies, discIssues } from "../../src/db/schema";
+import { discCopies, discIssues, rentalOrders, titles } from "../../src/db/schema";
 import { setClockForTests } from "../../src/lib/clock";
 import { acceptSingleOrder, checkInDisc, correctTracking, finishWithoutReplacements, markDelivered, normalizeTracking, packScan, reportIssue, returnScanned, shipBox, unpackBox } from "../../src/lib/rentals/fulfilment";
+import { readBox as readBoxPage, readToday } from "../../src/lib/staff/boxes";
 import { audits, boxFor, copyOf, copyStatus, deliveredBox, disc, emptyEverything, feesOf, finish, lineOf, mailsOf, migrateTestDatabase, person, readBox, secondDatabase, tracking } from "./fixtures";
 
 before(migrateTestDatabase);
@@ -50,7 +51,7 @@ test("another copy of the same disc is swapped in and the first one goes back on
   const spare = a.copies[1]!;
   const result = await scan(spare.code);
   assert.ok(result.ok);
-  assert.match(result.message, /Swapped in for/);
+  assert.match(result.message, new RegExp(`Swapped in for ${box.lines[0]!.code}\\. That copy counts as on the shelf again\\. Is it missing or damaged\\?`));
   assert.equal((await lineOf(box.lines[0]!.lineId)).copyId, spare.id);
   assert.equal(await copyStatus(spare.id), "reserved");
   assert.equal(await copyStatus(box.lines[0]!.copyId), "available");
@@ -80,6 +81,39 @@ test("wrong discs, unknown codes and copies that are not free are refused", asyn
   }
   assert.equal((await readBox(box.id)).status, "ready");
   assert.equal((await lineOf(box.lines[0]!.lineId)).packedAt, null);
+});
+
+test("a scanned disc of a show is named with its season and disc", async () => {
+  const { box, a, scan } = await readyBox();
+  await db().update(titles).set({ kind: "show", seasonNumber: 2, discNumber: 3 }).where(eq(titles.id, a.titleId));
+  const answer = await scan(box.lines[0]!.code);
+  assert.match(answer.message, /^Alien, Season 2, disc 3 \(4K UHD\) packed, 1 of 2\./);
+});
+
+test("staff see what the member wrote at checkout", async () => {
+  const { box } = await readyBox();
+  await db().update(rentalOrders).set({ billing: { orderNotes: "The bell is broken" } }).where(and(eq(rentalOrders.boxId, box.id), eq(rentalOrders.slot, 2)));
+  assert.deepEqual((await readBoxPage(box.number))!.orders.map((order) => order.note), ["", "The bell is broken"]);
+});
+
+test("Today asks to check a shipped box at USPS from the second day, until it is delivered", async () => {
+  const { staff, box } = await packedBox();
+  assert.ok((await shipBox(staff, { boxId: box.id, tracking: tracking() })).ok);
+  const arriving = async () => (await readToday()).arriving;
+  assert.equal(await arriving(), 0);
+  setClockForTests("2027-02-03T14:00:00Z");
+  assert.equal(await arriving(), 1);
+  assert.ok((await markDelivered(staff, { boxId: box.id })).ok);
+  assert.equal(await arriving(), 0);
+});
+
+test("a disc the member reported is not put back on the shelf without a word", async () => {
+  const [staff, member] = [await person("staff"), await person()];
+  const box = await deliveredBox(member.id, [[await disc("Alien")], [await disc("Brazil")]], new Date("2027-01-25T18:00:00Z"));
+  await reportIssue(staff, { boxId: box.id, lineId: box.lines[0]!.lineId, note: "Freezes at minute 40" });
+  const reported = await checkInDisc(staff, { code: box.lines[0]!.code, condition: "ok" });
+  assert.match(reported.message, /The member reported it as damaged: "Freezes at minute 40"\. Play it before it goes out again\. 1 still out/);
+  assert.doesNotMatch((await checkInDisc(staff, { code: box.lines[1]!.code, condition: "ok" })).message, /reported/);
 });
 
 test("a reserved copy found broken on the shelf cannot be packed, a spare can", async () => {

@@ -24,7 +24,7 @@ async function notify(tx: Tx, box: Box, kind: EmailKind, rows: Fee[], discsInMai
   const ids = rows.map((fee) => fee.id);
   await queueEmail(tx, {
     kind, to: await emailOf(tx, box.memberId), memberId: box.memberId, at, dedupeKey: `${kind}:${ids[0]}${again ? `:${at.toISOString()}` : ""}`,
-    data: { boxNumber: box.number, amountCents: rows.reduce((sum, fee) => sum + fee.amountCents, 0), discs: emailDiscs(discsInMail), feeIds: ids },
+    data: { boxNumber: box.number, amountCents: rows.reduce((sum, fee) => sum + fee.amountCents, 0), discs: kind === "purchase_notice" ? discsInMail.map((item) => ({ name: item.name, format: item.format, cents: item.replacementCents })) : emailDiscs(discsInMail), feeIds: ids },
   });
   await tx.update(fees).set({ status: "notified", notifiedAt: at }).where(inArray(fees.id, ids));
 }

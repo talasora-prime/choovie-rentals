@@ -62,6 +62,20 @@ it("adds the best format on the shelf in one tap, and undoes it", async () => {
   expect(ids).toEqual([]);
 });
 
+it("adds the format the list is filtered on, also when better formats are on the shelf", async () => {
+  const dvd: DiscOption = { discId: "dvd", format: "DVD", features: [], available: 1 };
+  window.history.replaceState(null, "", "/product-type/movies?format=dvd&genre=Family");
+  try {
+    render(page(card([{ ...uhd, available: 3 }, blu, dvd])));
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Add Made to your queue" }));
+    expect(await screen.findByText("Made on DVD is in your queue")).toBeInTheDocument();
+    expect(ids).toEqual(["dvd"]);
+  } finally {
+    window.history.replaceState(null, "", "/");
+  }
+});
+
 it("lets the member change the format on the second tap", async () => {
   ids = ["blu"];
   render(page(card([uhd, blu])));

@@ -20,6 +20,7 @@ export function newAddress(pathname: string, search: string): string | null {
   const params = new URLSearchParams(search);
   let path = pathname.replace(/(?!^)\/+$/, "");
   path = MOVED[path] ?? path;
+  if (/^\/20off$/i.test(path)) path = "/20off"; // The code is printed as 20OFF, so people type it that way.
   if (/^\/product-category\/./.test(path)) path = MOVIES;
   if (/^\/my-account\/view-order\/./.test(path)) path = "/my-account/orders";
   if (/^\/my-account\/view-subscription\/./.test(path)) path = "/my-account/subscriptions";

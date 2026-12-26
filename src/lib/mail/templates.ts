@@ -4,6 +4,7 @@ import { dollars } from "@/lib/plans";
 import { LABEL_FEE_CENTS, LABEL_FEE_DAY, NOTICE_HOURS, PURCHASE_DAY, REMINDER_DAY, RETURN_DAY } from "@/lib/rentals/rules";
 import type { EmailKind } from "@/lib/rentals/types";
 import { longDayText } from "@/lib/staff/format";
+import { SUPPORT_EMAIL } from "@/lib/support";
 
 export type Block =
   | string
@@ -26,13 +27,13 @@ function day(value: unknown): string {
 }
 
 function discs(data: Data): Block[] {
-  const items = Array.isArray(data.discs) ? (data.discs as { name?: unknown; format?: unknown }[]) : [];
-  const list = items.map((disc) => `${text(disc.name)} (${isDiscFormat(disc.format) ? FORMAT_LABEL[disc.format] : text(disc.format)})`);
+  const items = Array.isArray(data.discs) ? (data.discs as { name?: unknown; format?: unknown; cents?: unknown }[]) : [];
+  const list = items.map((disc) => `${text(disc.name)} (${isDiscFormat(disc.format) ? FORMAT_LABEL[disc.format] : text(disc.format)})${typeof disc.cents === "number" ? `, ${dollars(disc.cents)}` : ""}`);
   return list.length ? [{ list }] : [];
 }
 
 const HOW_TO_RETURN = "To mail them back: put the discs in the same box, stick the return label over the shipping label, seal the box and drop it in any blue USPS mailbox.";
-const ASK = "Questions? Email customersupport@choovierentals.com.";
+const ASK = `Questions? Email ${SUPPORT_EMAIL}.`;
 
 export const TEMPLATES: Record<EmailKind, (data: Data) => Letter> = {
   welcome: (data) => ({
@@ -87,7 +88,7 @@ export const TEMPLATES: Record<EmailKind, (data: Data) => Letter> = {
     blocks: [
       `We have your first order for ${box(data)}:`,
       ...discs(data),
-      "Your discs are waiting for the second order. Your box ships when order 2 is in. If you want this order sent alone, ask us.",
+      "Your discs are waiting for the second order. Your box ships when order 2 is in. If you want this order sent alone, open My Account and choose \"Ask us to ship order 1 alone\".",
       { button: "Place order 2", path: "/movie-que/" },
     ],
   }),
@@ -95,7 +96,7 @@ export const TEMPLATES: Record<EmailKind, (data: Data) => Letter> = {
   order_preparing: (data) => ({
     subject: `We are preparing ${box(data)}`,
     blocks: [
-      `We are preparing ${box(data)}. The last order in it:`,
+      `We are preparing ${box(data)}. Your latest order:`,
       ...discs(data),
       "We ship Monday to Friday, except on postal holidays. Orders placed after 8:00 a.m. Central may ship the next business day. You get the USPS tracking number when it leaves.",
     ],
@@ -123,6 +124,7 @@ export const TEMPLATES: Record<EmailKind, (data: Data) => Letter> = {
       `The return date of ${box(data)} is ${day(data.dueDay)}.`,
       HOW_TO_RETURN,
       "After the return date, new boxes wait until USPS scans your return. If it is already on its way, you don't need to do anything.",
+      `Need more time, or lost the label or the box? Email ${SUPPORT_EMAIL} before your return date.`,
     ],
   }),
 
@@ -132,6 +134,7 @@ export const TEMPLATES: Record<EmailKind, (data: Data) => Letter> = {
       `The return date of ${box(data)} was ${day(data.dueDay)}, and we've seen no USPS scan. New boxes ship again when USPS scans your return.`,
       HOW_TO_RETURN,
       `No scan by day ${LABEL_FEE_DAY} after delivery: we send a new return label and charge ${dollars(LABEL_FEE_CENTS)}. Not back by day ${PURCHASE_DAY}: the discs count as purchased, at replacement cost. We always email before any charge.`,
+      `Lost the label or the box? Email ${SUPPORT_EMAIL}.`,
     ],
   }),
 
@@ -152,7 +155,7 @@ export const TEMPLATES: Record<EmailKind, (data: Data) => Letter> = {
     blocks: [
       `We have not received these discs from ${box(data)}, ${PURCHASE_DAY} days or more after delivery. They now count as purchased:`,
       ...discs(data),
-      { facts: [["Replacement cost", money(data.amountCents)]] },
+      { facts: [["Replacement cost in all", money(data.amountCents)]] },
       `We charge it ${NOTICE_HOURS} hours after this email at the earliest. Did you send them back, or do you think this is wrong? Tell us before then.`,
       ASK,
     ],

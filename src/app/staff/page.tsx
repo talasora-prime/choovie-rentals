@@ -18,6 +18,7 @@ export default async function TodayPage() {
     { n: today.ready, what: "Boxes to pack", why: "Priority Mail first, then the longest wait", href: "/staff/orders" },
     { n: today.packed, what: "Boxes to ship", why: "Packed, waiting for a USPS label", href: "/staff/orders?view=packed" },
     { n: today.singleRequests, what: "Members who want one order shipped alone", why: "They don't want to wait for order 2", href: "/staff/orders?view=waiting" },
+    { n: today.arriving, what: "Boxes that may have arrived", why: "Check them at USPS and mark them as delivered. The return date counts from that day", href: "/staff/orders?view=out" },
     { n: today.returning, what: "Boxes on their way back", why: "Check the discs in when they arrive", href: "/staff/check-in" },
     { n: today.damageFees, what: "Damage fees to decide", why: "Nothing is charged until you approve it", href: "/staff/fees" },
     { n: today.failedFees, what: "Fees that could not be charged", why: "Try again, or waive them", href: "/staff/fees?view=failed" },

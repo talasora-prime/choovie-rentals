@@ -165,6 +165,7 @@ export function CheckoutForm({ orderKey, cart, order, priorityCents, name, email
               {problem.text}
             </Notice>
           ) : null}
+          {order.slot === 1 ? <p className="ck-small">Your box ships when order 2 is in.</p> : null}
           <Button type="submit" look="primary" block busy={busy}>Place order {order.slot}</Button>
           <p className="ck-small">We send updates about this order to {email}.</p>
           <p className="ck-small">Preview: no real orders or payments</p>

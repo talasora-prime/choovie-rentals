@@ -26,6 +26,7 @@ export function Slip({ box }: { box: BoxDetail }) {
           {address.city}, {address.region} {address.postalCode}
         </address>
       ) : null}
+      {box.orders.filter((order) => order.note).map((order) => <p key={order.id}>Note with order {order.slot}: {order.note}</p>)}
       <table>
         <thead><tr><th scope="col">Disc</th><th scope="col">Format</th><th scope="col">Code</th></tr></thead>
         <tbody>

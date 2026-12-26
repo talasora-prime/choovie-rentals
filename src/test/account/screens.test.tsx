@@ -46,6 +46,14 @@ describe("overview", () => {
     overview(rentals({ cancelAtPeriodEnd: true }));
     expect(screen.getByText("Plan ends March 26, 2027")).toBeInTheDocument();
   });
+
+  it("does not promise a paused plan can be used, or a next payment, when it is ending", () => {
+    const { unmount } = overview(rentals({ status: "paused", cancelAtPeriodEnd: true }));
+    expect(screen.getByText(/Resume it to use it until then/)).toBeInTheDocument();
+    unmount();
+    plan(rentals({ status: "paused", cancelAtPeriodEnd: true }));
+    expect(opened("Resume plan")).toHaveTextContent("Your plan still ends March 26, 2027.");
+  });
 });
 
 describe("plan", () => {

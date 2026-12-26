@@ -38,7 +38,7 @@ export function Overview({ state, queued, queueCount, reported, actions, before 
       {before}
       {ending ? (
         <Notice tone="warn" title={`Plan ends ${ending}`} action={<ButtonLink href="/my-account/subscriptions" size="sm">See your plan</ButtonLink>}>
-          You can use it until then. Mail back any discs you still have by their return date.
+          {subscription!.status === "paused" ? "Resume it to use it until then." : "You can use it until then."} Mail back any discs you still have by their return date.
         </Notice>
       ) : null}
       <div className="acc-now">
