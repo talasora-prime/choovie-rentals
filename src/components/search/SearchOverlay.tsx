@@ -5,15 +5,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { FormatMark } from "@/components/ui/FormatMark";
 import { SearchIcon } from "@/components/site/icons";
-import { fullName } from "@/components/site/format";
+import { fullName, plural, splitDiscLabel } from "@/components/site/format";
 import { COMING_SOON, MOVIES, SEARCH, searchHref, SHOWS } from "@/components/site/nav";
-import type { TitleCard } from "@/lib/catalog/types";
+import type { SearchHit } from "@/lib/catalog/types";
 import { posterUrl } from "@/lib/media";
 import "./search.css";
 
-type Answer = { q: string; items: TitleCard[]; total: number } | { q: string; failed: true };
+type Answer = { q: string; items: SearchHit[]; total: number } | { q: string; failed: true };
 const SHOWN = 7;
 const PLACES = [{ href: MOVIES, label: "Movies" }, { href: SHOWS, label: "Shows" }, { href: COMING_SOON, label: "Coming soon" }];
+/** A season with several discs is one suggestion, not its first disc. */
+const hitName = (title: SearchHit) => (title.seasonDiscs > 1 ? `${title.name}, ${splitDiscLabel(title.discLabel).season}` : fullName(title));
 const DECADES = [2020, 2010, 2000, 1990, 1980, 1970];
 
 /** Results while you type. Arrows choose, Enter opens, Escape closes. */
@@ -35,7 +37,7 @@ export default function SearchOverlay({ onClose }: { onClose: () => void }) {
       try {
         const response = await fetch(`/api/search?s=${encodeURIComponent(q)}`, { signal: stop.signal });
         if (!response.ok) throw new Error(String(response.status));
-        setAnswer({ q, ...((await response.json()) as { items: TitleCard[]; total: number }) });
+        setAnswer({ q, ...((await response.json()) as { items: SearchHit[]; total: number }) });
       } catch {
         if (!stop.signal.aborted) setAnswer({ q, failed: true });
       }
@@ -101,7 +103,7 @@ export default function SearchOverlay({ onClose }: { onClose: () => void }) {
             {items.map((title, index) => (
               <a key={title.slug} id={`search-${index}`} role="option" tabIndex={-1} aria-selected={index === active} href={`/product/${title.slug}`} className="search-row" onPointerMove={() => setActive(index)} onClick={(event) => { if (event.metaKey || event.ctrlKey) return; event.preventDefault(); go(`/product/${title.slug}`); }}>
                 <span className="search-poster" style={{ backgroundColor: title.posterColor }}><img src={posterUrl(title.posterKey, 160)} alt="" width={48} height={72} /></span>
-                <span className="search-name">{fullName(title)}<small>{[title.year, title.kind === "show" ? "Show" : "Movie", title.comingSoon ? "Coming soon" : ""].filter(Boolean).join(", ")}</small></span>
+                <span className="search-name">{hitName(title)}<small>{[title.year, title.kind === "show" ? "Show" : "Movie", title.seasonDiscs > 1 ? plural(title.seasonDiscs, "disc") : "", title.comingSoon ? "Coming soon" : ""].filter(Boolean).join(", ")}</small></span>
                 <span className="search-marks">{title.discs.map((disc) => <FormatMark key={disc.format} format={disc.format} />)}</span>
               </a>
             ))}

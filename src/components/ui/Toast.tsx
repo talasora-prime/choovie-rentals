@@ -1,11 +1,18 @@
 "use client";
 
-import { X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { catchFocus } from "./focus";
+import { X } from "./marks";
 
-export type ToastMessage = { text: ReactNode; tone?: "plain" | "bad"; action?: { label: string; run: () => void } };
+type Action = { label: string; run: () => void };
+export type ToastMessage = {
+  text: ReactNode;
+  tone?: "plain" | "bad";
+  action?: Action;
+  /** Other answers to the same question, such as "Change to: Blu-ray, DVD". */
+  choices?: { label: string; items: Action[] };
+};
 type Item = ToastMessage & { id: number; path: string | null; from: Element | null };
 
 const ToastContext = createContext<(message: ToastMessage | null) => void>(() => {});
@@ -43,9 +50,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }
     setItem(null);
   }, []);
-  const act = useCallback((one: Item) => {
+  const act = useCallback((one: Item, answer = one.action) => {
     leave(one.from);
-    one.action?.run();
+    answer?.run();
     // What the action brings back takes the focus itself. This is for the case that nothing did.
     setTimeout(catchFocus, 1000);
   }, [leave]);
@@ -80,6 +87,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {item ? (
           <div key={item.id} className={`ui-toast ui-toast-${item.tone ?? "plain"}`} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
             <span>{item.text}</span>
+            {item.choices?.items.length ? <div className="ui-toast-choices"><small aria-hidden="true">{item.choices.label}</small>{item.choices.items.map((choice) => <button key={choice.label} type="button" aria-label={`${item.choices!.label} ${choice.label}`} onClick={() => act(item, choice)}>{choice.label}</button>)}</div> : null}
             {item.action ? (
               <>
                 <button type="button" aria-keyshortcuts="Control+Z Meta+Z" onClick={() => act(item)}>{item.action.label}</button>

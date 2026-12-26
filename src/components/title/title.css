@@ -47,6 +47,7 @@
   .title-formats p:not(:empty) { margin-top: 10px; }
   .title-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
   .title-actions .ui-btn { min-width: 168px; min-height: 54px; }
+  .title-actions .q-season { min-height: 54px; line-height: 1.3; }
 
   .title-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 26px clamp(24px, 3vw, 52px); padding-top: 44px; }
   .title-more dt { color: var(--color-muted); font-size: 16px; }
@@ -81,8 +82,8 @@
     .title-season { --spine: 28px; height: calc(min(50vh, 380px) * 0.96); }
     .title-text { padding-bottom: 20px; }
     .title-facts, .title-synopsis { font-size: 17px; }
-    /* The bar at the bottom has the action. */
-    .title-actions > :first-child { display: none; }
+    .title-actions .ui-btn { flex: 0 1 auto; min-width: 0; }
+    .title-actions .q-season { flex: 0 1 181px; }
     .title-more { padding-top: 34px; gap: 18px; }
     .title-others > div { grid-template-columns: 1fr; }
     .title-others li { flex: 1 1 116px; }
@@ -91,12 +92,26 @@
     .title-dock option { background: var(--color-panel); }
     .title-dock-one { padding-inline: 4px; border: 0; background: none; }
     .title-dock .ui-btn { flex: 1; min-height: 52px; }
-    body:has(.title-dock) .ui-toasts { bottom: calc(86px + env(safe-area-inset-bottom)); }
     .title-stand { display: block; }
     .title-discs { margin-right: calc(var(--gutter) * -1); overflow: hidden; padding-top: 6px; }
     .title-text { margin-inline: calc(var(--gutter) * -1); padding: 24px var(--gutter) 0; border-top: 13px solid; border-image: linear-gradient(#332c66, #0f0a2c) 13; }
     .title > .ui-ledge { display: none; }
     .title-text h1 { font-size: clamp(44px, 12.6vw, 64px); }
     .title-text h1[data-long] { font-size: clamp(36px, 9.8vw, 52px); }
+  }
+
+  @media (max-width: 899px) and (min-height: 560px) {
+    /* The bar at the bottom has the action. */
+    .title-actions > :first-child { display: none; }
+    html:has(.title-dock) { scroll-padding-bottom: 100px; }
+    html:has(.title-dock):has(.ui-toast) { scroll-padding-bottom: 210px; }
+    body:has(.title-dock) .ui-toasts { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  }
+  /* A low window has no room for a bar: the button stands in the page, as on a wide screen. */
+  @media (max-height: 559px) { .title-dock { display: none; } }
+  @media (forced-colors: active) {
+    .title-backdrop { display: none; }
+    .title-formats label[data-on] { border: 3px solid Highlight; }
+    .title-dock select { appearance: auto; background-image: none; }
   }
 }

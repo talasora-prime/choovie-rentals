@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpToLine, GripVertical, X } from "lucide-react";
+import { ArrowUpToLine, ChevronDown, GripVertical, X } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
 import { FormatMark, Poster } from "@/components/ui";
@@ -18,10 +18,12 @@ type Props = {
   onTop: () => void;
   onMenu: () => void;
   onRemove: () => void;
+  /** Only for a title with more than one format. */
+  onFormat?: () => void;
 };
 
 /** One disc of the queue. The handle drags, listens to the arrow keys, and opens the list of places when tapped. */
-export function QueueItem({ row, total, style, dragged, onGrip, onMove, onTop, onMenu, onRemove }: Props) {
+export function QueueItem({ row, total, style, dragged, onGrip, onMove, onTop, onMenu, onRemove, onFormat }: Props) {
   const { disc, place, skipped } = row;
   const name = discName(disc);
   function onKey(event: KeyboardEvent) {
@@ -38,7 +40,12 @@ export function QueueItem({ row, total, style, dragged, onGrip, onMove, onTop, o
       <Poster posterKey={disc.posterKey} color={disc.posterColor} alt="" sizes="52px" />
       <div className="qb-disc">
         <Link href={`/product/${disc.slug}`} prefetch={false}>{disc.name}</Link>
-        <p><FormatMark format={disc.format} />{disc.discLabel ? <span>{disc.discLabel}</span> : null}</p>
+        <p>
+          {onFormat ? (
+            <button type="button" className="qb-format" onClick={onFormat}><FormatMark format={disc.format} /> Change{" "}<span className="sr-only">format of {name}</span><ChevronDown aria-hidden="true" size={16} /></button>
+          ) : <FormatMark format={disc.format} />}
+          {disc.discLabel ? <span>{disc.discLabel}</span> : null}
+        </p>
         {disc.state === "ready" ? null : <p className="qb-note">{stateWords(disc)}</p>}
       </div>
       <div className="qb-tools">

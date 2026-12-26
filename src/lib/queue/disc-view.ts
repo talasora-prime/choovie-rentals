@@ -19,6 +19,9 @@ export type DiscView = {
   releaseDay: string | null;
 };
 
+/** One format of a title. */
+export type FormatOption = { discId: string; format: DiscFormat; inStock: boolean };
+
 /** The name on an order, in an email and for screen readers: a TV disc needs its season and number. */
 export function discName(disc: Pick<DiscView, "name" | "discLabel">): string {
   return disc.discLabel ? `${disc.name}, ${disc.discLabel}` : disc.name;

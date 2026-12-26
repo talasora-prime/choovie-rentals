@@ -28,21 +28,11 @@ export function MainNav() {
 
 const plainClick = (event: MouseEvent) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
-/** Opens the search panel. Without script it is a link to the search page. "/" opens it from anywhere. */
+/** Opens the search panel. Without script it is a link to the search page. */
 export function SearchButton() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   useEffect(() => setOpen(false), [pathname]);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const typing = event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]");
-      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || typing || document.querySelector("dialog[open]")) return;
-      event.preventDefault();
-      setOpen(true);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
   return (
     <>
       <a
@@ -51,7 +41,6 @@ export function SearchButton() {
         className="site-tool site-search"
         aria-label="Search"
         aria-haspopup="dialog"
-        aria-keyshortcuts="/"
         onPointerEnter={loadSearch}
         onFocus={loadSearch}
         onClick={(event) => {
@@ -60,7 +49,7 @@ export function SearchButton() {
           setOpen(true);
         }}
       >
-        <SearchIcon /><span>Search</span><kbd aria-hidden="true">/</kbd>
+        <SearchIcon /><span>Search</span>
       </a>
       {open ? <Suspense><SearchOverlay onClose={() => setOpen(false)} /></Suspense> : null}
     </>

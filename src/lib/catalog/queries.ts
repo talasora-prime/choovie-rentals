@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { discCopies, discs, titles } from "@/db/schema";
 import { remember } from "./cache";
 import { comingSoonNow, isComingSoon, isOut, releaseDay } from "./release";
-import { FORMATS, FORMAT_LABEL, type CatalogFacets, type CatalogPage, type CatalogQuery, type DiscOption, type TitleCard, type TitleDetail } from "./types";
+import { FORMATS, FORMAT_LABEL, type CatalogFacets, type CatalogPage, type CatalogQuery, type DiscOption, type SearchHit, type TitleCard, type TitleDetail } from "./types";
 import { matchingSlugs } from "./typesense";
 
 /** Filter counts and shelves are the same for every visitor. Stock on title pages, lists and in the queue is never kept. */
@@ -200,6 +200,19 @@ async function facetsFor(query: CatalogQuery, found: Found, all: FacetRow[]): Pr
   return countFacets(rows, query);
 }
 
+const LONGEST_SEASON = 20;
+const seasonOf = (row?: TitleRow) => (row?.seriesSlug ? `${row.seriesSlug}|${row.seasonNumber}` : null);
+
+/** Rows of one page. A season that a page break would cut stands complete on the page where it starts. */
+async function wholeSeasons(where: SQL, by: SQL[], start: number, size: number): Promise<TitleRow[]> {
+  const before = start ? 1 : 0;
+  const read = await db().select().from(titles).where(where).orderBy(...by).limit(before + size + LONGEST_SEASON).offset(start - before);
+  const startsNew = (row: TitleRow, index: number) => seasonOf(row) === null || seasonOf(row) !== seasonOf(read[index - 1]);
+  const from = before ? read.findIndex((row, index) => index >= before && startsNew(row, index)) : 0;
+  const to = read.findIndex((row, index) => index >= before + size && startsNew(row, index));
+  return from < 0 ? [] : read.slice(from, to < 0 ? undefined : to);
+}
+
 /** A title in the order of a search: what it is, and which disc of which season. */
 type Place = [slug: string, season: string, disc: number | null];
 
@@ -219,7 +232,7 @@ async function readPage(query: CatalogQuery, found: Found, where: SQL, size: num
   const pageCount = Math.max(1, Math.ceil(total / size));
   const page = Math.min(pageCount, Math.max(1, query.page));
   const start = (page - 1) * size;
-  if (!fitting) return { rows: await db().select().from(titles).where(where).orderBy(...order(query)).limit(size).offset(start), total, page, pageCount };
+  if (!fitting) return { rows: await wholeSeasons(where, order(query), start, size), total, page, pageCount };
   const slugs = fitting.slice(start, start + size);
   const rows = slugs.length ? await db().select().from(titles).where(inArray(titles.slug, slugs)) : [];
   return { rows: rows.sort((a, b) => slugs.indexOf(a.slug) - slugs.indexOf(b.slug)), total, page, pageCount };
@@ -296,13 +309,26 @@ export function shelf({ section, sort = "newest", genre, limit = 12 }: ShelfOpti
   });
 }
 
-/** Live suggestions while someone types: the best titles and how many there are. */
-export async function searchTitles(q: string, limit = 8): Promise<{ items: TitleCard[]; total: number }> {
+/** How many discs each season of these shows has, by "series|season". */
+async function discsPerSeason(rows: TitleRow[]): Promise<Map<string, number>> {
+  const series = [...new Set(rows.flatMap((row) => row.seriesSlug ?? []))];
+  if (!series.length) return new Map();
+  const counts = await db()
+    .select({ series: titles.seriesSlug, season: titles.seasonNumber, discs: count() })
+    .from(titles)
+    .where(and(inArray(titles.seriesSlug, series), visible()))
+    .groupBy(titles.seriesSlug, titles.seasonNumber);
+  return new Map(counts.map((row) => [`${row.series}|${row.season}`, row.discs]));
+}
+
+/** Live suggestions while someone types: the best titles, a season as one, and how many there are. */
+export async function searchTitles(q: string, limit = 8): Promise<{ items: SearchHit[]; total: number }> {
   if (!q.trim()) return { items: [], total: 0 };
   const query: CatalogQuery = { ...NOTHING_CHOSEN, q, sort: "match" };
   const found = await findWords(q);
   const { rows, total } = await readPage(query, found, and(filters(query, found), firstDisc())!, limit);
-  return { items: await toCards(rows), total };
+  const [cards, seasons] = await Promise.all([toCards(rows), discsPerSeason(rows)]);
+  return { items: cards.map((card, index) => ({ ...card, seasonDiscs: seasons.get(`${rows[index]!.seriesSlug}|${rows[index]!.seasonNumber}`) ?? 1 })), total };
 }
 
 export const suggest = async (q: string, limit = 8): Promise<TitleCard[]> => (await searchTitles(q, limit)).items;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Choice } from "@/components/ui/Field";
+import { Choice } from "@/components/ui/Choice";
 import { FormatMark } from "@/components/ui/FormatMark";
 import { isDiscFormat, type CatalogFacets, type CatalogQuery } from "@/lib/catalog/types";
 import { GROUPS, isChosen, paramValue, toggle, valuesOf } from "./state";

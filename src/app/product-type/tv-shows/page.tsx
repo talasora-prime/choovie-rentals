@@ -1,4 +1,5 @@
 import { Catalog } from "@/components/catalog/Catalog";
+import { Seasons } from "@/components/catalog/Seasons";
 import type { RawSearchParams } from "@/lib/catalog/url";
 import { pageMeta } from "@/lib/seo";
 
@@ -9,5 +10,5 @@ export const metadata = pageMeta({
 });
 
 export default function Page({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
-  return <Catalog section="shows" searchParams={searchParams} />;
+  return <Catalog section="shows" searchParams={searchParams} grid={Seasons} />;
 }

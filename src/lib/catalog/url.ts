@@ -1,11 +1,12 @@
 // The catalog state in the address bar. Every filter, sort, page and view is a plain query parameter.
 import { cleanText } from "@/lib/text";
-import { FORMATS, SORTS, type CatalogQuery, type CatalogSection, type CatalogSort, type DiscFormat } from "./types";
+import { FORMAT_SLUG } from "./format-slug";
+import { FORMATS, SORTS, type CatalogQuery, type CatalogSection, type CatalogSort } from "./types";
 
 export type RawSearchParams = Record<string, string | string[] | undefined>;
 export const PAGE_SIZE = 36;
 
-export const FORMAT_SLUG: Record<DiscFormat, string> = { "4K UHD": "4k", "Blu-Ray": "blu-ray", "Blu-Ray + Blu-Ray 3D": "3d", DVD: "dvd" };
+export { FORMAT_SLUG };
 
 export const DEFAULT_SORT: Record<CatalogSection | "all", CatalogSort> = { movies: "newest", shows: "newest", "coming-soon": "release", all: "newest" };
 

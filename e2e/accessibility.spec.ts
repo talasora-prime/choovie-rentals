@@ -94,12 +94,8 @@ test.describe("axe and 320 px", () => {
 /** What a reader may set, from WCAG 1.4.12. */
 const TEXT_SPACING = "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important } p { margin-bottom: 2em !important }";
 
-/**
- * What makes the page scroll sideways. Without two known faults, see docs/evidence/accessibility.md: with the queue and the cart in the
- * header its menu button is 18 px too far right, and the number of results does not wrap when the text gets more space.
- */
+/** What makes the page scroll sideways. */
 const tooWide = (page: Page) => page.evaluate(() => {
-  for (const head of document.querySelectorAll<HTMLElement>(".site-head, .cat-count")) head.style.display = "none"; // Take this line out once they are fixed.
   const width = document.documentElement.clientWidth;
   if (document.documentElement.scrollWidth <= width) return [];
   const wide = [...document.querySelectorAll("body *")].filter((node) => node.getBoundingClientRect().right > width + 1);
@@ -107,10 +103,10 @@ const tooWide = (page: Page) => page.evaluate(() => {
 });
 
 /** Presses Tab through the page. Every stop must be seen: on the screen, and not under a bar or a message (WCAG 2.4.11). */
-async function expectFocusInSight(page: Page, stops: number): Promise<void> {
+async function expectFocusInSight(page: Page, stops: number, key = "Tab"): Promise<void> {
   const hidden: string[] = [];
   for (let stop = 0; stop < stops; stop += 1) {
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(key);
     const problem = await page.evaluate(() => {
       const element = document.activeElement;
       if (!element || element === document.body) return null;
@@ -127,6 +123,32 @@ async function expectFocusInSight(page: Page, stops: number): Promise<void> {
   }
   expect(hidden, "focus is out of sight").toEqual([]);
 }
+
+test("in a list and on a title page no bar hides the focus, forwards or backwards", async ({ page }) => {
+  for (const size of [{ width: 390, height: 844 }, { width: 320, height: 256 }]) {
+    await page.setViewportSize(size);
+    for (const path of ["/product-type/movies", "/product-type/tv-shows", "/product/fallout-s2-d1"]) {
+      await page.goto(path, { waitUntil: "networkidle" });
+      await main(page).locator("a, button").last().focus();
+      await expectFocusInSight(page, 45, "Shift+Tab");
+    }
+    await main(page).getByRole("link", { name: "Shows", exact: true }).focus();
+    await expectFocusInSight(page, 45);
+  }
+});
+
+test("add a whole season with the keyboard: the focus stays in its place", async ({ page, fresh }) => {
+  await fresh("no-plan");
+  await page.goto("/product-type/tv-shows?sort=name", { waitUntil: "networkidle" });
+  const add = main(page).getByRole("button", { name: /^Add all 3 discs/ }).first();
+  const name = /: (.*)$/.exec((await add.textContent())!)![1]!;
+  await add.press("Enter");
+  await said(page, `${name}: 3 discs on`);
+  await expect(focused(page)).toHaveText("All 3 discs are in your queue");
+  await page.keyboard.press("Control+z");
+  await said(page, `${name}: 3 discs are out of your queue`);
+  await expect(focused(page)).toHaveText(`Add all 3 discs: ${name}`);
+});
 
 test.describe("the queue with the keyboard", () => {
   test("the focus is never under the bar or a message", async ({ page, as }) => {
@@ -382,4 +404,10 @@ test("forced colors and more contrast", async ({ page, as }) => {
   expect(await look(".acc-tabs [aria-current]", "text-decoration-line")).toBe("underline");
   expect(await look('.acc-route [data-state="done"]', "border-top-width")).not.toBe(await look(".acc-route li:last-child", "border-top-width"));
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-muted").trim())).toBe("#dedcf0");
+  // The chosen view and format, and the ground the white logo is drawn for.
+  await page.goto("/product-type/movies");
+  expect(await look(".cat-views [aria-current]", "border-top-width")).toBe("3px");
+  expect(await look(".site-logo img", "background-color")).toBe("rgb(2, 0, 23)");
+  await page.goto("/product/fallout-s2-d1");
+  expect(await look(".title-formats [data-on]", "border-top-width")).toBe("3px");
 });

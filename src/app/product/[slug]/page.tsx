@@ -4,14 +4,16 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { JsonLd } from "@/components/JsonLd";
 import { dayText, discDate, fullName, runtimeText, splitDiscLabel } from "@/components/site/format";
+import { groupSeasons } from "@/components/catalog/group-seasons";
 import { COMING_SOON, MOVIES, SHOWS } from "@/components/site/nav";
-import { ChosenAdd, ChosenBar, ChosenSpine, FormatChoice, FormatPicker } from "@/components/title/FormatChoice";
+import { ChosenAdd, ChosenBar, ChosenSeason, ChosenSpine, FormatChoice, FormatPicker } from "@/components/title/FormatChoice";
 import { AllDiscs, TitleFacts } from "@/components/title/TitleFacts";
 import { PosterLarge } from "@/components/title/PosterLarge";
 import { TrailerButton } from "@/components/title/TrailerButton";
 import { youtubeId } from "@/components/title/trailer";
 import { Poster } from "@/components/ui/Poster";
-import { Shelf, Spine } from "@/components/ui/Shelf";
+import { Shelf } from "@/components/ui/Shelf";
+import { Spine } from "@/components/ui/Spine";
 import { getTitle, relatedTitles } from "@/lib/catalog/queries";
 import type { TitleCard, TitleDetail } from "@/lib/catalog/types";
 import { now, shopDay } from "@/lib/clock";
@@ -37,8 +39,10 @@ export default async function Page({ params }: Props) {
   const sameSeason = title.siblings.filter((disc) => splitDiscLabel(disc.discLabel).season === season);
   const beside = sameSeason.length ? sameSeason : related.slice(0, 2);
   const shelf = related.filter((item) => !beside.includes(item));
+  const card = toCard(title);
+  const [set] = groupSeasons([card, ...sameSeason.map(toCard)]);
   return (
-    <FormatChoice key={title.slug} title={toCard(title)}>
+    <FormatChoice key={title.slug} title={card}>
       <JsonLd data={titleJsonLd(title)} />
       <article className="title">
         {title.backdropKey ? <Backdrop id={title.backdropKey} /> : null}
@@ -59,7 +63,7 @@ export default async function Page({ params }: Props) {
               {title.comingSoon ? <ComingSoon day={title.releaseDate} /> : null}
               {title.synopsis ? <p className="title-synopsis">{title.synopsis}</p> : null}
               <FormatPicker />
-              <div className="title-actions"><ChosenAdd />{trailer ? <TrailerButton id={trailer} name={fullName(title)} /> : null}</div>
+              <div className="title-actions"><ChosenAdd />{sameSeason.length ? <ChosenSeason name={`${title.name}, ${season}`} discs={set!.discs} /> : null}{trailer ? <TrailerButton id={trailer} name={fullName(title)} /> : null}</div>
             </div>
           </div>
         </div>
@@ -74,7 +78,7 @@ export default async function Page({ params }: Props) {
 }
 
 /** Only what a button and a spine need goes to the browser. */
-function toCard(title: TitleDetail): TitleCard {
+function toCard(title: TitleCard): TitleCard {
   const { id, slug, name, kind, year, rating, runtimeMinutes, posterKey, posterColor, comingSoon, releaseDate, discLabel, discs } = title;
   return { id, slug, name, kind, year, rating, runtimeMinutes, posterKey, posterColor, comingSoon, releaseDate, discLabel, discs, synopsis: null };
 }

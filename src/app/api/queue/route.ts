@@ -1,7 +1,7 @@
 import { getSessionMember } from "@/lib/account/member";
 import { readMemberRequest } from "@/lib/auth/member-request";
 import { findDisc, isUuid } from "@/lib/queue/discs";
-import { addToQueue, moveInQueue, QUEUE_LIMIT, queuedIds, QueueError, removeFromQueue } from "@/lib/queue/queue";
+import { addAllToQueue, addToQueue, changeFormat, moveInQueue, QUEUE_LIMIT, queuedIds, QueueError, removeAllFromQueue, removeFromQueue } from "@/lib/queue/queue";
 
 // The answer is about one member, so nothing on the way may keep it.
 const PRIVATE = { "Cache-Control": "private, no-store" };
@@ -15,9 +15,22 @@ export async function GET() {
   return answer(await queuedIds(member.id));
 }
 
-/** Add { discId } or { slug, format }. `place` puts it back where it was, for undo. */
+const badRequest = (error: string) => Response.json({ error, code: "bad_request" }, { status: 400 });
+
+/** { discIds }: several discs, such as a season. Null when the list is not one we take. */
+function discList(value: unknown): string[] | null {
+  return Array.isArray(value) && value.length > 0 && value.length <= QUEUE_LIMIT && value.every(isUuid) ? value : null;
+}
+
+/** Add { discId }, { slug, format } or { discIds }. `place` puts one disc back where it was, for undo. */
 export async function POST(request: Request) {
   return change(request, async (memberId, body) => {
+    if (body.discIds !== undefined) {
+      const discIds = discList(body.discIds);
+      if (!discIds) return badRequest("Choose the discs to add.");
+      const { ids, added } = await addAllToQueue(memberId, discIds);
+      return answer(ids, { added });
+    }
     const discId = isUuid(body.discId) ? body.discId : await findDisc(String(body.slug ?? ""), String(body.format ?? ""));
     if (!discId) throw new QueueError("unknown_disc", "That disc is not in our catalog.");
     const place = Number.isInteger(body.place) ? Number(body.place) : undefined;
@@ -26,18 +39,22 @@ export async function POST(request: Request) {
   });
 }
 
-/** Move { discId } to a zero-based { place }. 0 is the top. */
+/** Move { discId } to a zero-based { place }, 0 is the top. Or change its format: { discId, to } with the disc that takes its place. */
 export async function PATCH(request: Request) {
   return change(request, async (memberId, body) => {
-    if (!isUuid(body.discId) || !Number.isInteger(body.place) || Number(body.place) < 0) {
-      return Response.json({ error: "Choose a place in the queue.", code: "bad_request" }, { status: 400 });
-    }
+    if (isUuid(body.discId) && isUuid(body.to)) return answer(await changeFormat(memberId, body.discId, body.to));
+    if (!isUuid(body.discId) || !Number.isInteger(body.place) || Number(body.place) < 0) return badRequest("Choose a place in the queue.");
     return answer(await moveInQueue(memberId, body.discId, Number(body.place)));
   });
 }
 
+/** Remove { discId }, or { discIds } to undo adding several. */
 export async function DELETE(request: Request) {
-  return change(request, async (memberId, body) => answer(await removeFromQueue(memberId, isUuid(body.discId) ? body.discId : "")));
+  return change(request, async (memberId, body) => {
+    if (body.discIds === undefined) return answer(await removeFromQueue(memberId, isUuid(body.discId) ? body.discId : ""));
+    const discIds = discList(body.discIds);
+    return discIds ? answer(await removeAllFromQueue(memberId, discIds)) : badRequest("Choose the discs to remove.");
+  });
 }
 
 const STATUS = { unknown_disc: 404, not_in_queue: 404, queue_full: 409 } as const;

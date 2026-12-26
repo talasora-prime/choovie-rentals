@@ -1,7 +1,7 @@
 "use client";
 
-import { X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { X } from "./marks";
 
 /**
  * A native modal dialog: focus stays inside, Escape closes, focus returns to the opener.
