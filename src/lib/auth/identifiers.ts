@@ -10,6 +10,8 @@ export function normalizeUsername(value: string): string {
   return value.trim();
 }
 
+const BAD_EMAIL = "Enter an email address like name@example.com.";
+
 export function isEmailIdentifier(value: string): boolean {
   return value.includes("@");
 }
@@ -18,8 +20,6 @@ export function isEmailIdentifier(value: string): boolean {
  * Format check only. It does not prove the mailbox exists or that the person owns it.
  * Plus tags and subdomains are accepted. Provider and TLD allow-lists are not used.
  */
-const BAD_EMAIL = "Enter an email address like name@example.com.";
-
 export function emailError(value: string): string | null {
   const email = normalizeEmail(value);
   if (!email) return "Enter your email address.";
