@@ -9,7 +9,7 @@ export function BoxRoute({ box }: { box: BoxView }) {
   return (
     <ol className="acc-route" aria-label={`Where box ${box.number} is`}>
       {boxSteps(box).map((step) => (
-        <li key={step.label} data-state={step.state} aria-current={step.state === "now" ? "step" : undefined}>
+        <li key={step.label} data-state={step.state} aria-current={step.state === "now" || step.state === "half" ? "step" : undefined}>
           <span>{step.label}</span>
           {step.day ? <time dateTime={step.day}>{shortDay(new Date(step.day))}</time> : null}
         </li>
@@ -36,7 +36,7 @@ export function DiscList({ box, reported }: { box: BoxView; reported: ReadonlySe
     <div className="acc-orders">
       {box.orders.map((order) => (
         <section key={order.id} aria-label={`Order ${order.slot} of box ${box.number}`}>
-          <h3 className="acc-order-head">Order {order.slot} <span>{plural(order.discs.length, "disc")}, placed {shortDay(order.placedAt)}</span></h3>
+          <div className="acc-order-head"><h3 className="ui-h3">Order {order.slot}</h3><p className="acc-muted">{plural(order.discs.length, "disc")}, placed {shortDay(order.placedAt)}</p></div>
           <ul className="acc-discs">
             {order.discs.map((disc) => {
               const note = discNote(disc, reported.has(disc.lineId), back);

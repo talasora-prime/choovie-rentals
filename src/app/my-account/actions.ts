@@ -10,7 +10,7 @@ import { listAddresses, parseAddress, saveAddress } from "@/lib/account/addresse
 import { askForSingleOrder, reportDamagedDisc } from "@/lib/account/box-requests";
 import { changeEmail, changePassword, saveName, type DetailsResult } from "@/lib/account/details";
 import { getSessionMember } from "@/lib/account/member";
-import { cancelPlan, keepPlan, pausePlan, resumePlan, type PlanResult } from "@/lib/account/subscription";
+import { cancelPlan, keepPlan, pausePlan, payUnpaidMonth, resumePlan, type PlanResult } from "@/lib/account/subscription";
 import { emailError } from "@/lib/auth/identifiers";
 import { logIn } from "@/lib/auth/login";
 import { safeNextPath } from "@/lib/auth/next-path";
@@ -113,6 +113,10 @@ export async function cancelPlanAction(): Promise<FormState> {
 }
 export async function keepPlanAction(): Promise<FormState> {
   return forMember(async (memberId) => planAnswer(await keepPlan(memberId)));
+}
+
+export async function payMonthAction(): Promise<FormState> {
+  return forMember(async (memberId) => planAnswer(await payUnpaidMonth(memberId)));
 }
 
 /* Addresses */

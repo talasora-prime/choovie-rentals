@@ -19,7 +19,7 @@ export function CardList({ cards, today, makeDefault, remove }: { cards: SavedCa
         {cards.map((card) => (
           <li key={card.id}>
             <div>
-              <h3>{cardName(card)}</h3>
+              <h2>{cardName(card)}</h2>
               <p>{isExpired(card, today) ? <span data-tone="warn">Expired {expiry(card)}</span> : `Expires ${expiry(card)}`}{card.isDefault ? ". Used for your payments." : ""}</p>
             </div>
             <div className="acc-buttons">
