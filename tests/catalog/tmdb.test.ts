@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { repoImage, type SourceTitle } from "../../scripts/catalog-source";
-import { apiBase, readTmdbKey } from "../../scripts/tmdb/client";
+import { apiBase, readTmdbKey, tmdbClient } from "../../scripts/tmdb/client";
 import { choosePoster, genreNames, mergeEntry, officialTrailers, slugOf, usMovieRating } from "../../scripts/tmdb/facts";
 import { pickMatch, type Candidate } from "../../scripts/tmdb/match";
 import { starterDiscs } from "../../scripts/tmdb/starter";
@@ -193,6 +193,12 @@ describe("npm run catalog:tmdb", () => {
     assert.equal((await run()).code, 0);
     assert.equal((await read()).length, 4);
     assert.ok(requests.every((route) => route.startsWith("/tv/")), requests.join());
+  });
+
+  test("the same question many times at once: every caller gets the answer", async () => {
+    const client = tmdbClient({ key: { kind: "v3", value: KEY }, base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, cacheDir: path.join(folder, "same"), gapMs: 0 });
+    const answers = await Promise.all(Array.from({ length: 40 }, () => client.get<{ results: unknown[] }>("/search/movie", { query: "The Thing" })));
+    assert.ok(answers.every((item) => item.results.length === 2));
   });
 
   test("a refused key stops the run, writes nothing and is not printed", async () => {

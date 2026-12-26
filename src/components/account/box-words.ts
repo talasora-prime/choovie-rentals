@@ -103,7 +103,10 @@ export function nextStep(state: RentalState, ready: number): NextStep {
     const place = missing <= 0;
     const action = place ? { label: `Place order ${next.slot}`, href: "/movie-que" } : { label: "Add discs to your queue", href: "/product-type/movies" };
     const open = live.find((box) => box.id === next.joinBoxId);
-    if (open) return about(open, action);
+    if (open) {
+      const step = about(open, action);
+      return place || open.singleRequestedAt ? step : { ...step, words: { ...step.words, text: `${step.words.text} Add ${plural(missing, "more disc")} to place order ${next.slot}.` } };
+    }
     const text = place ? `Your queue has the discs for order ${next.slot}. Check them and place it.` : `Add ${plural(missing, "more disc")} to place order 1.`;
     return { words: { label: `Order 1: ${Math.min(ready, next.discsPerOrder)} of ${next.discsPerOrder} discs`, text, tone: "plain" }, box: null, action, returning: false };
   }
@@ -125,7 +128,7 @@ export function nextStep(state: RentalState, ready: number): NextStep {
   return { words: { label: "Next box opens later", text: "Your next box opens when your returned discs are checked in and your new month's orders are available.", tone: "plain" }, box: null, action: null, returning: false };
 }
 
-export type Step = { label: string; day: string | null; state: "done" | "now" | "todo" };
+export type Step = { label: string; day: string | null; state: "done" | "now" | "half" | "todo" };
 
 /** The five stations of a box. Only days that really happened get a date. */
 export function boxSteps(box: BoxView): Step[] {
@@ -138,5 +141,6 @@ export function boxSteps(box: BoxView): Step[] {
     ["Checked in", box.closedAt, Boolean(box.closedAt)],
   ];
   const last = stations.findLastIndex(([, , done]) => done);
-  return stations.map(([label, at, done], index) => ({ label, day: at?.toISOString() ?? null, state: index < last ? "done" : index === last ? "now" : done ? "done" : "todo" }));
+  if (last < 0) stations[0]![0] = `${box.orders.length} of ${box.ordersNeeded} orders in`;
+  return stations.map(([label, at, done], index) => ({ label, day: at?.toISOString() ?? null, state: index < last ? "done" : index === last ? "now" : last < 0 && index === 0 ? "half" : "todo" }));
 }

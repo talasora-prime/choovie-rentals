@@ -1,5 +1,6 @@
 import { listAddresses, type AddressKind } from "@/lib/account/addresses";
-import { ADDRESS_WORDS, AddressForm } from "./Addresses";
+import { ADDRESS_WORDS } from "./address-words";
+import { AddressForm } from "./Addresses";
 import type { FormAction } from "./form-state";
 import { accountMember } from "./session";
 

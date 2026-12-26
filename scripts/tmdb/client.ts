@@ -1,4 +1,5 @@
 // Talks to TMDB: one request at a time per slot, polite spacing, retries, and a cache on disk so a stopped run goes on where it was.
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -72,8 +73,10 @@ export function tmdbClient(options: { key: TmdbKey; base: string; cacheDir: stri
       }
       const body = await request(route, params);
       await mkdir(cacheDir, { recursive: true });
-      await writeFile(`${file}.part`, JSON.stringify(body));
-      await rename(`${file}.part`, file);
+      // Two titles with the same name ask the same thing at the same moment, so each writes its own part.
+      const part = `${file}.${randomUUID()}.part`;
+      await writeFile(part, JSON.stringify(body));
+      await rename(part, file);
       return body as T;
     },
   };
