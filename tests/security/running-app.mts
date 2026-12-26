@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { eq, sql } from "drizzle-orm";
 import { closeDb, db } from "../../src/db";
-import { boxes, paymentMethods, rentalOrderLines, rentalOrders, users } from "../../src/db/schema";
+import { boxes, emailOutbox, paymentMethods, rentalOrderLines, rentalOrders, users } from "../../src/db/schema";
 import { startPlan } from "../../src/lib/account/subscription";
 import { fillFromQueue, readCart } from "../../src/lib/cart/service";
 import { placeOrder } from "../../src/lib/checkout/service";
@@ -96,6 +96,9 @@ const [box] = await db().select().from(boxes).where(eq(boxes.id, order!.boxId!))
 const [line] = await db().select().from(rentalOrderLines).where(eq(rentalOrderLines.orderId, order!.id));
 const [card] = await db().insert(paymentMethods).values({ userId: ids.b!, stripePaymentMethodId: `pm_${run}`, brand: "visa", last4: "4242", expMonth: 1, expYear: 2031, isDefault: true }).returning();
 
+const [mail] = await db().select().from(emailOutbox).where(eq(emailOutbox.memberId, ids.b!)).limit(1);
+assert.ok(mail, "B has an email");
+
 const visitor = new Browser("visitor");
 const secrets = [`b-${run}@example.com`, "Secret St", ids.b!];
 const leaks = (text: string) => secrets.filter((secret) => text.includes(secret));
@@ -105,7 +108,7 @@ check(/^__Secure-authjs\.session-token=.+; Path=\/;.*HttpOnly/i.test(people.a.fl
 
 console.log("\n== Pages");
 const routes = Object.keys(JSON.parse(await readFile(".next/server/app-paths-manifest.json", "utf8")) as object).filter((one) => one.endsWith("/page")).map((one) => one.replace(/\/page$/, "") || "/");
-const real = (path: string) => path.replace("[number]", String(box!.number)).replace("/placed/[id]", `/placed/${order!.id}`).replace("[id]", ids.b!).replace("[slug]", "made");
+const real = (path: string) => path.replace("[number]", String(box!.number)).replace("/placed/[id]", `/placed/${order!.id}`).replace("/emails/[id]", `/emails/${mail!.id}`).replace("[id]", ids.b!).replace("[slug]", "made");
 for (const path of routes.filter((one) => one !== "/_not-found" && one !== "/_global-error").sort()) {
   for (const who of [visitor, people.a]) {
     // Asking for the inner part only, as a click in the browser does, must not skip the check in the layout.
@@ -117,7 +120,8 @@ for (const path of routes.filter((one) => one !== "/_not-found" && one !== "/_gl
       // Next.js first adds its own ?_rsc to the address.
       const more = answer.headers.get("location") ?? "";
       if (answer.status === 307 && more.includes("_rsc")) answer = await who.ask(more.replace(SITE, ""), { headers });
-      const wrong = [...leaks(answer.text).map((one) => `shows ${one}`)];
+      // An address with an id in it comes back in the answer. That is not a leak.
+      const wrong = [...leaks(answer.text.replaceAll(real(path).slice(1), "").replaceAll(real(path).split("/").at(-1) || "\0", "")).map((one) => `shows ${one}`)];
       // "/_tree" is only the names of the folders, no content.
       if (path.startsWith("/staff") && !headers["next-router-segment-prefetch"] && !(answer.status === 404 || (headers.rsc && /NEXT_HTTP_ERROR_FALLBACK;404|"notFound"/.test(answer.text)))) wrong.push(`status ${answer.status}`);
       if (answer.status >= 500) wrong.push(`status ${answer.status}`);
