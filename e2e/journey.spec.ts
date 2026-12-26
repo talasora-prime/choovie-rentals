@@ -1,6 +1,6 @@
 // The whole way of a rental, as members and staff see it. Found by roles and visible words only.
 import {
-  addDiscs, address, boxNumber, codesOf, fillBox, finishCheckout, join, logIn, markDelivered, openCheckout, packBox, pay, payByCard, placeOrder, planOf, queueOf, scan, searchFor, shipBox, signUpFor, useCode, welcome,
+  addDiscs, address, answerBank, bankAsks, boxNumber, codesOf, fillBox, finishCheckout, join, logIn, markDelivered, openCheckout, packBox, pay, payByCard, placeOrder, planOf, queueOf, scan, searchFor, shipBox, signUpFor, useCode, welcome,
 } from "./people";
 import { look } from "./helpers";
 import { expect, test } from "./site";
@@ -251,6 +251,55 @@ test("a plan has a limit: no third order this month, no new box while one is out
   await expect(page.getByRole("button", { name: /^Place order/ })).toHaveCount(0);
 });
 
+test("the format is said, changed in the queue, and remembered", async ({ page, site }) => {
+  await join(page, "Cinematic Gold", address("format"));
+  const films = await site.sql<{ name: string; slug: string }[]>`select t.name, t.slug from titles t where t.kind = 'movie' and not t.hidden and not t.coming_soon
+    and (select count(distinct d.format) from discs d where d.title_id = t.id and d.format in ('4K UHD', 'Blu-Ray') and exists (select 1 from disc_copies c where c.disc_id = d.id and c.status = 'available')) = 2
+    and (select count(*) from titles o where o.name = t.name) = 1 order by t.name limit 2`;
+  expect(films).toHaveLength(2);
+  const plus = async (film: { name: string }) => {
+    await page.goto(`/search?s=${encodeURIComponent(film.name)}`);
+    await page.getByRole("main").getByRole("button", { name: `Add ${film.name} to your queue` }).first().click();
+  };
+  const formats = () => site.sql`select t.name, d.format from queue_items q join discs d on d.id = q.disc_id join titles t on t.id = d.title_id order by q.position`;
+
+  await plus(films[0]!);
+  await expect(page.getByText(`${films[0]!.name} on 4K UHD is in your queue`)).toContainText("needs a 4K player");
+  await look(page);
+  await page.getByRole("button", { name: /Blu-ray/ }).last().click();
+  await expect.poll(formats).toEqual([{ name: films[0]!.name, format: "Blu-Ray" }]);
+
+  await plus(films[1]!);
+  await expect(page.getByText(`${films[1]!.name} on Blu-ray is in your queue`)).toBeVisible();
+
+  await page.goto("/movie-que");
+  await page.getByRole("button", { name: `Blu-ray Change format of ${films[0]!.name}` }).click();
+  await look(page);
+  await page.getByRole("dialog").getByRole("button", { name: "Choose 4K UHD" }).click();
+  await expect(page.getByRole("button", { name: `4K UHD Change format of ${films[0]!.name}` })).toBeFocused();
+  await expect.poll(formats).toEqual([{ name: films[0]!.name, format: "4K UHD" }, { name: films[1]!.name, format: "Blu-Ray" }]);
+});
+
+test("pausing with an order 1 that waits: the member is told, and asks for it alone", async ({ page, person, site }) => {
+  await join(page, "Cinematic Gold", address("waits"));
+  await addDiscs(page, planOf("Cinematic Gold").atATime);
+  await placeOrder(page, 1);
+  await page.goto("/my-account/subscriptions");
+  await page.getByRole("button", { name: "Pause plan" }).click();
+  const dialog = page.getByRole("dialog", { name: "Pause Cinematic Gold?" });
+  await expect(dialog).toContainText("order 1 waits here until you resume");
+  await look(page);
+  await dialog.getByRole("button", { name: "Ask us to ship order 1 alone" }).click();
+  await expect(dialog.getByText("You asked us to ship order 1. We'll email you.")).toBeFocused();
+  await dialog.getByRole("button", { name: "Pause plan" }).click();
+  await expect(page.getByText("Plan paused")).toBeVisible();
+
+  const staff = await person();
+  const login = await site.makeStaff(address("staff-waits"));
+  await logIn(staff, login.email, login.password, "/staff");
+  await expect(staff.getByRole("main")).toContainText(/one order|single order/i);
+});
+
 test("the last copy goes to the first member, the other one swaps", async ({ page, person, site }) => {
   const { atATime } = planOf("Cinematic Gold");
   const other = await person();
@@ -308,9 +357,9 @@ test.describe("the staff area", () => {
 
 const TEST_KEYS = /^sk_test_\w{12}/.test(process.env.STRIPE_SECRET_KEY ?? "") && /^pk_test_\w{12}/.test(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "");
 
-// Stripe checks the time, so the clock stays real.
+// Stripe checks the time, so the clock stays real. The page of its test bank breaks its own content policy with a small picture.
 test.describe("with Stripe test keys", () => {
-  test.use({ settings: { PAYMENTS_MODE: "stripe" }, realTime: true, allowErrors: [/status of 402/] });
+  test.use({ settings: { PAYMENTS_MODE: "stripe" }, realTime: true, allowErrors: [/status of 402|data:image\/png\S* violates .*"img-src 'self'"/] });
   test.skip(!TEST_KEYS, "No Stripe test keys in .env");
 
   test("a refused card, then 4242 pays for the plan", async ({ page, site }) => {
@@ -320,5 +369,28 @@ test.describe("with Stripe test keys", () => {
     await payByCard(page, first, "4000 0000 0000 0002", page.getByRole("alert").filter({ hasText: /declined/ }));
     await payByCard(page, first, "4242 4242 4242 4242", welcome(page));
     expect(await site.sql`select amount_cents, status from payments where status = 'succeeded'`).toEqual([{ amount_cents: 3999, status: "succeeded" }]);
+    expect(await site.sql`select last4, is_default from payment_methods`, "only the card that paid is kept").toEqual([{ last4: "4242", is_default: true }]);
+  });
+
+  test("a card whose bank asks: one confirmation pays the month and keeps the card", async ({ page, site }) => {
+    const { price } = planOf("Cinematic Gold");
+    await signUpFor(page, "Cinematic Gold", address("bank"));
+    // A second question would keep this from reaching the welcome page.
+    await payByCard(page, price, "4000 0025 0000 3155", bankAsks(page));
+    await answerBank(page, "Complete");
+    await expect(welcome(page)).toBeVisible({ timeout: 30_000 });
+    expect(await site.sql`select amount_cents, status from payments`).toEqual([{ amount_cents: 4999, status: "succeeded" }]);
+    expect(await site.sql`select last4, is_default from payment_methods`).toEqual([{ last4: "3155", is_default: true }]);
+  });
+
+  test("the bank says no: nothing is paid or kept, and another card starts the plan", async ({ page, site }) => {
+    const { price } = planOf("Cinematic Gold");
+    await signUpFor(page, "Cinematic Gold", address("no"));
+    await payByCard(page, price, "4000 0025 0000 3155", bankAsks(page));
+    await answerBank(page, "Fail");
+    await expect(page.getByRole("alert").filter({ hasText: /bank didn't confirm/ })).toBeVisible({ timeout: 30_000 });
+    expect([await site.sql`select 1 from subscriptions`, await site.sql`select 1 from payment_methods`]).toEqual([[], []]);
+    await payByCard(page, price, "4242 4242 4242 4242", welcome(page));
+    expect(await site.sql`select last4 from payment_methods`).toEqual([{ last4: "4242" }]);
   });
 });

@@ -66,6 +66,18 @@ export async function payByCard(page: Page, amount: string, number: string, answ
   await expect(answer).toBeVisible();
 }
 
+/** The page of Stripe's test bank, and its yes. */
+const bankButton = (page: Page, name: "Complete" | "Fail") => page.frameLocator('iframe[src*="three-ds-2-challenge"]').frameLocator("#challengeFrame").getByRole("button", { name });
+export const bankAsks = (page: Page) => bankButton(page, "Complete");
+
+/** The buttons are there a moment before they work. */
+export async function answerBank(page: Page, answer: "Complete" | "Fail"): Promise<void> {
+  await expect(async () => {
+    await bankButton(page, answer).click({ timeout: 2_000 });
+    await expect(bankButton(page, answer)).toBeHidden({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+}
+
 /** The page after paying. */
 export const welcome = (page: Page) => page.getByRole("heading", { level: 1, name: "Welcome. Now fill order 1" });
 
