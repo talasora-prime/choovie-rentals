@@ -23,6 +23,14 @@ if ! compose "$new" run --rm -T tools scripts/migrate.mjs > "$ROOT/migrate.log" 
   die "migration failed. ${old:-Nothing} keeps running, nothing else was changed."
 fi
 
+if [ -z "$old" ]; then
+  say "First deploy: load the catalog"
+  "$ROOT/releases/$new/deploy/catalog.sh" "$new"
+else
+  # Fills the index only when it is missing. Without it the site still works, so this never stops a deploy.
+  compose "$new" run --rm -T tools scripts/index-search.mjs || say "WARNING: the search index was not updated"
+fi
+
 say "Start"
 if ! start "$new"; then
   say "NOT HEALTHY. Last lines of the app log:"
