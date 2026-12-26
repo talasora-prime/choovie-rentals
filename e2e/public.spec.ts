@@ -1,6 +1,6 @@
 // The shop window: home, catalog, search and title pages, by mouse, by keyboard, by touch and without scripts.
 import type { Page } from "@playwright/test";
-import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./helpers";
+import { expect, expectAccessible, expectNoSidewaysScroll, expectOneScrollbar, test } from "./helpers";
 
 const MOVIES = "/product-type/movies";
 const count = (page: Page) => page.getByRole("status").filter({ hasText: /^\d[\d,]* (movie|disc|title)s?$/ }).first();
@@ -39,7 +39,7 @@ test.describe("every state is whole", () => {
 
 test("the header names every link at every width, with discs in the queue", async ({ page }) => {
   await page.route("**/api/queue", (route) => route.fulfill({ json: { signedIn: true, ids: ["a", "b"] } }));
-  for (const width of [390, 1024, 1440]) {
+  for (const width of [390, 1024, 1300, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(MOVIES);
     await expect(page.getByRole("link", { name: "Movie Queue 2 discs", exact: true })).toBeVisible();
@@ -196,6 +196,22 @@ test("a title page: choose a format, watch the trailer only when asked", async (
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog iframe")).toHaveCount(0);
   await expect(trailer).toBeFocused();
+});
+
+test("the cart is always in sight, and a low window shows the whole trailer", async ({ page }) => {
+  await page.route(/youtube/, (route) => route.fulfill({ contentType: "text/html", body: "<title>Trailer</title>" }));
+  await page.goto("/product/avengers-endgame");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Cart", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Trailer" }).click();
+  const video = page.locator("dialog iframe");
+  await expect(video).toBeVisible();
+  for (const size of [{ width: 1000, height: 640 }, { width: 1440, height: 900 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await expectOneScrollbar(page);
+    const box = (await video.boundingBox())!;
+    expect(box.width / box.height, `${size.width}x${size.height}: as wide as a film`).toBeGreaterThan(1.5);
+    expect(box.width / box.height).toBeLessThan(2.1);
+  }
 });
 
 test("on a phone the format list and the bar at the bottom always agree", async ({ page }) => {

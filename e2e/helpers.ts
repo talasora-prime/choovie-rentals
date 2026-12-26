@@ -52,9 +52,39 @@ export async function expectAccessible(page: Page, selector?: string): Promise<v
 export async function expectNoSidewaysScroll(page: Page): Promise<void> {
   const report = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;
-    const extra = document.documentElement.scrollWidth - width;
+    // Less than nothing is the room kept for a scrollbar that headless browsers don't draw.
+    const extra = Math.max(0, document.documentElement.scrollWidth - width);
     const wide = [...document.querySelectorAll("body *")].filter((node) => node.getBoundingClientRect().right > width + 1).slice(0, 5);
     return { extra, wide: extra > 0 ? wide.map((node) => node.outerHTML.slice(0, 120)) : [] };
   });
   expect(report, `${page.url()} scrolls sideways`).toEqual({ extra: 0, wide: [] });
+}
+
+/**
+ * One scrollbar at a time. An open dialog fits in the window and only its content scrolls, a video in it is seen as a whole, and nothing
+ * scrolls by a few pixels: that is a border or a margin nobody counted. Headless browsers draw no scrollbars, so no picture shows this.
+ */
+export async function expectOneScrollbar(page: Page): Promise<void> {
+  const size = page.viewportSize()!;
+  const report = await page.evaluate(() => {
+    const name = (node: Element) => `${node.tagName.toLowerCase()}.${String(node.getAttribute("class") ?? "").split(" ").join(".")}`;
+    const found: string[] = [];
+    for (const dialog of document.querySelectorAll("dialog[open]")) {
+      const box = dialog.getBoundingClientRect();
+      if (dialog.scrollHeight > dialog.clientHeight) found.push(`${name(dialog)} scrolls as a whole, by ${dialog.scrollHeight - dialog.clientHeight} px`);
+      if (box.top < -1 || box.left < -1 || box.bottom > innerHeight + 1 || box.right > innerWidth + 1) found.push(`${name(dialog)} is larger than the window`);
+      for (const video of dialog.querySelectorAll("iframe")) {
+        const frame = video.getBoundingClientRect();
+        if (frame.top < box.top || frame.bottom > box.bottom + 1) found.push("the video is cut off");
+      }
+    }
+    for (const node of document.querySelectorAll("body, body *")) {
+      const { overflowY, overflowX } = getComputedStyle(node);
+      const [down, across] = [node.scrollHeight - node.clientHeight, node.scrollWidth - node.clientWidth];
+      if (/auto|scroll/.test(overflowY) && down > 0 && down < 8) found.push(`${name(node)} scrolls down by ${down} px`);
+      if (/auto|scroll/.test(overflowX) && across > 0 && across < 8) found.push(`${name(node)} scrolls sideways by ${across} px`);
+    }
+    return found;
+  });
+  expect(report, `${page.url()} at ${size.width}x${size.height}`).toEqual([]);
 }

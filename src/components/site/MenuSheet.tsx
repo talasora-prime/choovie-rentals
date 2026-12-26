@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { Dialog } from "@/components/ui/Dialog";
-import { isCurrent, mainNav, QUEUE } from "./nav";
+import { isCurrent, mainNav, QUEUE, STAFF } from "./nav";
 
-export default function MenuSheet({ signedIn, pathname, onClose }: { signedIn: boolean; pathname: string; onClose: () => void }) {
-  const items = [...mainNav, { href: QUEUE, label: "Movie Queue" }, { href: "/my-account", label: signedIn ? "My Account" : "Log in" }];
+export default function MenuSheet({ signedIn, staff, pathname, onClose }: { signedIn: boolean; staff: boolean; pathname: string; onClose: () => void }) {
+  const items = [...mainNav, { href: QUEUE, label: "Movie Queue" }, { href: "/cart", label: "Cart" }, { href: "/my-account", label: signedIn ? "My Account" : "Log in" }, ...(staff ? [STAFF] : [])];
   return (
     <Dialog open onClose={onClose} title="Menu" look="sheet">
       <nav aria-label="Menu">

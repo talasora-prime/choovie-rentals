@@ -13,8 +13,9 @@
   .st-nav a { display: flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 5px; color: var(--color-soft); font-weight: 560; text-decoration: none; }
   .st-nav a:hover { background: var(--color-panel); color: #fff; }
   .st-nav a[aria-current="page"] { background: var(--color-raised); color: #fff; font-weight: 700; }
-  .st-me { margin-top: auto; padding: 10px; color: var(--color-muted); font-size: 15px; overflow-wrap: anywhere; }
-  .st-me a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-soft); text-underline-offset: 4px; text-decoration: underline; }
+  .st-me { display: flex; flex-wrap: wrap; column-gap: 16px; margin-top: auto; padding: 10px; color: var(--color-muted); font-size: 15px; overflow-wrap: anywhere; }
+  .st-me p { flex: 0 0 100%; }
+  .st-me :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--color-soft); text-underline-offset: 4px; text-decoration: underline; }
   .st-main { min-width: 0; padding: 24px clamp(16px, 2.4vw, 36px) 64px; }
 
   /* Headings */
@@ -44,6 +45,9 @@
   .st-table .st-right { text-align: right; white-space: nowrap; }
   .st-table tbody tr:hover td { background: #ffffff08; }
   .st-code { font: 600 15px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: nowrap; }
+  /* With the tick boxes in front, the count of discs is what a phone can do without. */
+  @media (max-width: 480px) { .st-table:has(.st-tick) .st-right { display: none; } }
+  @media (max-width: 359px) { .st-brand img { width: 112px; } }
   @media (max-width: 480px) { .st-code { white-space: normal; overflow-wrap: anywhere; } }
 
   .st-cards-only { display: none; }
@@ -131,11 +135,15 @@
 
   @media (max-width: 900px) {
     .st-app { display: block; }
-    .st-side { position: static; height: auto; gap: 8px; padding: 10px 16px 0; border-right: 0; border-bottom: 1px solid var(--color-line); overflow: visible; }
-    .st-nav { display: flex; overflow-x: auto; margin-inline: -16px; padding-inline: 10px; scroll-padding-inline: 48px; }
+    .st-side { position: relative; height: auto; gap: 8px; padding: 10px 16px 0; border-right: 0; border-bottom: 1px solid var(--color-line); overflow: visible; }
+    .st-nav { display: flex; overflow-x: auto; margin-inline: -16px; padding-inline: 10px; scroll-padding-inline: 48px; scrollbar-width: thin; scrollbar-color: var(--color-edge) transparent; }
     .st-nav a { white-space: nowrap; border-radius: 5px 5px 0 0; }
     .st-nav a:focus-visible { outline-offset: -3px; }
-    .st-me { display: none; }
+    .st-brand { padding-inline: 0; }
+    .st-me { position: absolute; top: 10px; right: 16px; margin: 0; padding: 0; }
+    .st-me p { display: none; }
+    .st-table .st-status { white-space: normal; }
+    .st-table :is(th, td) { padding-right: 8px; }
     .st-main { padding-top: 18px; }
     .st-split { grid-template-columns: minmax(0, 1fr); }
     .st-panel { padding: 14px; }
@@ -146,7 +154,7 @@
     .st-cards-only { display: inline; }
     .st-cards tr { padding: 10px 0; border-bottom: 1px solid var(--color-edge); }
     .st-cards :is(td, td.st-right) { padding: 2px 0; border: 0; text-align: left; }
-    .st-head:has(.ui-btn + .ui-btn) { grid-template-columns: minmax(0, 1fr); }
+    .st-head:has(.ui-btn + .ui-btn, > span) { grid-template-columns: minmax(0, 1fr); }
     .st-scan .st-row > .ui-btn { width: 100%; }
     .st-wide { display: none; }
   }

@@ -157,12 +157,17 @@
   .ui-choice-note { margin-left: auto; color: var(--color-muted); font-variant-numeric: tabular-nums; }
 
   /* Dialog and sheet */
+  /* The page behind stands still, and keeps its width without its scrollbar. */
+  html { scrollbar-gutter: stable; }
+  html:has(dialog[open]) { overflow: hidden; }
   .ui-dialog { width: min(560px, calc(100vw - 32px)); max-height: min(86dvh, 820px); margin: auto; padding: 0; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-panel); color: #fff; }
+  /* Only the content scrolls. The dialog itself never does, or there would be two scrollbars side by side. */
+  .ui-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
   .ui-dialog::backdrop { background: #01000ed1; }
-  .ui-dialog-body { display: flex; flex-direction: column; max-height: inherit; }
+  .ui-dialog-body { display: flex; flex-direction: column; min-height: 0; }
   .ui-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 12px 8px 22px; }
   .ui-dialog-head h2 { font: 700 28px/1.05 var(--ff-title), sans-serif; }
-  .ui-dialog-content { flex: 1; overflow-y: auto; scroll-padding-block: 12px 90px; padding: 8px 22px 22px; overscroll-behavior: contain; }
+  .ui-dialog-content { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; scroll-padding-block: 12px 90px; padding: 8px 22px 22px; overscroll-behavior: contain; }
   .ui-dialog-foot { display: flex; flex-wrap: wrap; gap: 12px; padding: 14px 22px; border-top: 1px solid var(--color-line); }
   .ui-dialog-wide { width: min(1040px, calc(100vw - 24px)); }
   .ui-dialog-sheet { width: min(420px, 100vw); height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; border-width: 0 0 0 1px; border-radius: 0; }
