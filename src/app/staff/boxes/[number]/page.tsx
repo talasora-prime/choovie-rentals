@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { ActionForm } from "@/components/staff/ActionForm";
 import { BoxStatus, doneText, FeeState, returnText, SERVICE } from "@/components/staff/labels";
 import { Facts, StaffHead, Status, Table } from "@/components/staff/parts";
@@ -86,7 +86,7 @@ export default async function BoxPage({ params }: Props) {
       <h2 className="st-h2">History</h2>
       <Table label="History" head={["When", "What", "Who"]}>
         {box.history.map((entry) => (
-          <tr key={entry.id}><td className="st-num">{timeText(entry.at)}</td><td>{doneText(entry.action)}{typeof entry.data.code === "string" ? <> <span className="st-code">{entry.data.code}</span></> : null}{typeof entry.data.condition === "string" ? `, ${(CONDITION[entry.data.condition] ?? "").toLowerCase()}` : ""}{typeof entry.data.pauseOverruled === "string" ? `, although paused: ${entry.data.pauseOverruled}` : ""}{typeof entry.data.note === "string" && entry.data.note ? `: ${entry.data.note}` : ""}</td><td>{entry.who ?? "Daily job"}</td></tr>
+          <tr key={entry.id}><td className="st-num">{timeText(entry.at)}</td><td>{doneText(entry.action)}{typeof entry.data.order === "number" ? ` (order ${entry.data.order})` : ""}{typeof entry.data.code === "string" ? <> <span className="st-code">{entry.data.code}</span></> : null}{typeof entry.data.condition === "string" ? `, ${(CONDITION[entry.data.condition] ?? "").toLowerCase()}` : ""}{typeof entry.data.pauseOverruled === "string" ? `, although paused: ${entry.data.pauseOverruled}` : ""}{typeof entry.data.note === "string" && entry.data.note ? `: ${entry.data.note}` : ""}</td><td>{entry.who ?? "Daily job"}</td></tr>
         ))}
         <tr><td className="st-num">{timeText(box.openedAt)}</td><td>Box opened with order 1</td><td>{box.member.name}</td></tr>
       </Table>
@@ -258,7 +258,7 @@ function Cancelled({ box }: { box: BoxDetail }) {
   return (
     <Notice tone="good" title="This box is cancelled">
       The titles are back at the top of the member's queue.
-      {codes.length ? <> These discs belong back on the shelf: <span className="st-code">{codes.join(", ")}</span>.</> : null}
+      {codes.length ? <> These discs belong back on the shelf: {codes.map((code, i) => <Fragment key={code}>{i ? ", " : ""}<span className="st-code">{code}</span></Fragment>)}.</> : null}
       {typeof data.paidCents === "number" ? ` ${paidNote(data.paidCents)}` : null}
     </Notice>
   );
