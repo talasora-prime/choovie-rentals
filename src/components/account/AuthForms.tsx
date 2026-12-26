@@ -28,7 +28,7 @@ export function RegisterForm({ action, next }: { action: FormAction; next: strin
   return (
     <form {...form} className="acc-form">
       <FormMessage state={state} />
-      <TextField label="Your name" name="displayName" autoComplete="name" enterKeyHint="next" maxLength={80} error={errorOf("displayName")} />
+      <TextField label="Your name (optional)" name="displayName" autoComplete="name" enterKeyHint="next" maxLength={80} error={errorOf("displayName")} />
       <TextField label="Email" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} enterKeyHint="next" hint="Order and return emails go here." error={errorOf("email")} />
       <PasswordField label="Password" name="password" autoComplete="new-password" enterKeyHint="go" hint="At least 8 characters." error={errorOf("password")} />
       <input type="hidden" name="next" value={next} />
