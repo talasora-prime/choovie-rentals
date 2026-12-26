@@ -1,0 +1,7 @@
+[Unit]
+Description=Choovie: send waiting emails
+After=docker.service network-online.target
+[Service]
+Type=oneshot
+ExecStart=/opt/choovie/current/deploy/run-job.sh emails
+TimeoutStartSec=15min

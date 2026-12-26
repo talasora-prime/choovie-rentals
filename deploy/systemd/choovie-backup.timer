@@ -1,0 +1,8 @@
+[Unit]
+Description=Choovie: daily database backup
+[Timer]
+OnCalendar=*-*-* 03:15:00 America/Chicago
+Persistent=true
+AccuracySec=10s
+[Install]
+WantedBy=timers.target

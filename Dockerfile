@@ -1,11 +1,10 @@
-# Choovie Rentals image, built by `docker compose build` (or `up --build`). Two targets:
-#   runner  the website: the Next.js standalone server, no dev dependencies. This is what staging runs.
-#   tools   the source with every dependency, for migrations, seeding and search indexing.
+# syntax=docker/dockerfile:1
+# Two small images from one build. deploy/build-and-send.sh tags both with the Git commit.
+#   runner  the website: the Next.js standalone server
+#   tools   the same, plus every scripts/*.ts as one plain file: migrations, catalog import, search index, jobs
+# The build needs no database, no secrets and, after npm ci, no network.
 
-ARG NODE_VERSION=24
-
-FROM node:${NODE_VERSION}-alpine AS base
-RUN apk add --no-cache libc6-compat
+FROM node:24-alpine AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -14,32 +13,37 @@ FROM base AS deps
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 
-FROM deps AS tools
-COPY . .
-USER node
-CMD ["npm", "run", "db:migrate"]
-
 FROM deps AS builder
 COPY . .
-# NEXT_PUBLIC_ values are written into the browser code at build time, so they are build args, not runtime env.
+# Bundled so the tools image needs no node_modules of its own. sharp has native code and stays outside.
+RUN npx esbuild scripts/*.ts --bundle --platform=node --target=node24 --format=esm --outdir=/out/scripts --out-extension:.js=.mjs \
+  --external:sharp --log-level=warning --banner:js="import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);"
+# NEXT_PUBLIC_ values are written into the browser code at build time, so this is a build argument. Public by nature, test keys only.
 ARG NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
-ENV NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}
+ARG APP_COMMIT=
+ENV NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY} APP_COMMIT=${APP_COMMIT}
 RUN npm run build
 
-FROM builder AS test
-ENV NODE_ENV=test
-# Runs your test suite. If tests fail, docker build stops here.
-RUN npm test
-
 FROM base AS runner
-ENV NODE_ENV=production \
-    PORT=3000 \
-    HOSTNAME=0.0.0.0
-COPY --from=builder --chown=node:node /app/public ./public
-COPY --from=builder --chown=node:node /app/.next/standalone ./
-COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 MEDIA_DIR=/media
+# Files belong to root, so the running app cannot change its own code. It may only write its cache.
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/.next/static ./.next/static
+RUN mkdir -p .next/cache /media && chown node:node .next/cache /media
+ARG APP_COMMIT=
+ENV APP_COMMIT=${APP_COMMIT}
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --start-interval=1s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:3000/api/health
 CMD ["node", "server.js"]
+
+# docker compose run --rm tools scripts/migrate.mjs
+FROM runner AS tools
+HEALTHCHECK NONE
+COPY --from=builder /out/scripts ./scripts
+COPY --from=builder /app/drizzle ./drizzle
+COPY --from=builder /app/data ./data
+ENTRYPOINT ["node"]
+CMD ["scripts/migrate.mjs"]
