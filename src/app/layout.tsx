@@ -6,34 +6,21 @@ import { readHeaderAccountLink, getSessionMember } from "@/lib/account/member";
 import { getHeaderCartCount } from "@/lib/cart/service";
 import "./globals.css";
 
-const libreFranklin = localFont({
-  src: "../../public/figma/fonts/libre-franklin-latin.woff2",
-  variable: "--font-libre",
+// Two files, self-hosted. Sofia Sans for text, its extra condensed cut for titles: it reads like the spine of a disc case.
+const text = localFont({
+  src: "../fonts/sofia-sans-latin-wght-normal.woff2",
+  variable: "--ff-text",
   display: "swap",
-  weight: "100 900",
-  style: "normal",
+  weight: "1 1000",
   adjustFontFallback: "Arial",
-  fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
 });
 
-const sora = localFont({
-  src: "../../public/figma/fonts/sora-latin.woff2",
-  variable: "--font-sora",
+const title = localFont({
+  src: "../fonts/sofia-sans-extra-condensed-latin-wght-normal.woff2",
+  variable: "--ff-title",
   display: "swap",
-  weight: "100 800",
-  style: "normal",
+  weight: "1 1000",
   adjustFontFallback: "Arial",
-  fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
-});
-
-const inter = localFont({
-  src: "../../public/figma/fonts/inter-latin.woff2",
-  variable: "--font-inter",
-  display: "swap",
-  weight: "100 900",
-  style: "normal",
-  adjustFontFallback: "Arial",
-  fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
 });
 
 export const metadata: Metadata = {
@@ -47,7 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const [link, member] = await Promise.all([readHeaderAccountLink(), getSessionMember()]);
   const cartCount = member ? await getHeaderCartCount(member.id) : 0;
   return (
-    <html lang="en" className={`${libreFranklin.variable} ${sora.variable} ${inter.variable}`}>
+    <html lang="en" className={`${text.variable} ${title.variable}`}>
       <body className="flex min-h-dvh flex-col">
         <SiteHeader accountLabel={link.label} signedIn={link.signedIn} cartCount={cartCount} />
         <main className="min-w-0 flex-1">{children}</main>

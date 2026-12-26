@@ -1,0 +1,41 @@
+"use client";
+
+import { X } from "lucide-react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+
+/**
+ * A native modal dialog: focus stays inside, Escape closes, focus returns to the opener.
+ * look="sheet" slides up from the bottom on a phone and is a side panel on a wide screen.
+ */
+export function Dialog({ open, onClose, title, children, footer, look = "dialog" }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; look?: "dialog" | "sheet" }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const heading = useId();
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      className={`ui-dialog ui-dialog-${look}`}
+      aria-labelledby={heading}
+      onClose={onClose}
+      onClick={(event) => event.target === ref.current && onClose()}
+    >
+      {open ? (
+        <div className="ui-dialog-body">
+          <header>
+            <h2 id={heading}>{title}</h2>
+            <button type="button" className="ui-icon-btn" onClick={onClose} aria-label="Close">
+              <X aria-hidden="true" size={22} />
+            </button>
+          </header>
+          <div className="ui-dialog-content">{children}</div>
+          {footer ? <footer>{footer}</footer> : null}
+        </div>
+      ) : null}
+    </dialog>
+  );
+}
