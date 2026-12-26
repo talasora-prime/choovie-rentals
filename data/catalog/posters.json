@@ -1,0 +1,206 @@
+{
+ "a-bridge-too-far": {
+  "key": "a-bridge-too-far-ad80f2fa",
+  "color": "#665a50"
+ },
+ "avatar-fire-and-ash": {
+  "key": "avatar-fire-and-ash-602199fc",
+  "color": "#705955"
+ },
+ "cobra-kai-s1-d1": {
+  "key": "cobra-kai-s1-8c34c98e",
+  "color": "#2c342e"
+ },
+ "cobra-kai-s1-d2": {
+  "key": "cobra-kai-s1-8c34c98e",
+  "color": "#2c342e"
+ },
+ "coyote-vs-acme": {
+  "key": "coyote-vs-acme-d40867d1",
+  "color": "#5f5f5c"
+ },
+ "curb-your-enthusiasm-s1-d1": {
+  "key": "curb-your-enthusiasm-s1-8818006f",
+  "color": "#4d1211"
+ },
+ "curb-your-enthusiasm-s1-d2": {
+  "key": "curb-your-enthusiasm-s1-8818006f",
+  "color": "#4d1211"
+ },
+ "downton-abbey-s1-d1": {
+  "key": "downton-abbey-s1-62be6daf",
+  "color": "#2a648f"
+ },
+ "downton-abbey-s1-d2": {
+  "key": "downton-abbey-s1-62be6daf",
+  "color": "#2a648f"
+ },
+ "downton-abbey-s1-d3": {
+  "key": "downton-abbey-s1-62be6daf",
+  "color": "#2a648f"
+ },
+ "eddington": {
+  "key": "eddington-cbf40069",
+  "color": "#5e5b52"
+ },
+ "fallout-s2-d1": {
+  "key": "fallout-s2-40adfbaf",
+  "color": "#675f43"
+ },
+ "fallout-s2-d2": {
+  "key": "fallout-s2-40adfbaf",
+  "color": "#675f43"
+ },
+ "fallout-s2-d3": {
+  "key": "fallout-s2-40adfbaf",
+  "color": "#675f43"
+ },
+ "five-nights-at-freddys-2": {
+  "key": "five-nights-at-freddys-2-01a5c117",
+  "color": "#920708"
+ },
+ "funny-farm-spies-like-us": {
+  "key": "funny-farm-spies-like-us-7bd9daef",
+  "color": "#61605f"
+ },
+ "hoppers": {
+  "key": "hoppers-c5fa2884",
+  "color": "#765a07"
+ },
+ "ice-cream-man": {
+  "key": "ice-cream-man-02b86123",
+  "color": "#122633"
+ },
+ "interstellar": {
+  "key": "interstellar-41cd7055",
+  "color": "#50636c"
+ },
+ "it-welcome-to-derry-s1-d1": {
+  "key": "it-welcome-to-derry-s1-8d3236cd",
+  "color": "#310404"
+ },
+ "it-welcome-to-derry-s1-d2": {
+  "key": "it-welcome-to-derry-s1-8d3236cd",
+  "color": "#310404"
+ },
+ "it-welcome-to-derry-s1-d3": {
+  "key": "it-welcome-to-derry-s1-8d3236cd",
+  "color": "#310404"
+ },
+ "johnny-handsome": {
+  "key": "johnny-handsome-92c3f721",
+  "color": "#2e2d30"
+ },
+ "last-man-standing-the-last-boyscout": {
+  "key": "last-man-standing-the-last-boyscout-7a5fc73e",
+  "color": "#246691"
+ },
+ "little-nicky": {
+  "key": "little-nicky-a33eb305",
+  "color": "#4f1305"
+ },
+ "made": {
+  "key": "made-bf6e648e",
+  "color": "#953403"
+ },
+ "mission-impossible-the-final-reckoning": {
+  "key": "mission-impossible-the-final-reckoning-2f854554",
+  "color": "#5c5d49"
+ },
+ "mutiny": {
+  "key": "mutiny-d0f2983b",
+  "color": "#526169"
+ },
+ "night-of-the-juggler": {
+  "key": "night-of-the-juggler-6b2dea33",
+  "color": "#615b5d"
+ },
+ "now-you-see-me-now-you-dont": {
+  "key": "now-you-see-me-now-you-dont-24a47da6",
+  "color": "#122c4e"
+ },
+ "one-battle-after-another": {
+  "key": "one-battle-after-another-bec61446",
+  "color": "#8a5329"
+ },
+ "pearl": {
+  "key": "pearl-424285a4",
+  "color": "#646055"
+ },
+ "practical-magic-2": {
+  "key": "practical-magic-2-fcf24a99",
+  "color": "#4f2c14"
+ },
+ "predator-badlands": {
+  "key": "predator-badlands-7f876551",
+  "color": "#446260"
+ },
+ "project-hail-mary": {
+  "key": "project-hail-mary-089a1b73",
+  "color": "#0f2d34"
+ },
+ "the-alfred-hitchcock-hour-s1-d1": {
+  "key": "the-alfred-hitchcock-hour-s1-410f8e9f",
+  "color": "#300505"
+ },
+ "the-alfred-hitchcock-hour-s1-d2": {
+  "key": "the-alfred-hitchcock-hour-s1-410f8e9f",
+  "color": "#300505"
+ },
+ "the-alfred-hitchcock-hour-s1-d3": {
+  "key": "the-alfred-hitchcock-hour-s1-410f8e9f",
+  "color": "#300505"
+ },
+ "the-fantastic-four-first-steps": {
+  "key": "the-fantastic-four-first-steps-c0042f2d",
+  "color": "#11668a"
+ },
+ "the-last-of-us-s2-d1": {
+  "key": "the-last-of-us-s2-b8be23c8",
+  "color": "#192b34"
+ },
+ "the-last-of-us-s2-d2": {
+  "key": "the-last-of-us-s2-b8be23c8",
+  "color": "#192b34"
+ },
+ "the-last-of-us-s2-d3": {
+  "key": "the-last-of-us-s2-b8be23c8",
+  "color": "#192b34"
+ },
+ "the-mandalorian-s3-d1": {
+  "key": "the-mandalorian-s3-e70da364",
+  "color": "#755e27"
+ },
+ "the-mandalorian-s3-d2": {
+  "key": "the-mandalorian-s3-e70da364",
+  "color": "#755e27"
+ },
+ "the-silence-of-the-lambs": {
+  "key": "the-silence-of-the-lambs-8356fe62",
+  "color": "#5f5e5f"
+ },
+ "the-uprising": {
+  "key": "the-uprising-b47e7cb9",
+  "color": "#715a07"
+ },
+ "toy-story-5": {
+  "key": "toy-story-5-311b2f8a",
+  "color": "#015f9b"
+ },
+ "tron-ares": {
+  "key": "tron-ares-baeadee2",
+  "color": "#bd0302"
+ },
+ "undisputed": {
+  "key": "undisputed-0bfab2c8",
+  "color": "#96070d"
+ },
+ "wicked-for-good": {
+  "key": "wicked-for-good-885558fe",
+  "color": "#4b4f0d"
+ },
+ "zootopia-2": {
+  "key": "zootopia-2-c94eb0b5",
+  "color": "#2e1811"
+ }
+}

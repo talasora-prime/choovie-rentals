@@ -1,0 +1,1675 @@
+[
+ {
+  "slug": "project-hail-mary",
+  "name": "Project Hail Mary",
+  "kind": "movie",
+  "year": 2026,
+  "rating": "PG-13",
+  "runtimeMinutes": 156,
+  "genres": [
+   "Science Fiction",
+   "Adventure"
+  ],
+  "director": "Phil Lord, Christopher Miller",
+  "cast": [
+   "Ryan Gosling",
+   "Sandra Hüller"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "Science teacher Ryland Grace wakes aboard a spaceship with no memory and must stop a substance killing the sun. An unexpected friendship means he may not face extinction alone.",
+  "poster": {
+   "file": "project-hail-mary.webp"
+  }
+ },
+ {
+  "slug": "hoppers",
+  "name": "Hoppers",
+  "kind": "movie",
+  "year": 2026,
+  "rating": "PG",
+  "runtimeMinutes": 105,
+  "genres": [
+   "Animation",
+   "Comedy",
+   "Family"
+  ],
+  "director": "Daniel Chong",
+  "cast": [
+   "Piper Curda",
+   "Bobby Moynihan",
+   "Jon Hamm"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "Animal lover Mabel transfers her consciousness into a robotic beaver, befriends King George, and rallies the animal kingdom against a destructive mayor.",
+  "poster": {
+   "file": "hoppers.webp"
+  }
+ },
+ {
+  "slug": "avatar-fire-and-ash",
+  "name": "Avatar: Fire and Ash",
+  "kind": "movie",
+  "year": 2025,
+  "rating": "PG-13",
+  "runtimeMinutes": 197,
+  "genres": [
+   "Science Fiction",
+   "Adventure",
+   "Fantasy"
+  ],
+  "director": "James Cameron",
+  "cast": [
+   "Sam Worthington",
+   "Zoe Saldaña",
+   "Sigourney Weaver",
+   "Oona Chaplin"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "Blu-Ray + Blu-Ray 3D"
+   }
+  ],
+  "synopsis": "After war with the RDA and the loss of their eldest son, Jake Sully and Neytiri face the Ash People, a violent Na'vi tribe led by Varang.",
+  "poster": {
+   "file": "avatar-fire-and-ash.webp"
+  }
+ },
+ {
+  "slug": "zootopia-2",
+  "name": "Zootopia 2",
+  "kind": "movie",
+  "year": 2025,
+  "rating": "PG",
+  "runtimeMinutes": 108,
+  "genres": [
+   "Animation",
+   "Comedy",
+   "Adventure",
+   "Family"
+  ],
+  "director": "Jared Bush, Byron Howard",
+  "cast": [
+   "Ginnifer Goodwin",
+   "Jason Bateman",
+   "Ke Huy Quan"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "Judy Hopps and Nick Wilde chase a mystery after Gary De'Snake arrives in Zootopia. Their undercover investigation tests their partnership.",
+  "poster": {
+   "file": "zootopia-2.webp"
+  }
+ },
+ {
+  "slug": "predator-badlands",
+  "name": "Predator: Badlands",
+  "kind": "movie",
+  "year": 2025,
+  "rating": "PG-13",
+  "runtimeMinutes": 107,
+  "genres": [
+   "Action",
+   "Science Fiction",
+   "Adventure"
+  ],
+  "director": "Dan Trachtenberg",
+  "cast": [
+   "Elle Fanning",
+   "Dimitrius Schuster-Koloamatangi"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "Cast out from his clan, young Predator Dek allies with Thia on a remote planet and hunts its ultimate adversary.",
+  "poster": {
+   "file": "predator-badlands.webp"
+  }
+ },
+ {
+  "slug": "wicked-for-good",
+  "name": "Wicked: For Good",
+  "kind": "movie",
+  "year": 2025,
+  "rating": "PG",
+  "runtimeMinutes": 137,
+  "genres": [
+   "Fantasy",
+   "Musical",
+   "Romance"
+  ],
+  "director": "Jon M. Chu",
+  "cast": [
+   "Cynthia Erivo",
+   "Ariana Grande",
+   "Jonathan Bailey"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "Elphaba fights in exile for Oz's silenced Animals while Glinda becomes the public face of Good. Their break, and a girl from Kansas, forces one last reckoning.",
+  "poster": {
+   "file": "wicked-for-good.webp"
+  }
+ },
+ {
+  "slug": "five-nights-at-freddys-2",
+  "name": "Five Nights at Freddy's 2",
+  "kind": "movie",
+  "year": 2025,
+  "rating": "PG-13",
+  "runtimeMinutes": 104,
+  "genres": [
+   "Horror",
+   "Thriller"
+  ],
+  "director": "Emma Tammi",
+  "cast": [
+   "Josh Hutcherson",
+   "Elizabeth Lail",
+   "Matthew Lillard"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "A year after the nightmare at Freddy Fazbear's Pizza, Abby sneaks out to find her animatronic friends and uncovers the dark origin of the restaurant.",
+  "poster": {
+   "file": "five-nights-at-freddys-2.webp"
+  }
+ },
+ {
+  "slug": "now-you-see-me-now-you-dont",
+  "name": "Now You See Me: Now You Don't",
+  "kind": "movie",
+  "year": 2025,
+  "rating": "PG-13",
+  "runtimeMinutes": 112,
+  "genres": [
+   "Crime",
+   "Thriller"
+  ],
+  "director": "Ruben Fleischer",
+  "cast": [
+   "Jesse Eisenberg",
+   "Woody Harrelson",
+   "Dave Franco",
+   "Rosamund Pike"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "The Four Horsemen reunite with a new generation of illusionists to take on diamond heiress Veronika Vanderberg and her criminal empire.",
+  "poster": {
+   "file": "now-you-see-me-now-you-dont.webp"
+  }
+ },
+ {
+  "slug": "tron-ares",
+  "name": "TRON: Ares",
+  "kind": "movie",
+  "year": 2025,
+  "rating": "PG-13",
+  "runtimeMinutes": 119,
+  "genres": [
+   "Science Fiction",
+   "Action",
+   "Adventure"
+  ],
+  "director": "Joachim Rønning",
+  "cast": [
+   "Jared Leto",
+   "Greta Lee",
+   "Evan Peters"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "Ares, a highly sophisticated program, is sent from the digital world into the real world, marking humankind's first encounter with A.I. beings.",
+  "poster": {
+   "file": "tron-ares.webp"
+  }
+ },
+ {
+  "slug": "one-battle-after-another",
+  "name": "One Battle After Another",
+  "kind": "movie",
+  "year": 2025,
+  "rating": "R",
+  "runtimeMinutes": 162,
+  "genres": [
+   "Action",
+   "Thriller",
+   "Crime"
+  ],
+  "director": "Paul Thomas Anderson",
+  "cast": [
+   "Leonardo DiCaprio",
+   "Sean Penn",
+   "Benicio del Toro",
+   "Teyana Taylor",
+   "Chase Infiniti"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "Washed-up revolutionary Bob lives off the grid with his daughter Willa. When his enemy returns and Willa disappears, both must confront their pasts.",
+  "poster": {
+   "file": "one-battle-after-another.webp"
+  }
+ },
+ {
+  "slug": "the-fantastic-four-first-steps",
+  "name": "The Fantastic Four: First Steps",
+  "kind": "movie",
+  "year": 2025,
+  "rating": "PG-13",
+  "runtimeMinutes": 115,
+  "genres": [
+   "Science Fiction",
+   "Adventure",
+   "Action"
+  ],
+  "director": "Matt Shakman",
+  "cast": [
+   "Pedro Pascal",
+   "Vanessa Kirby",
+   "Ebon Moss-Bachrach",
+   "Joseph Quinn"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "In a retro-futuristic 1960s world, the Fantastic Four must defend Earth from Galactus and the Silver Surfer as the threat becomes personal.",
+  "poster": {
+   "file": "the-fantastic-four-first-steps.webp"
+  }
+ },
+ {
+  "slug": "mission-impossible-the-final-reckoning",
+  "name": "Mission: Impossible - The Final Reckoning",
+  "kind": "movie",
+  "year": 2025,
+  "rating": "PG-13",
+  "runtimeMinutes": 170,
+  "genres": [
+   "Action",
+   "Adventure",
+   "Thriller"
+  ],
+  "director": "Christopher McQuarrie",
+  "cast": [
+   "Tom Cruise",
+   "Hayley Atwell",
+   "Ving Rhames",
+   "Simon Pegg"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "Ethan Hunt and his team race to stop the Entity, an artificial intelligence that has infiltrated global intelligence, while governments and a figure from Hunt's past pursue them.",
+  "poster": {
+   "file": "mission-impossible-the-final-reckoning.webp"
+  }
+ },
+ {
+  "slug": "pearl",
+  "name": "Pearl",
+  "kind": "movie",
+  "year": 2022,
+  "rating": "R",
+  "runtimeMinutes": 103,
+  "genres": [
+   "Horror",
+   "Drama"
+  ],
+  "director": "Ti West",
+  "cast": [
+   "Mia Goth",
+   "David Corenswet",
+   "Tandi Wright"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "In 1918, a young woman on a lonely Texas farm dreams of becoming a star, and nothing will be allowed to stand in her way.",
+  "poster": {
+   "file": "pearl-2022.webp"
+  },
+  "label": "A24"
+ },
+ {
+  "slug": "interstellar",
+  "name": "Interstellar",
+  "kind": "movie",
+  "year": 2014,
+  "rating": "PG-13",
+  "runtimeMinutes": 169,
+  "genres": [
+   "Science Fiction",
+   "Drama",
+   "Adventure"
+  ],
+  "director": "Christopher Nolan",
+  "cast": [
+   "Matthew McConaughey",
+   "Anne Hathaway",
+   "Jessica Chastain",
+   "Michael Caine"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "With Earth running out of food, a former pilot leads a small crew through a wormhole to find humanity a new home.",
+  "poster": {
+   "file": "interstellar.webp"
+  }
+ },
+ {
+  "slug": "the-silence-of-the-lambs",
+  "name": "The Silence of the Lambs",
+  "kind": "movie",
+  "year": 1991,
+  "rating": "R",
+  "runtimeMinutes": 118,
+  "genres": [
+   "Crime",
+   "Thriller",
+   "Horror"
+  ],
+  "director": "Jonathan Demme",
+  "cast": [
+   "Jodie Foster",
+   "Anthony Hopkins",
+   "Scott Glenn",
+   "Ted Levine"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "An FBI trainee seeks help from an imprisoned killer and psychiatrist to catch another murderer who is still at large.",
+  "poster": {
+   "file": "the-silence-of-the-lambs.webp"
+  }
+ },
+ {
+  "slug": "made",
+  "name": "Made",
+  "kind": "movie",
+  "year": 2001,
+  "rating": "R",
+  "runtimeMinutes": 95,
+  "genres": [
+   "Comedy",
+   "Crime",
+   "Drama"
+  ],
+  "director": "Jon Favreau",
+  "cast": [
+   "Vince Vaughn",
+   "Jon Favreau",
+   "Sean Combs"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "Two aspiring boxers and lifelong friends get involved in a money-laundering scheme through a low-level organized crime group.",
+  "poster": {
+   "file": "made.webp"
+  }
+ },
+ {
+  "slug": "johnny-handsome",
+  "name": "Johnny Handsome",
+  "kind": "movie",
+  "year": 1989,
+  "rating": "R",
+  "runtimeMinutes": 94,
+  "genres": [
+   "Crime",
+   "Drama",
+   "Thriller"
+  ],
+  "director": "Walter Hill",
+  "cast": [
+   "Mickey Rourke",
+   "Ellen Barkin",
+   "Elizabeth McGovern",
+   "Morgan Freeman"
+  ],
+  "formats": [
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "A disfigured crook is betrayed in a robbery, given a new face in prison, and has to choose between a fresh start and revenge.",
+  "poster": {
+   "file": "johnny-handsome.webp"
+  }
+ },
+ {
+  "slug": "undisputed",
+  "name": "Undisputed",
+  "kind": "movie",
+  "year": 2002,
+  "rating": "R",
+  "runtimeMinutes": 94,
+  "genres": [
+   "Action",
+   "Crime",
+   "Drama"
+  ],
+  "director": "Walter Hill",
+  "cast": [
+   "Wesley Snipes",
+   "Ving Rhames",
+   "Peter Falk"
+  ],
+  "formats": [
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "A heavyweight champion sent to prison meets the undefeated boxer who rules inside, and a fight between them becomes inevitable.",
+  "poster": {
+   "file": "undisputed.webp"
+  }
+ },
+ {
+  "slug": "eddington",
+  "name": "Eddington",
+  "kind": "movie",
+  "year": 2025,
+  "rating": "R",
+  "runtimeMinutes": 149,
+  "genres": [
+   "Western",
+   "Comedy",
+   "Drama"
+  ],
+  "director": "Ari Aster",
+  "cast": [
+   "Joaquin Phoenix",
+   "Pedro Pascal",
+   "Emma Stone",
+   "Austin Butler"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "In May 2020, a standoff between a small-town sheriff and the mayor sets neighbor against neighbor in Eddington, New Mexico.",
+  "poster": {
+   "file": "eddington.webp"
+  },
+  "label": "A24"
+ },
+ {
+  "slug": "a-bridge-too-far",
+  "name": "A Bridge Too Far",
+  "kind": "movie",
+  "year": 1977,
+  "rating": "PG",
+  "runtimeMinutes": 175,
+  "genres": [
+   "War",
+   "Drama",
+   "History"
+  ],
+  "director": "Richard Attenborough",
+  "cast": [
+   "Dirk Bogarde",
+   "James Caan",
+   "Michael Caine",
+   "Sean Connery"
+  ],
+  "formats": [
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "In September 1944 the Allies drop thousands of paratroopers behind enemy lines in the Netherlands to seize a chain of bridges.",
+  "poster": {
+   "file": "a-bridge-too-far.webp"
+  }
+ },
+ {
+  "slug": "night-of-the-juggler",
+  "name": "Night of the Juggler",
+  "kind": "movie",
+  "year": 1980,
+  "rating": "R",
+  "runtimeMinutes": 101,
+  "genres": [
+   "Action",
+   "Crime",
+   "Thriller"
+  ],
+  "director": "Robert Butler",
+  "cast": [
+   "James Brolin",
+   "Cliff Gorman",
+   "Richard Castellano"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "An ex-cop tears through New York City to find the man who kidnapped his daughter by mistake.",
+  "poster": {
+   "file": "night-of-the-juggler.webp"
+  },
+  "label": "Kino Lorber"
+ },
+ {
+  "slug": "toy-story-5",
+  "name": "Toy Story 5",
+  "kind": "movie",
+  "year": 2026,
+  "rating": "PG",
+  "runtimeMinutes": 102,
+  "genres": [
+   "Animation",
+   "Comedy",
+   "Adventure",
+   "Family"
+  ],
+  "director": "Andrew Stanton",
+  "cast": [
+   "Tom Hanks",
+   "Tim Allen",
+   "Joan Cusack"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "Woody, Buzz, Jessie and the toys face a new rival for a child's attention: a tablet called Lilypad.",
+  "poster": {
+   "file": "toy-story-5.webp"
+  }
+ },
+ {
+  "slug": "mutiny",
+  "name": "Mutiny",
+  "kind": "movie",
+  "year": 2026,
+  "rating": "R",
+  "runtimeMinutes": 95,
+  "genres": [
+   "Action",
+   "Thriller"
+  ],
+  "director": "Jean-François Richet",
+  "cast": [
+   "Jason Statham",
+   "Annabelle Wallis"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "Framed for his boss’s murder, Cole Reed boards a cargo ship to uncover the truth.",
+  "poster": {
+   "file": "mutiny.webp"
+  },
+  "comingSoon": true,
+  "releaseDate": null
+ },
+ {
+  "slug": "ice-cream-man",
+  "name": "Ice Cream Man",
+  "kind": "movie",
+  "year": 2026,
+  "rating": "NR",
+  "runtimeMinutes": 86,
+  "genres": [
+   "Horror"
+  ],
+  "director": "Eli Roth",
+  "cast": [
+   "Ari Millen"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "An ice cream man’s sweet treats bring horrifying consequences to an idyllic summer town.",
+  "poster": {
+   "file": "ice-cream-man.webp"
+  },
+  "comingSoon": true,
+  "releaseDate": null
+ },
+ {
+  "slug": "coyote-vs-acme",
+  "name": "Coyote vs. Acme",
+  "kind": "movie",
+  "year": 2026,
+  "rating": "PG",
+  "runtimeMinutes": 103,
+  "genres": [
+   "Adventure",
+   "Comedy",
+   "Family"
+  ],
+  "director": "Dave Green",
+  "cast": [
+   "Will Forte",
+   "Lana Condor",
+   "John Cena"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "After too many failed products, Wile E. Coyote takes on the Acme corporation.",
+  "poster": {
+   "file": "coyote-vs-acme.webp"
+  },
+  "comingSoon": true,
+  "releaseDate": null
+ },
+ {
+  "slug": "the-uprising",
+  "name": "The Uprising",
+  "kind": "movie",
+  "year": 2026,
+  "rating": "R",
+  "runtimeMinutes": 128,
+  "genres": [
+   "Action",
+   "Drama",
+   "History"
+  ],
+  "director": "Paul Greengrass",
+  "cast": [
+   "Andrew Garfield"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "A peasant leads a rebellion as war and plague ravage 14th-century England.",
+  "poster": {
+   "file": "the-uprising.webp"
+  },
+  "comingSoon": true,
+  "releaseDate": null
+ },
+ {
+  "slug": "practical-magic-2",
+  "name": "Practical Magic 2",
+  "kind": "movie",
+  "year": 2026,
+  "rating": "PG-13",
+  "runtimeMinutes": 130,
+  "genres": [
+   "Comedy",
+   "Fantasy",
+   "Romance"
+  ],
+  "director": "Susanne Bier",
+  "cast": [
+   "Sandra Bullock",
+   "Nicole Kidman"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "The Owens sisters confront a dark curse threatening their family.",
+  "poster": {
+   "file": "practical-magic-2.webp"
+  },
+  "comingSoon": true,
+  "releaseDate": null
+ },
+ {
+  "slug": "little-nicky",
+  "name": "Little Nicky",
+  "kind": "movie",
+  "year": 2000,
+  "rating": "PG-13",
+  "runtimeMinutes": 90,
+  "genres": [
+   "Comedy",
+   "Fantasy"
+  ],
+  "director": "Steven Brill",
+  "cast": [
+   "Adam Sandler",
+   "Patricia Arquette",
+   "Harvey Keitel"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   }
+  ],
+  "synopsis": "The lord of darkness’s decision about his throne sends his sons into turmoil.",
+  "poster": {
+   "file": "little-nicky.webp"
+  },
+  "comingSoon": true,
+  "releaseDate": null
+ },
+ {
+  "slug": "funny-farm-spies-like-us",
+  "name": "Funny Farm - Spies Like Us - Double Feature",
+  "kind": "movie",
+  "year": 1988,
+  "rating": "PG",
+  "runtimeMinutes": 101,
+  "genres": [
+   "Comedy"
+  ],
+  "director": "George Roy Hill, John Landis",
+  "cast": [
+   "Chevy Chase",
+   "Dan Aykroyd"
+  ],
+  "formats": [
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "Sportswriter Andy Farmer and his wife Elizabeth trade city life for the country.",
+  "poster": {
+   "file": "funny-farm-spies-like-us.webp"
+  },
+  "comingSoon": true,
+  "releaseDate": null
+ },
+ {
+  "slug": "last-man-standing-the-last-boyscout",
+  "name": "Last Man Standing - The Last Boyscout - Double Feature",
+  "kind": "movie",
+  "year": 1996,
+  "rating": "R",
+  "runtimeMinutes": 101,
+  "genres": [
+   "Action",
+   "Crime",
+   "Western"
+  ],
+  "director": "Walter Hill, Tony Scott",
+  "cast": [
+   "Bruce Willis",
+   "Damon Wayans",
+   "Christopher Walken"
+  ],
+  "formats": [
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "A mysterious stranger is drawn into a bitter war between Prohibition-era gangs.",
+  "poster": {
+   "file": "last-man-standing-the-last-boyscout.webp"
+  },
+  "comingSoon": true,
+  "releaseDate": null
+ },
+ {
+  "slug": "fallout-s2-d1",
+  "name": "Fallout",
+  "kind": "show",
+  "year": 2025,
+  "rating": "TV-MA",
+  "runtimeMinutes": null,
+  "genres": [
+   "Science Fiction",
+   "Adventure",
+   "Drama"
+  ],
+  "director": null,
+  "cast": [
+   "Ella Purnell",
+   "Aaron Moten",
+   "Walton Goggins"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "Two centuries after the bombs, a vault dweller, a ghoul and a knight cross the wasteland toward New Vegas.",
+  "poster": {
+   "file": "fallout-s2.webp"
+  },
+  "seriesSlug": "fallout",
+  "seriesName": "Fallout",
+  "seasonNumber": 2,
+  "discNumber": 1
+ },
+ {
+  "slug": "fallout-s2-d2",
+  "name": "Fallout",
+  "kind": "show",
+  "year": 2025,
+  "rating": "TV-MA",
+  "runtimeMinutes": null,
+  "genres": [
+   "Science Fiction",
+   "Adventure",
+   "Drama"
+  ],
+  "director": null,
+  "cast": [
+   "Ella Purnell",
+   "Aaron Moten",
+   "Walton Goggins"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "Two centuries after the bombs, a vault dweller, a ghoul and a knight cross the wasteland toward New Vegas.",
+  "poster": {
+   "file": "fallout-s2.webp"
+  },
+  "seriesSlug": "fallout",
+  "seriesName": "Fallout",
+  "seasonNumber": 2,
+  "discNumber": 2
+ },
+ {
+  "slug": "fallout-s2-d3",
+  "name": "Fallout",
+  "kind": "show",
+  "year": 2025,
+  "rating": "TV-MA",
+  "runtimeMinutes": null,
+  "genres": [
+   "Science Fiction",
+   "Adventure",
+   "Drama"
+  ],
+  "director": null,
+  "cast": [
+   "Ella Purnell",
+   "Aaron Moten",
+   "Walton Goggins"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "Two centuries after the bombs, a vault dweller, a ghoul and a knight cross the wasteland toward New Vegas.",
+  "poster": {
+   "file": "fallout-s2.webp"
+  },
+  "seriesSlug": "fallout",
+  "seriesName": "Fallout",
+  "seasonNumber": 2,
+  "discNumber": 3
+ },
+ {
+  "slug": "the-last-of-us-s2-d1",
+  "name": "The Last of Us",
+  "kind": "show",
+  "year": 2025,
+  "rating": "TV-MA",
+  "runtimeMinutes": null,
+  "genres": [
+   "Drama",
+   "Horror",
+   "Adventure"
+  ],
+  "director": null,
+  "cast": [
+   "Pedro Pascal",
+   "Bella Ramsey",
+   "Kaitlyn Dever"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "Five years after Salt Lake City, a violent act sends Ellie and Joel into conflict with each other and a more dangerous world.",
+  "poster": {
+   "file": "the-last-of-us-s2.webp"
+  },
+  "seriesSlug": "the-last-of-us",
+  "seriesName": "The Last of Us",
+  "seasonNumber": 2,
+  "discNumber": 1
+ },
+ {
+  "slug": "the-last-of-us-s2-d2",
+  "name": "The Last of Us",
+  "kind": "show",
+  "year": 2025,
+  "rating": "TV-MA",
+  "runtimeMinutes": null,
+  "genres": [
+   "Drama",
+   "Horror",
+   "Adventure"
+  ],
+  "director": null,
+  "cast": [
+   "Pedro Pascal",
+   "Bella Ramsey",
+   "Kaitlyn Dever"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "Five years after Salt Lake City, a violent act sends Ellie and Joel into conflict with each other and a more dangerous world.",
+  "poster": {
+   "file": "the-last-of-us-s2.webp"
+  },
+  "seriesSlug": "the-last-of-us",
+  "seriesName": "The Last of Us",
+  "seasonNumber": 2,
+  "discNumber": 2
+ },
+ {
+  "slug": "the-last-of-us-s2-d3",
+  "name": "The Last of Us",
+  "kind": "show",
+  "year": 2025,
+  "rating": "TV-MA",
+  "runtimeMinutes": null,
+  "genres": [
+   "Drama",
+   "Horror",
+   "Adventure"
+  ],
+  "director": null,
+  "cast": [
+   "Pedro Pascal",
+   "Bella Ramsey",
+   "Kaitlyn Dever"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "Five years after Salt Lake City, a violent act sends Ellie and Joel into conflict with each other and a more dangerous world.",
+  "poster": {
+   "file": "the-last-of-us-s2.webp"
+  },
+  "seriesSlug": "the-last-of-us",
+  "seriesName": "The Last of Us",
+  "seasonNumber": 2,
+  "discNumber": 3
+ },
+ {
+  "slug": "the-mandalorian-s3-d1",
+  "name": "The Mandalorian",
+  "kind": "show",
+  "year": 2023,
+  "rating": "TV-14",
+  "runtimeMinutes": null,
+  "genres": [
+   "Science Fiction",
+   "Action",
+   "Adventure"
+  ],
+  "director": null,
+  "cast": [
+   "Pedro Pascal",
+   "Katee Sackhoff"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "Din Djarin and Grogu travel to Mandalore, where a scattered people try to win back their home.",
+  "poster": {
+   "file": "the-mandalorian-s3.webp"
+  },
+  "seriesSlug": "the-mandalorian",
+  "seriesName": "The Mandalorian",
+  "seasonNumber": 3,
+  "discNumber": 1
+ },
+ {
+  "slug": "the-mandalorian-s3-d2",
+  "name": "The Mandalorian",
+  "kind": "show",
+  "year": 2023,
+  "rating": "TV-14",
+  "runtimeMinutes": null,
+  "genres": [
+   "Science Fiction",
+   "Action",
+   "Adventure"
+  ],
+  "director": null,
+  "cast": [
+   "Pedro Pascal",
+   "Katee Sackhoff"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "Din Djarin and Grogu travel to Mandalore, where a scattered people try to win back their home.",
+  "poster": {
+   "file": "the-mandalorian-s3.webp"
+  },
+  "seriesSlug": "the-mandalorian",
+  "seriesName": "The Mandalorian",
+  "seasonNumber": 3,
+  "discNumber": 2
+ },
+ {
+  "slug": "it-welcome-to-derry-s1-d1",
+  "name": "IT: Welcome to Derry",
+  "kind": "show",
+  "year": 2025,
+  "rating": "TV-MA",
+  "runtimeMinutes": null,
+  "genres": [
+   "Horror",
+   "Mystery",
+   "Drama"
+  ],
+  "director": null,
+  "cast": [
+   "Taylour Paige",
+   "Jovan Adepo",
+   "Bill Skarsgård"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "In 1962 a family moves to Derry, Maine, just as a boy disappears and very bad things begin to happen.",
+  "poster": {
+   "file": "it-welcome-to-derry-s1.webp"
+  },
+  "seriesSlug": "it-welcome-to-derry",
+  "seriesName": "IT: Welcome to Derry",
+  "seasonNumber": 1,
+  "discNumber": 1
+ },
+ {
+  "slug": "it-welcome-to-derry-s1-d2",
+  "name": "IT: Welcome to Derry",
+  "kind": "show",
+  "year": 2025,
+  "rating": "TV-MA",
+  "runtimeMinutes": null,
+  "genres": [
+   "Horror",
+   "Mystery",
+   "Drama"
+  ],
+  "director": null,
+  "cast": [
+   "Taylour Paige",
+   "Jovan Adepo",
+   "Bill Skarsgård"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "In 1962 a family moves to Derry, Maine, just as a boy disappears and very bad things begin to happen.",
+  "poster": {
+   "file": "it-welcome-to-derry-s1.webp"
+  },
+  "seriesSlug": "it-welcome-to-derry",
+  "seriesName": "IT: Welcome to Derry",
+  "seasonNumber": 1,
+  "discNumber": 2
+ },
+ {
+  "slug": "it-welcome-to-derry-s1-d3",
+  "name": "IT: Welcome to Derry",
+  "kind": "show",
+  "year": 2025,
+  "rating": "TV-MA",
+  "runtimeMinutes": null,
+  "genres": [
+   "Horror",
+   "Mystery",
+   "Drama"
+  ],
+  "director": null,
+  "cast": [
+   "Taylour Paige",
+   "Jovan Adepo",
+   "Bill Skarsgård"
+  ],
+  "formats": [
+   {
+    "format": "4K UHD"
+   },
+   {
+    "format": "Blu-Ray"
+   }
+  ],
+  "synopsis": "In 1962 a family moves to Derry, Maine, just as a boy disappears and very bad things begin to happen.",
+  "poster": {
+   "file": "it-welcome-to-derry-s1.webp"
+  },
+  "seriesSlug": "it-welcome-to-derry",
+  "seriesName": "IT: Welcome to Derry",
+  "seasonNumber": 1,
+  "discNumber": 3
+ },
+ {
+  "slug": "downton-abbey-s1-d1",
+  "name": "Downton Abbey",
+  "kind": "show",
+  "year": 2010,
+  "rating": "TV-PG",
+  "runtimeMinutes": null,
+  "genres": [
+   "Drama",
+   "Romance"
+  ],
+  "director": null,
+  "cast": [
+   "Hugh Bonneville",
+   "Maggie Smith",
+   "Michelle Dockery"
+  ],
+  "formats": [
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "From the sinking of the Titanic to the eve of war, the Crawley family and their servants share one great house.",
+  "poster": {
+   "file": "downton-abbey-s1.webp"
+  },
+  "seriesSlug": "downton-abbey",
+  "seriesName": "Downton Abbey",
+  "seasonNumber": 1,
+  "discNumber": 1
+ },
+ {
+  "slug": "downton-abbey-s1-d2",
+  "name": "Downton Abbey",
+  "kind": "show",
+  "year": 2010,
+  "rating": "TV-PG",
+  "runtimeMinutes": null,
+  "genres": [
+   "Drama",
+   "Romance"
+  ],
+  "director": null,
+  "cast": [
+   "Hugh Bonneville",
+   "Maggie Smith",
+   "Michelle Dockery"
+  ],
+  "formats": [
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "From the sinking of the Titanic to the eve of war, the Crawley family and their servants share one great house.",
+  "poster": {
+   "file": "downton-abbey-s1.webp"
+  },
+  "seriesSlug": "downton-abbey",
+  "seriesName": "Downton Abbey",
+  "seasonNumber": 1,
+  "discNumber": 2
+ },
+ {
+  "slug": "downton-abbey-s1-d3",
+  "name": "Downton Abbey",
+  "kind": "show",
+  "year": 2010,
+  "rating": "TV-PG",
+  "runtimeMinutes": null,
+  "genres": [
+   "Drama",
+   "Romance"
+  ],
+  "director": null,
+  "cast": [
+   "Hugh Bonneville",
+   "Maggie Smith",
+   "Michelle Dockery"
+  ],
+  "formats": [
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "From the sinking of the Titanic to the eve of war, the Crawley family and their servants share one great house.",
+  "poster": {
+   "file": "downton-abbey-s1.webp"
+  },
+  "seriesSlug": "downton-abbey",
+  "seriesName": "Downton Abbey",
+  "seasonNumber": 1,
+  "discNumber": 3
+ },
+ {
+  "slug": "cobra-kai-s1-d1",
+  "name": "Cobra Kai",
+  "kind": "show",
+  "year": 2018,
+  "rating": "TV-14",
+  "runtimeMinutes": null,
+  "genres": [
+   "Action",
+   "Comedy",
+   "Drama"
+  ],
+  "director": null,
+  "cast": [
+   "Ralph Macchio",
+   "William Zabka"
+  ],
+  "formats": [
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "Thirty years after the All Valley tournament, Johnny Lawrence reopens Cobra Kai and an old rivalry with it.",
+  "poster": {
+   "file": "cobra-kai.webp"
+  },
+  "seriesSlug": "cobra-kai",
+  "seriesName": "Cobra Kai",
+  "seasonNumber": 1,
+  "discNumber": 1
+ },
+ {
+  "slug": "cobra-kai-s1-d2",
+  "name": "Cobra Kai",
+  "kind": "show",
+  "year": 2018,
+  "rating": "TV-14",
+  "runtimeMinutes": null,
+  "genres": [
+   "Action",
+   "Comedy",
+   "Drama"
+  ],
+  "director": null,
+  "cast": [
+   "Ralph Macchio",
+   "William Zabka"
+  ],
+  "formats": [
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "Thirty years after the All Valley tournament, Johnny Lawrence reopens Cobra Kai and an old rivalry with it.",
+  "poster": {
+   "file": "cobra-kai.webp"
+  },
+  "seriesSlug": "cobra-kai",
+  "seriesName": "Cobra Kai",
+  "seasonNumber": 1,
+  "discNumber": 2
+ },
+ {
+  "slug": "curb-your-enthusiasm-s1-d1",
+  "name": "Curb Your Enthusiasm",
+  "kind": "show",
+  "year": 2000,
+  "rating": "TV-MA",
+  "runtimeMinutes": null,
+  "genres": [
+   "Comedy"
+  ],
+  "director": null,
+  "cast": [
+   "Larry David",
+   "Cheryl Hines",
+   "Jeff Garlin"
+  ],
+  "formats": [
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "Larry David plays himself, a man with a talent for turning small social rules into large disasters.",
+  "poster": {
+   "file": "curb-your-enthusiasm.webp"
+  },
+  "seriesSlug": "curb-your-enthusiasm",
+  "seriesName": "Curb Your Enthusiasm",
+  "seasonNumber": 1,
+  "discNumber": 1
+ },
+ {
+  "slug": "curb-your-enthusiasm-s1-d2",
+  "name": "Curb Your Enthusiasm",
+  "kind": "show",
+  "year": 2000,
+  "rating": "TV-MA",
+  "runtimeMinutes": null,
+  "genres": [
+   "Comedy"
+  ],
+  "director": null,
+  "cast": [
+   "Larry David",
+   "Cheryl Hines",
+   "Jeff Garlin"
+  ],
+  "formats": [
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "Larry David plays himself, a man with a talent for turning small social rules into large disasters.",
+  "poster": {
+   "file": "curb-your-enthusiasm.webp"
+  },
+  "seriesSlug": "curb-your-enthusiasm",
+  "seriesName": "Curb Your Enthusiasm",
+  "seasonNumber": 1,
+  "discNumber": 2
+ },
+ {
+  "slug": "the-alfred-hitchcock-hour-s1-d1",
+  "name": "The Alfred Hitchcock Hour",
+  "kind": "show",
+  "year": 1962,
+  "rating": "TV-PG",
+  "runtimeMinutes": null,
+  "genres": [
+   "Mystery",
+   "Thriller",
+   "Crime"
+  ],
+  "director": null,
+  "cast": [
+   "Alfred Hitchcock"
+  ],
+  "formats": [
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "Alfred Hitchcock introduces hour-long stories of murder, blackmail and very bad luck.",
+  "poster": {
+   "file": "the-alfred-hitchcock-hour.webp"
+  },
+  "seriesSlug": "the-alfred-hitchcock-hour",
+  "seriesName": "The Alfred Hitchcock Hour",
+  "seasonNumber": 1,
+  "discNumber": 1
+ },
+ {
+  "slug": "the-alfred-hitchcock-hour-s1-d2",
+  "name": "The Alfred Hitchcock Hour",
+  "kind": "show",
+  "year": 1962,
+  "rating": "TV-PG",
+  "runtimeMinutes": null,
+  "genres": [
+   "Mystery",
+   "Thriller",
+   "Crime"
+  ],
+  "director": null,
+  "cast": [
+   "Alfred Hitchcock"
+  ],
+  "formats": [
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "Alfred Hitchcock introduces hour-long stories of murder, blackmail and very bad luck.",
+  "poster": {
+   "file": "the-alfred-hitchcock-hour.webp"
+  },
+  "seriesSlug": "the-alfred-hitchcock-hour",
+  "seriesName": "The Alfred Hitchcock Hour",
+  "seasonNumber": 1,
+  "discNumber": 2
+ },
+ {
+  "slug": "the-alfred-hitchcock-hour-s1-d3",
+  "name": "The Alfred Hitchcock Hour",
+  "kind": "show",
+  "year": 1962,
+  "rating": "TV-PG",
+  "runtimeMinutes": null,
+  "genres": [
+   "Mystery",
+   "Thriller",
+   "Crime"
+  ],
+  "director": null,
+  "cast": [
+   "Alfred Hitchcock"
+  ],
+  "formats": [
+   {
+    "format": "Blu-Ray"
+   },
+   {
+    "format": "DVD"
+   }
+  ],
+  "synopsis": "Alfred Hitchcock introduces hour-long stories of murder, blackmail and very bad luck.",
+  "poster": {
+   "file": "the-alfred-hitchcock-hour.webp"
+  },
+  "seriesSlug": "the-alfred-hitchcock-hour",
+  "seriesName": "The Alfred Hitchcock Hour",
+  "seasonNumber": 1,
+  "discNumber": 3
+ }
+]
