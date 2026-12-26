@@ -4,7 +4,7 @@
 // The order of things is what keeps it safe. The payment is saved as "started" and committed before Stripe is asked.
 // Then, in one transaction: the change the payment is for, the charge itself, and "succeeded". If anything breaks in
 // between, the row says "started", and the next try with the same key first asks Stripe what happened.
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db, type DbOrTx, type Tx } from "@/db";
 import { payments } from "@/db/schema";
 import { now } from "@/lib/clock";
@@ -40,14 +40,15 @@ export type PaidResult<T> = { ok: true; paymentId: string; replayed: boolean; re
 
 export type CardAnswer =
   | { state: "paid"; amountCents: number; details: Record<string, string> }
-  | { state: "unpaid" | "cancelled" }
+  /** refunded: it was paid, and the money went back. It never pays for anything again. */
+  | { state: "unpaid" | "cancelled" | "refunded" }
   | { state: "declined"; error: string }
   | { state: "confirm"; clientSecret: string };
 
 /** What we need from a card company. The real one is in stripe-charge.ts, tests bring their own. */
 export type CardGateway = {
-  /** Prepare a payment without taking money. Null when the member has no card. */
-  open(charge: Charge, cancelledReference: string | null): Promise<string | null>;
+  /** Prepare a payment without taking money. Null when the member has no card. `closed`: the last payment of this key, cancelled or refunded. */
+  open(charge: Charge, closed: string | null): Promise<string | null>;
   read(reference: string): Promise<CardAnswer>;
   /** Charge the default card. `present`: the member is looking at the page and can confirm with their bank. */
   pay(reference: string, charge: Charge, options: { present: boolean; reader: DbOrTx }): Promise<CardAnswer>;
@@ -97,6 +98,8 @@ class NotPaid extends Error {
     super(answer.state);
   }
 }
+/** Somebody else brought this payment to an end while we waited for the lock. */
+class PaymentClosed extends Error {}
 /** We don't know what happened. Nothing changed on our side, and the same key may be tried again. */
 export class NoAnswer extends Error {}
 
@@ -109,32 +112,37 @@ export async function payFor<T>(charge: Charge, change: (tx: Tx, paid: boolean) 
   if (!Number.isInteger(charge.amountCents) || charge.amountCents <= 0) return refuse(null, "not_valid", "The amount is not valid.");
   if (gatewayName() === "preview") return db().transaction((tx) => recordPreview(tx, charge, change));
 
-  let opened: Opened;
-  try {
-    opened = await openPayment(charge);
-  } catch (error) {
-    if (error instanceof NoAnswer) return refuse(null, "no_answer", NO_ANSWER);
-    throw error;
+  // The daily job or another tab may close the payment while we wait for our turn. Then the next try opens a new one.
+  for (let tries = 0; tries < 3; tries += 1) {
+    try {
+      return await payOnce(charge, change, options.present ?? false);
+    } catch (error) {
+      if (error instanceof NoAnswer) break;
+      if (!(error instanceof PaymentClosed)) throw error;
+    }
   }
-  if (!opened.reference) return refuse(opened.id, "no_card", NO_CARD);
-  const { id, reference } = opened;
+  return refuse(null, "no_answer", NO_ANSWER);
+}
 
+async function payOnce<T>(charge: Charge, change: (tx: Tx, paid: boolean) => Promise<T>, present: boolean): Promise<PaidResult<T>> {
+  const { id, reference, paid } = await openPayment(charge);
+  if (!reference) return refuse(id, "no_card", NO_CARD);
   try {
     return await db().transaction(async (tx): Promise<PaidResult<T>> => {
       await lockMember(tx, charge.memberId);
-      const [row] = await tx.select({ status: payments.status }).from(payments).where(eq(payments.id, id));
+      const [row] = await tx.select().from(payments).where(eq(payments.id, id)).for("update");
       if (row?.status === "succeeded") return { ok: true, paymentId: id, replayed: true, reference, value: null };
-      const value = await change(tx, opened.paid);
-      if (!opened.paid) {
-        const answer = await ask((cards) => cards.pay(reference, charge, { present: options.present ?? false, reader: tx }));
+      if (row?.status !== "started" || row.reference !== reference) throw new PaymentClosed();
+      const value = await change(tx, paid);
+      if (!paid) {
+        const answer = await ask((cards) => cards.pay(reference, charge, { present, reader: tx }));
         if (answer.state !== "paid") throw new NotPaid(answer);
-        checkAmount(answer.amountCents, charge);
+        checkAmount(answer.amountCents, charge.amountCents, charge.idempotencyKey);
       }
       await tx.update(payments).set({ status: "succeeded" }).where(eq(payments.id, id));
       return { ok: true, paymentId: id, replayed: false, reference, value };
     });
   } catch (error) {
-    if (error instanceof NoAnswer) return refuse(null, "no_answer", NO_ANSWER);
     if (!(error instanceof NotPaid)) throw error;
     if (error.answer.state === "confirm") return { ...refuse(id, "confirm", "Your bank wants you to confirm this payment."), clientSecret: error.answer.clientSecret };
     await markFailed(id);
@@ -156,25 +164,34 @@ async function openPayment(charge: Charge): Promise<Opened> {
   if (row.status === "succeeded") return { id: row.id, reference: row.reference, paid: true };
   if (row.status === "failed") await db().update(payments).set({ status: "started" }).where(and(eq(payments.id, row.id), eq(payments.status, "failed")));
 
-  let reference = row.reference;
-  let cancelled: string | null = null;
-  if (reference) {
-    const seen = await ask((cards) => cards.read(reference!));
+  let closed = row.reference ? null : await lastRefund(charge.idempotencyKey);
+  if (row.reference) {
+    const seen = await ask((cards) => cards.read(row.reference!));
     if (seen.state === "paid") {
-      checkAmount(seen.amountCents, charge);
-      return { id: row.id, reference, paid: true };
+      checkAmount(seen.amountCents, charge.amountCents, charge.idempotencyKey);
+      return { id: row.id, reference: row.reference, paid: true };
     }
-    if (seen.state === "cancelled") cancelled = reference;
+    if (seen.state !== "cancelled" && seen.state !== "refunded") return { id: row.id, reference: row.reference, paid: false };
+    closed = row.reference;
   }
-  if (!reference || cancelled) {
-    reference = await ask((cards) => cards.open(charge, cancelled));
-    if (!reference) {
-      await markFailed(row.id);
-      return { id: row.id, reference: null, paid: false };
-    }
-    await db().update(payments).set({ reference }).where(eq(payments.id, row.id));
-  }
+  const reference = await ask((cards) => cards.open(charge, closed));
+  if (reference) await db().update(payments).set({ reference }).where(and(eq(payments.id, row.id), eq(payments.status, "started")));
+  else await markFailed(row.id);
   return { id: row.id, reference, paid: false };
+}
+
+/** A refunded payment gives its key back under this name, so the refund stays in the member's records. */
+export const refundedKey = (key: string, reference: string) => `${key}:refunded:${reference}`;
+
+/** Stripe answers a repeated key with the first payment, so a new one must know the refunded one. */
+async function lastRefund(key: string): Promise<string | null> {
+  const [row] = await db()
+    .select({ reference: payments.reference })
+    .from(payments)
+    .where(and(eq(payments.status, "refunded"), sql`starts_with(${payments.idempotencyKey}, ${refundedKey(key, "")})`))
+    .orderBy(desc(payments.createdAt))
+    .limit(1);
+  return row?.reference ?? null;
 }
 
 async function recordPreview<T>(tx: Tx, charge: Charge, change: (tx: Tx, paid: boolean) => Promise<T>): Promise<PaidResult<T>> {
@@ -205,8 +222,8 @@ export async function markFailed(id: string): Promise<void> {
   await db().update(payments).set({ status: "failed" }).where(and(eq(payments.id, id), eq(payments.status, "started")));
 }
 
-function checkAmount(paidCents: number, charge: Charge): void {
-  if (paidCents !== charge.amountCents) throw new Error(`Payment ${charge.idempotencyKey} was paid with ${paidCents} cents instead of ${charge.amountCents}.`);
+export function checkAmount(paidCents: number, owedCents: number, key: string): void {
+  if (paidCents !== owedCents) throw new Error(`Payment ${key} was paid with ${paidCents} cents instead of ${owedCents}.`);
 }
 
 function refuse(paymentId: string | null, reason: Refused["reason"], error: string): Refused {

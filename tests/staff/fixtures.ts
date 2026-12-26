@@ -44,8 +44,8 @@ export async function person(role: UserRole = "member", email?: string) {
 }
 
 export async function planId(slug: "cinematic-gold" | "masterpiece" | "infinite") {
-  const { firstMonthCents: _first, ...plan } = planBySlug(slug)!;
-  void _first;
+  const { slug: _slug, name, priceCents, discsPerMonth, atATime, ordersPerMonth, popular = false } = planBySlug(slug)!;
+  const plan = { slug: _slug, name, priceCents, discsPerMonth, atATime, ordersPerMonth, popular };
   await db().insert(plans).values(plan).onConflictDoNothing();
   const [row] = await db().select({ id: plans.id }).from(plans).where(eq(plans.slug, slug));
   return row!.id;

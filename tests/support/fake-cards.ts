@@ -1,7 +1,7 @@
 import { setCardGateway, type CardAnswer, type CardGateway, type Charge } from "../../src/lib/payments";
 
 type Intent = { charge: Charge; paid: boolean; cancelled: boolean; refunded: boolean };
-export type CardMood = "ok" | "declined" | "confirm" | "pays, then silence" | "silence" | "no card";
+export type CardMood = "ok" | "declined" | "confirm" | "pays, then silence" | "silence" | "unreachable" | "no card";
 
 const KEYS = ["STRIPE_SECRET_KEY", "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "STRIPE_WEBHOOK_SECRET"] as const;
 
@@ -11,17 +11,29 @@ export class FakeCards implements CardGateway {
   mood: CardMood = "ok";
   /** Runs before the card is charged. */
   beforePay: (() => Promise<void>) | null = null;
+  /** Runs when somebody has just looked at a payment. */
+  afterRead: (() => Promise<void>) | null = null;
+  refunds = 0;
 
-  async open(charge: Charge, cancelledReference: string | null) {
+  /** Like Stripe: the same key brings back the same payment, also a refunded one. Only a closed one before it makes a new key. */
+  async open(charge: Charge, closed: string | null) {
     if (this.mood === "no card") return null;
-    const id = `pi_${charge.idempotencyKey}${cancelledReference ? ":again" : ""}`;
+    if (this.mood === "unreachable") throw new Error("connection refused");
+    const id = `pi_${[charge.idempotencyKey, closed].filter(Boolean).join(":after:")}`;
     if (!this.intents.has(id)) this.intents.set(id, { charge, paid: false, cancelled: false, refunded: false });
     return id;
   }
 
   async read(reference: string): Promise<CardAnswer> {
-    if (this.mood === "silence") throw new Error("timeout");
+    const answer = this.look(reference);
+    await this.afterRead?.();
+    return answer;
+  }
+
+  private look(reference: string): CardAnswer {
+    if (this.mood === "silence" || this.mood === "unreachable") throw new Error("timeout");
     const intent = this.intents.get(reference)!;
+    if (intent.refunded) return { state: "refunded" };
     if (intent.paid) return { state: "paid", amountCents: intent.charge.amountCents, details: intent.charge.details ?? {} };
     return { state: intent.cancelled ? "cancelled" : "unpaid" };
   }
@@ -35,7 +47,7 @@ export class FakeCards implements CardGateway {
     if (this.mood === "confirm") return { state: "confirm", clientSecret: `${reference}_secret` };
     intent.paid = true;
     if (this.mood === "pays, then silence") throw new Error("timeout");
-    return this.read(reference);
+    return this.look(reference);
   }
 
   async cancel(reference: string) {
@@ -45,6 +57,7 @@ export class FakeCards implements CardGateway {
   }
 
   async refund(reference: string) {
+    this.refunds += 1;
     this.intents.get(reference)!.refunded = true;
   }
 
