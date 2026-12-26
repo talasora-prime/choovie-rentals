@@ -1,6 +1,7 @@
 /* My Account. Shared parts and tokens come from ui.css and globals.css. */
 @layer components {
   /* Frame */
+  .acc, .acc-shelf { color-scheme: dark; }
   .acc { padding-block: clamp(12px, 2vw, 28px) clamp(64px, 8vw, 120px); }
   .acc-top { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 48px; }
   .acc-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-soft); }
@@ -17,7 +18,9 @@
   .acc-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(28px, 3.4vw, 48px); padding-top: clamp(26px, 3.6vw, 52px); }
 
   /* Words */
-  .acc-h1 { font: 740 clamp(42px, 5.2vw, 78px)/0.94 var(--ff-title), sans-serif; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
+  .acc-h1 { font: 740 clamp(40px, 4.2vw, 62px)/0.96 var(--ff-title), sans-serif; text-wrap: balance; overflow-wrap: anywhere; }
+  .acc-h2 { font: 720 clamp(32px, 2.8vw, 42px)/1 var(--ff-title), sans-serif; text-wrap: balance; }
+  .acc-state { font: 740 clamp(42px, 5.2vw, 78px)/0.94 var(--ff-title), sans-serif; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
   .acc-lede { max-width: 58ch; color: var(--color-soft); font-size: 18px; }
   .acc-muted { color: var(--color-muted); }
   .acc-small { font-size: 16px; color: var(--color-muted); }
@@ -30,6 +33,8 @@
   [data-tone="bad"] { color: var(--color-bad); }
   .acc-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .acc-buttons:empty { display: none; }
+  .acc-buttons .ui-btn-quiet { padding-inline: 4px; }
+  .acc-buttons .ui-btn-quiet:first-child { padding-left: 0; }
   .acc-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 
   /* Forms */
@@ -62,6 +67,8 @@
   .acc-front { display: grid; align-content: start; gap: 18px; padding: 28px 20px 32px; background: var(--color-panel); }
   .acc-front h1 { font: 740 clamp(40px, 4vw, 52px)/0.96 var(--ff-title), sans-serif; text-wrap: balance; }
   .acc-front .acc-form { max-width: none; }
+  /* The tab above it says the same on a phone. */
+  @media (max-width: 719px) { .acc-doors + .acc-front h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
   @media (min-width: 720px) {
     .acc-cases { display: flex; justify-content: center; width: auto; min-height: 540px; filter: drop-shadow(0 22px 30px #000a); }
     .acc-doors { display: contents; }
@@ -87,6 +94,7 @@
   /* Route of a box */
   .acc-route { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
   .acc-route li { display: grid; align-content: start; gap: 2px; padding-top: 12px; border-top: 4px solid var(--color-line); color: var(--color-muted); font-size: 15px; line-height: 1.25; }
+  .acc-route li[data-state="half"] { border-image: linear-gradient(90deg, var(--color-gold) 50%, var(--color-line) 50%) 1; color: #fff; font-weight: 680; }
   .acc-route li[data-state="done"], .acc-route li[data-state="now"] { border-color: var(--color-gold); }
   .acc-route li[data-state="done"] { color: var(--color-soft); }
   .acc-route li[data-state="now"] { color: #fff; font-weight: 680; }
@@ -109,9 +117,13 @@
   .acc-facts-big strong { font: 700 clamp(28px, 2.2vw, 34px)/1.05 var(--ff-title), sans-serif; }
   .acc-facts-big dd > span { color: var(--color-soft); }
   .acc-facts-big .acc-link { display: inline-flex; align-items: center; min-height: 44px; }
+  @media (max-width: 719px) {
+    .acc-facts-big > div { position: relative; padding: 14px 28px 14px 0; gap: 0; }
+    .acc-facts-big > div::after { content: ""; position: absolute; right: 4px; top: calc(50% - 5px); width: 10px; height: 10px; border: solid var(--color-soft); border-width: 2px 2px 0 0; rotate: 45deg; }
+    .acc-facts-big .acc-link { position: absolute; inset: 0; min-height: 0; color: transparent; text-decoration: none; }
+  }
   @media (min-width: 720px) {
-    .acc-facts-big { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: clamp(24px, 4vw, 64px); }
-    .acc-facts-big { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
+    .acc-facts-big { gap: clamp(24px, 4vw, 64px); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
     .acc-facts-big > div + div { border-top: 0; }
     .acc-facts-row { display: flex; flex-wrap: wrap; gap: 16px clamp(32px, 4vw, 72px); }
     .acc-facts-row > div { display: grid; gap: 2px; padding: 0; border: 0; }
@@ -120,11 +132,10 @@
   /* Boxes */
   .acc-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; scroll-margin-top: 24px; }
   .acc-box + .acc-box, .acc-box + .acc-section { padding-top: clamp(32px, 4vw, 56px); border-top: 1px solid var(--color-line); }
-  .acc-box-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 32px; font-family: inherit; }
+  .acc-box-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 32px; }
   .acc-box-head > div:first-child { display: grid; gap: 8px; }
   .acc-orders { display: grid; gap: 28px; }
-  .acc-order-head { font-weight: 680; margin-bottom: 12px; font-family: inherit; }
-  .acc-order-head span { font-weight: 400; color: var(--color-muted); }
+  .acc-order-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin-bottom: 14px; }
   .acc-discs { display: grid; gap: 12px 24px; margin: 0; padding: 0; list-style: none; }
   .acc-discs li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px; align-items: center; line-height: 1.3; overflow-wrap: anywhere; }
   .acc-disc-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 5px; font-size: 15px; color: var(--color-warn); }
@@ -160,7 +171,7 @@
   @media (min-width: 860px) { .acc-plan { grid-template-columns: 1fr minmax(380px, 1fr); gap: 64px; } }
   .acc-options li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; padding-block: 20px; }
   .acc-options li > div:first-child { flex: 1 1 300px; min-width: 0; }
-  .acc-options h3 { font: 660 18px/1.3 var(--ff-text), sans-serif; }
+  .acc-options :is(h2, h3) { font: 700 26px/1.15 var(--ff-title), sans-serif; }
   .acc-options p { color: var(--color-muted); max-width: 60ch; }
 
   .acc-money { width: 100%; border-collapse: collapse; }
