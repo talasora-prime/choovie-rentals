@@ -76,15 +76,8 @@
   .home-soon .q-add:not([data-queued]) { background: var(--color-raised); }
   @media (hover: hover) { .home-soon li:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; } }
 
-  .home-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block: 34px 36px; }
-  .home-plans li { padding: 4px clamp(20px, 2.6vw, 44px) 6px; border-left: 1px solid var(--color-line); }
-  .home-plans li:first-child { padding-left: 0; border-left: 0; }
-  .home-plans h3 { font: 660 27px/1.1 var(--ff-title), sans-serif; }
-  .home-plans h3 small { margin-left: 12px; font: 560 16px/1 var(--ff-text), sans-serif; color: var(--color-gold-soft); }
-  .home-price { margin-top: 10px; color: var(--color-soft); }
-  .home-price b { font: 740 clamp(46px, 4.4vw, 70px)/0.95 var(--ff-title), sans-serif; color: #fff; }
-  .home-boxes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
-  .home-price + p { margin-top: 14px; }
+  .home-plans { margin-block: 34px 36px; }
+  @media (max-width: 1119px) { .home-plans .pl-facts { grid-column: 1 / -1; } }
 
   .home-returns ol { position: relative; display: grid; grid-template-columns: 16fr 9fr 9fr 14fr 12fr; margin-top: 38px; border-top: 3px solid var(--color-line); }
   .home-returns ol::before { content: ""; position: absolute; top: -3px; left: 0; width: calc(100% * 25 / 60); height: 3px; background: #fff; }
@@ -112,8 +105,6 @@
     .home-hero-text > div { max-width: 460px; margin-top: 18px; padding: 0; }
     .home-hero-text p { font-size: 18px; }
     .home-how, .home-soon { grid-template-columns: 1fr; }
-    .home-plans { grid-template-columns: 1fr; gap: 34px; }
-    .home-plans li { padding: 26px 0 0; border: 0; border-top: 1px solid var(--color-line); }
     .home-sets { display: flex; gap: 22px; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); }
     .home-sets li, .home-sets li:nth-child(4) { display: block; flex: none; scroll-snap-align: start; }
     .home-set { width: auto; height: 240px; }
@@ -123,14 +114,6 @@
     .home-uhd-grid .ui-card:nth-child(n + 3), .home-soon li:nth-child(n + 4) { display: none; }
     .home-soon li:nth-child(3) { border-bottom: 1px solid var(--color-line); }
     .home-lead { display: block; }
-    .home-plans { gap: 26px; }
-    .home-plans li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
-    .home-plans li > * { grid-column: 1; }
-    .home-plans h3 { grid-column: 1 / -1; }
-    .home-plans .ui-meter-order { gap: 1px; }
-    .home-plans .ui-meter-disc { width: 6px; }
-    .home-price b { font-size: 40px; }
-    .home-plans .home-boxes { grid-area: 2 / 2 / span 3; flex-direction: column; align-self: center; margin: 0; }
     .home-lead .ui-case { height: min(88vw, 400px); }
     .home-soon li { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 4px 16px; }
     .home-soon time, .home-nodate { grid-column: 2; grid-row: 1; align-self: end; font-size: 27px; }

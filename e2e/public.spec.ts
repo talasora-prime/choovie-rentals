@@ -49,21 +49,24 @@ test("the header names every link at every width, with discs in the queue", asyn
   }
 });
 
-test("on small phones no box picture covers the words of a plan", async ({ page }) => {
+test("on small phones no box picture covers the words of a plan, on both pages", async ({ page }) => {
   test.skip(!isPhone(page), "side by side only on phones");
   for (const width of [320, 360, 390, 430]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto("/");
-    const covered = await page.locator(".home-plans li").evaluateAll((plans) => plans.flatMap((plan) => {
-      const boxes = plan.querySelector(".home-boxes")!.getBoundingClientRect();
-      return [...plan.querySelectorAll("p")].filter((words) => {
-        const range = document.createRange();
-        range.selectNodeContents(words);
-        return [...range.getClientRects()].some((line) => line.right > boxes.left && line.bottom > boxes.top && line.top < boxes.bottom);
-      }).map((words) => words.textContent);
-    }));
-    expect(covered, `${width} px wide`).toEqual([]);
-    await expectNoSidewaysScroll(page);
+    for (const path of ["/", "/subscribe"]) {
+      await page.goto(path);
+      await expect(page.locator(".pl-plan")).toHaveCount(3);
+      const covered = await page.locator(".pl-plan").evaluateAll((plans) => plans.flatMap((plan) => {
+        const boxes = plan.querySelector(".pl-boxes")!.getBoundingClientRect();
+        return [...plan.querySelectorAll("h2, h3, .pl-price, .pl-facts")].filter((words) => {
+          const range = document.createRange();
+          range.selectNodeContents(words);
+          return [...range.getClientRects()].some((line) => line.right > boxes.left && line.bottom > boxes.top && line.top < boxes.bottom);
+        }).map((words) => words.textContent);
+      }));
+      expect(covered, `${path} at ${width} px`).toEqual([]);
+      await expectNoSidewaysScroll(page);
+    }
   }
 });
 

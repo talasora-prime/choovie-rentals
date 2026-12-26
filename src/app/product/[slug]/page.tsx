@@ -123,7 +123,7 @@ function Related({ title, related }: { title: TitleDetail; related: TitleCard[] 
   return (
     <section className="title-related" aria-labelledby="related">
       <h2 id="related" className="ui-wrap ui-h2">{title.kind === "show" ? "More shows like this" : "More like this"}</h2>
-      <Shelf titles={related} faceOut={faceOut} label={`Titles like ${title.name}`} />
+      <Shelf titles={related} faceOut={faceOut} label={`Titles like ${title.name}`} sizes="(max-width: 800px) 170px, 16vw" />
     </section>
   );
 }
