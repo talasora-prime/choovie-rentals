@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { pageNumbers } from "@/components/catalog/Pages";
-import { groupSeasons } from "@/components/catalog/Results";
+import { groupSeasons } from "@/components/catalog/seasons";
 import { chipsOf, clearAll, hrefOf, sortsFor, toggle, valuesOf } from "@/components/catalog/state";
 import { runtimeText, stockNote } from "@/components/site/format";
 import { reviewsLink, youtubeId } from "@/components/title/trailer";
 import { parseCatalogQuery } from "@/lib/catalog/url";
-import { remember } from "@/lib/remember";
+import { remember } from "@/lib/catalog/cache";
 import { card } from "./card";
 
 vi.mock("@/lib/catalog/queries", () => ({ listTitles: vi.fn(), shelf: vi.fn() }));
