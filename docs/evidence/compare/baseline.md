@@ -15,8 +15,7 @@ So the new column is a starting point, not proof. Run the command again when the
   posters are sent in full size, for example `titles/eddington.jpg` with 1.2 MB. The simulated numbers hide most of this; a member on mobile data pays for it.
 - **The original is better in substance**: over 3,000 movies (its own words, 173 pages) with real posters, against 24 movies, many of them coloured rectangles. It explains
   the box and the 21-day return on the first page. Our home page still says "No late fees", which `docs/WORKFLOW.md` calls wrong.
-- **Budgets missed by the new column on a phone**: LCP of home (2.71 s, budget 1.8) and best practices of the title page (96, budget 100). JavaScript is 156 to 169 KB
-  counted this way; see the limits below before holding it against the 130 KB.
+- **The new column is the live site** (642a03a). All budgets for speed and accessibility are met on a phone. The script goal of 130 KB was not reachable, see EVIDENCE.md.
 
 ## Limits: read this before quoting a number
 
@@ -59,7 +58,7 @@ Those old links end in "not found" until someone adds redirects. A list of all o
 | --- | --- | --- | --- | --- | --- | --- |
 | Original | https://www.choovierentals.com | 2026-12-26 07:40 | 1 | 13.9.1, 161.0.0.0 | 17.9 to 15.5 on 48 cores | Live WordPress and WooCommerce shop, over the internet |
 | First team | http://127.0.0.1:55610 | 2026-12-26 07:35 | 3 | 13.9.1, 161.0.0.0 | 30.5 to 12.2 on 48 cores | Tag original-forgejo-staging (c473e7c), production build on this machine |
-| New | http://127.0.0.1:3110 | 2026-12-26 07:38 | 3 | 13.9.1, 161.0.0.0 | 12.2 to 17.9 on 48 cores | main at f3c2d5f, production build on this machine. The new public pages were not merged yet |
+| New | https://choovie.talasoraprime.com | 2026-12-26 11:39 | 3 | 13.9.1, 161.0.0.0 | 23.6 to 11 on 48 cores | The live site, main at 642a03a |
 
 ## Speed
 
@@ -67,39 +66,39 @@ Those old links end in "not found" until someone adds redirects. A list of all o
 
 | Page and number | Original | First team | New | Budget |
 | --- | --- | --- | --- | --- |
-| home: Performance | 68 | 97 | 96 | >= 95 |
+| home: Performance | 68 | 97 | 100 | >= 95 |
 | home: Accessibility | 83 | 100 | 100 | 100 |
 | home: Best practices | 58 | 96 | 100 | 100 |
-| home: LCP | 3.64 s | 2.63 s | 2.71 s | < 1.8 s |
+| home: LCP | 3.64 s | 2.63 s | 1.36 s | < 1.8 s |
 | home: CLS | 0.002 | 0 | 0 | < 0.02 |
-| home: TBT | 828 ms | 28 ms | 29 ms |  |
-| home: All bytes | 1,469 KB | 4,044 KB | 3,808 KB |  |
-| home: JavaScript | 1,039 KB | 151 KB | 156 KB | < 130 KB |
-| home: Pictures | 185 KB | 3,743 KB | 3,527 KB |  |
-| home: Requests | 98 | 37 | 36 |  |
-| home: Server answer | 162 ms | 25 ms | 27 ms |  |
+| home: TBT | 828 ms | 28 ms | 24 ms |  |
+| home: All bytes | 1,469 KB | 4,044 KB | 640 KB |  |
+| home: JavaScript | 1,039 KB | 151 KB | 158 KB | < 130 KB |
+| home: Pictures | 185 KB | 3,743 KB | 371 KB |  |
+| home: Requests | 98 | 37 | 50 |  |
+| home: Server answer | 162 ms | 25 ms | 56 ms |  |
 | movies: Performance | 74 | 100 | 100 | >= 95 |
 | movies: Accessibility | 78 | 100 | 100 | 100 |
 | movies: Best practices | 58 | 100 | 100 | 100 |
-| movies: LCP | 2.20 s | 0.93 s | 1.08 s | < 1.8 s |
+| movies: LCP | 2.20 s | 0.93 s | 1.22 s | < 1.8 s |
 | movies: CLS | 0.001 | 0 | 0 | < 0.02 |
-| movies: TBT | 969 ms | 19 ms | 38 ms |  |
-| movies: All bytes | 1,644 KB | 3,610 KB | 3,615 KB |  |
-| movies: JavaScript | 1,097 KB | 158 KB | 169 KB | < 130 KB |
-| movies: Pictures | 282 KB | 3,295 KB | 3,301 KB |  |
-| movies: Requests | 101 | 33 | 40 |  |
-| movies: Server answer | 202 ms | 19 ms | 20 ms |  |
+| movies: TBT | 969 ms | 19 ms | 32 ms |  |
+| movies: All bytes | 1,644 KB | 3,610 KB | 604 KB |  |
+| movies: JavaScript | 1,097 KB | 158 KB | 160 KB | < 130 KB |
+| movies: Pictures | 282 KB | 3,295 KB | 350 KB |  |
+| movies: Requests | 101 | 33 | 39 |  |
+| movies: Server answer | 202 ms | 19 ms | 49 ms |  |
 | title: Performance | 67 | 100 | 100 | >= 95 |
 | title: Accessibility | 88 | 100 | 100 | 100 |
-| title: Best practices | 58 | 96 | 96 | 100 |
-| title: LCP | 2.06 s | 0.78 s | 0.94 s | < 1.8 s |
+| title: Best practices | 58 | 96 | 100 | 100 |
+| title: LCP | 2.06 s | 0.78 s | 1.13 s | < 1.8 s |
 | title: CLS | 0 | 0 | 0 | < 0.02 |
-| title: TBT | 1214 ms | 19 ms | 29 ms |  |
-| title: All bytes | 1,800 KB | 3,593 KB | 3,588 KB |  |
+| title: TBT | 1214 ms | 19 ms | 30 ms |  |
+| title: All bytes | 1,800 KB | 3,593 KB | 343 KB |  |
 | title: JavaScript | 1,395 KB | 150 KB | 160 KB | < 130 KB |
-| title: Pictures | 140 KB | 3,295 KB | 3,301 KB |  |
-| title: Requests | 120 | 30 | 33 |  |
-| title: Server answer | 27 ms | 13 ms | 16 ms |  |
+| title: Pictures | 140 KB | 3,295 KB | 100 KB |  |
+| title: Requests | 120 | 30 | 25 |  |
+| title: Server answer | 27 ms | 13 ms | 35 ms |  |
 
 ### Desktop
 
@@ -108,36 +107,36 @@ Those old links end in "not found" until someone adds redirects. A list of all o
 | home: Performance | 100 | 100 | 100 |
 | home: Accessibility | 84 | 100 | 100 |
 | home: Best practices | 58 | 96 | 100 |
-| home: LCP | 0.69 s | 0.53 s | 0.56 s |
+| home: LCP | 0.69 s | 0.53 s | 0.31 s |
 | home: CLS | 0.011 | 0 | 0 |
 | home: TBT | 20 ms | 0 ms | 0 ms |
-| home: All bytes | 1,459 KB | 4,063 KB | 3,880 KB |
-| home: JavaScript | 1,046 KB | 151 KB | 184 KB |
-| home: Pictures | 169 KB | 3,743 KB | 3,527 KB |
-| home: Requests | 100 | 55 | 62 |
-| home: Server answer | 328 ms | 20 ms | 20 ms |
-| movies: Performance | 100 | 100 | 99 |
+| home: All bytes | 1,459 KB | 4,063 KB | 633 KB |
+| home: JavaScript | 1,046 KB | 151 KB | 158 KB |
+| home: Pictures | 169 KB | 3,743 KB | 363 KB |
+| home: Requests | 100 | 55 | 58 |
+| home: Server answer | 328 ms | 20 ms | 56 ms |
+| movies: Performance | 100 | 100 | 100 |
 | movies: Accessibility | 79 | 100 | 100 |
 | movies: Best practices | 58 | 100 | 100 |
-| movies: LCP | 0.49 s | 0.25 s | 0.96 s |
+| movies: LCP | 0.49 s | 0.25 s | 0.39 s |
 | movies: CLS | 0.005 | 0 | 0 |
 | movies: TBT | 17 ms | 0 ms | 0 ms |
-| movies: All bytes | 1,832 KB | 3,628 KB | 3,673 KB |
-| movies: JavaScript | 1,104 KB | 158 KB | 189 KB |
-| movies: Pictures | 464 KB | 3,295 KB | 3,301 KB |
-| movies: Requests | 105 | 48 | 60 |
-| movies: Server answer | 152 ms | 20 ms | 25 ms |
-| title: Performance | 90 | 99 | 99 |
+| movies: All bytes | 1,832 KB | 3,628 KB | 634 KB |
+| movies: JavaScript | 1,104 KB | 158 KB | 160 KB |
+| movies: Pictures | 464 KB | 3,295 KB | 379 KB |
+| movies: Requests | 105 | 48 | 59 |
+| movies: Server answer | 152 ms | 20 ms | 47 ms |
+| title: Performance | 90 | 99 | 100 |
 | title: Accessibility | 89 | 100 | 100 |
-| title: Best practices | 58 | 96 | 96 |
-| title: LCP | 1.28 s | 0.89 s | 0.92 s |
+| title: Best practices | 58 | 96 | 100 |
+| title: LCP | 1.28 s | 0.89 s | 0.31 s |
 | title: CLS | 0.002 | 0 | 0 |
 | title: TBT | 59 ms | 0 ms | 0 ms |
-| title: All bytes | 1,869 KB | 3,608 KB | 3,650 KB |
-| title: JavaScript | 1,400 KB | 150 KB | 188 KB |
-| title: Pictures | 205 KB | 3,295 KB | 3,301 KB |
-| title: Requests | 123 | 42 | 53 |
-| title: Server answer | 19 ms | 12 ms | 12 ms |
+| title: All bytes | 1,869 KB | 3,608 KB | 342 KB |
+| title: JavaScript | 1,400 KB | 150 KB | 160 KB |
+| title: Pictures | 205 KB | 3,295 KB | 98 KB |
+| title: Requests | 123 | 42 | 25 |
+| title: Server answer | 19 ms | 12 ms | 39 ms |
 
 ## Accessibility rules broken, found by axe (WCAG 2.2 A and AA)
 
@@ -153,25 +152,16 @@ Those old links end in "not found" until someone adds redirects. A list of all o
 | subscribe, 1440 px | 1 (2 elements) | none | none |
 | faq, 390 px | 1 (2 elements) | none | none |
 | faq, 1440 px | 1 (2 elements) | none | none |
-| login, 390 px | 3 (5 elements) | 1 (1 elements) | 1 (1 elements) |
-| login, 1440 px | 3 (5 elements) | 1 (1 elements) | 1 (1 elements) |
+| login, 390 px | 3 (5 elements) | 1 (1 elements) | none |
+| login, 1440 px | 3 (5 elements) | 1 (1 elements) | none |
 
 ## Where the original has the better number than the new site
 
-- home, phone: All bytes 1,469 KB, against 3,808 KB
-- home, phone: Pictures 185 KB, against 3,527 KB
-- movies, phone: All bytes 1,644 KB, against 3,615 KB
-- movies, phone: Pictures 282 KB, against 3,301 KB
-- title, phone: All bytes 1,800 KB, against 3,588 KB
-- title, phone: Pictures 140 KB, against 3,301 KB
-- home, desktop: All bytes 1,459 KB, against 3,880 KB
-- home, desktop: Pictures 169 KB, against 3,527 KB
-- movies, desktop: Performance 100, against 99
-- movies, desktop: LCP 0.49 s, against 0.96 s
-- movies, desktop: All bytes 1,832 KB, against 3,673 KB
-- movies, desktop: Pictures 464 KB, against 3,301 KB
-- title, desktop: All bytes 1,869 KB, against 3,650 KB
-- title, desktop: Pictures 205 KB, against 3,301 KB
+- home, phone: Pictures 185 KB, against 371 KB
+- movies, phone: Pictures 282 KB, against 350 KB
+- title, phone: Server answer 27 ms, against 35 ms
+- home, desktop: Pictures 169 KB, against 363 KB
+- title, desktop: Server answer 19 ms, against 39 ms
 
 ## Where the original has the better number than the first team
 

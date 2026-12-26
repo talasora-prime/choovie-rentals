@@ -38,6 +38,7 @@ test.describe("every state is whole", () => {
 });
 
 test("the header names every link at every width, with discs in the queue", async ({ page }) => {
+  test.slow(); // Eight pages with an accessibility check each.
   await page.route("**/api/queue", (route) => route.fulfill({ json: { signedIn: true, ids: ["a", "b"] } }));
   for (const width of [320, 390, 900, 1024, 1299, 1300, 1320, 1440]) {
     await page.setViewportSize({ width, height: 900 });

@@ -517,14 +517,14 @@
       }
     },
     "new": {
-      "base": "http://127.0.0.1:3110",
+      "base": "https://choovie.talasoraprime.com",
       "pictures": {
-        "date": "2026-12-26T07:40:30.406Z",
+        "date": "2026-12-26T11:36:35.265Z",
         "chrome": "161.0.8219.4",
         "axe": "4.14.1",
         "pages": {
           "home": {
-            "url": "http://127.0.0.1:3110/",
+            "url": "https://choovie.talasoraprime.com/",
             "status": 200,
             "axe": {
               "390": {
@@ -542,7 +542,7 @@
             }
           },
           "movies": {
-            "url": "http://127.0.0.1:3110/product-type/movies",
+            "url": "https://choovie.talasoraprime.com/product-type/movies",
             "status": 200,
             "axe": {
               "390": {
@@ -560,7 +560,7 @@
             }
           },
           "title": {
-            "url": "http://127.0.0.1:3110/product/made",
+            "url": "https://choovie.talasoraprime.com/product/made",
             "status": 200,
             "axe": {
               "390": {
@@ -578,7 +578,7 @@
             }
           },
           "subscribe": {
-            "url": "http://127.0.0.1:3110/subscribe",
+            "url": "https://choovie.talasoraprime.com/subscribe",
             "status": 200,
             "axe": {
               "390": {
@@ -596,7 +596,7 @@
             }
           },
           "faq": {
-            "url": "http://127.0.0.1:3110/faq",
+            "url": "https://choovie.talasoraprime.com/faq",
             "status": 200,
             "axe": {
               "390": {
@@ -614,411 +614,407 @@
             }
           },
           "login": {
-            "url": "http://127.0.0.1:3110/my-account",
+            "url": "https://choovie.talasoraprime.com/my-account",
             "status": 200,
             "axe": {
               "390": {
-                "rules": 1,
-                "elements": 1,
-                "serious": 1,
-                "ids": [
-                  "target-size"
-                ]
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
               },
               "1440": {
-                "rules": 1,
-                "elements": 1,
-                "serious": 1,
-                "ids": [
-                  "target-size"
-                ]
+                "rules": 0,
+                "elements": 0,
+                "serious": 0,
+                "ids": []
               }
             }
           }
         }
       },
-      "note": "main at f3c2d5f, production build on this machine. The new public pages were not merged yet",
+      "note": "The live site, main at 642a03a",
       "speed": {
-        "date": "2026-12-26T07:38:20.131Z",
+        "date": "2026-12-26T11:39:08.660Z",
         "lighthouse": "13.9.1",
         "chrome": "161.0.0.0",
         "runs": 3,
         "machine": {
           "cpu": "AMD EPYC 7742 64-Core Processor",
           "cores": 48,
-          "memoryGb": 90,
-          "loadAtStart": 12.2,
-          "loadAtEnd": 17.9
+          "memoryGb": 64,
+          "loadAtStart": 23.6,
+          "loadAtEnd": 11
         },
         "pages": {
           "home": {
             "mobile": {
-              "url": "http://127.0.0.1:3110/",
-              "median": {
-                "performance": 96,
-                "accessibility": 100,
-                "bestPractices": 100,
-                "lcpMs": 2709,
-                "cls": 0,
-                "tbtMs": 29,
-                "serverMs": 27,
-                "bytes": 3807869,
-                "jsBytes": 155826,
-                "imageBytes": 3526892,
-                "requests": 36,
-                "benchmarkIndex": 2088
-              },
-              "runs": [
-                {
-                  "performance": 96,
-                  "accessibility": 100,
-                  "bestPractices": 100,
-                  "lcpMs": 2717,
-                  "cls": 0,
-                  "tbtMs": 32,
-                  "serverMs": 31,
-                  "bytes": 3807869,
-                  "jsBytes": 155826,
-                  "imageBytes": 3526892,
-                  "requests": 36,
-                  "benchmarkIndex": 2088
-                },
-                {
-                  "performance": 97,
-                  "accessibility": 100,
-                  "bestPractices": 100,
-                  "lcpMs": 2635,
-                  "cls": 0,
-                  "tbtMs": 29,
-                  "serverMs": 19,
-                  "bytes": 3807869,
-                  "jsBytes": 155826,
-                  "imageBytes": 3526892,
-                  "requests": 36,
-                  "benchmarkIndex": 1948
-                },
-                {
-                  "performance": 96,
-                  "accessibility": 100,
-                  "bestPractices": 100,
-                  "lcpMs": 2709,
-                  "cls": 0,
-                  "tbtMs": 26,
-                  "serverMs": 27,
-                  "bytes": 3807868,
-                  "jsBytes": 155826,
-                  "imageBytes": 3526892,
-                  "requests": 36,
-                  "benchmarkIndex": 2113
-                }
-              ]
-            },
-            "desktop": {
-              "url": "http://127.0.0.1:3110/",
+              "url": "https://choovie.talasoraprime.com/",
               "median": {
                 "performance": 100,
                 "accessibility": 100,
                 "bestPractices": 100,
-                "lcpMs": 557,
+                "lcpMs": 1357,
                 "cls": 0,
-                "tbtMs": 0,
-                "serverMs": 20,
-                "bytes": 3879830,
-                "jsBytes": 183722,
-                "imageBytes": 3526892,
-                "requests": 62,
-                "benchmarkIndex": 2116
+                "tbtMs": 24,
+                "serverMs": 56,
+                "bytes": 639867,
+                "jsBytes": 157675,
+                "imageBytes": 370605,
+                "requests": 50,
+                "benchmarkIndex": 1893
               },
               "runs": [
                 {
                   "performance": 100,
                   "accessibility": 100,
                   "bestPractices": 100,
-                  "lcpMs": 552,
+                  "lcpMs": 1358,
                   "cls": 0,
-                  "tbtMs": 0,
-                  "serverMs": 19,
-                  "bytes": 3879830,
-                  "jsBytes": 183722,
-                  "imageBytes": 3526892,
-                  "requests": 62,
-                  "benchmarkIndex": 1928
+                  "tbtMs": 24,
+                  "serverMs": 42,
+                  "bytes": 639867,
+                  "jsBytes": 157675,
+                  "imageBytes": 370602,
+                  "requests": 50,
+                  "benchmarkIndex": 1893
                 },
                 {
                   "performance": 100,
                   "accessibility": 100,
                   "bestPractices": 100,
-                  "lcpMs": 557,
+                  "lcpMs": 1357,
                   "cls": 0,
-                  "tbtMs": 0,
-                  "serverMs": 20,
-                  "bytes": 3879826,
-                  "jsBytes": 183722,
-                  "imageBytes": 3526892,
-                  "requests": 62,
-                  "benchmarkIndex": 2190
+                  "tbtMs": 24,
+                  "serverMs": 56,
+                  "bytes": 639880,
+                  "jsBytes": 157675,
+                  "imageBytes": 370617,
+                  "requests": 50,
+                  "benchmarkIndex": 1870
                 },
                 {
                   "performance": 100,
                   "accessibility": 100,
                   "bestPractices": 100,
-                  "lcpMs": 558,
+                  "lcpMs": 1278,
+                  "cls": 0,
+                  "tbtMs": 44,
+                  "serverMs": 62,
+                  "bytes": 639865,
+                  "jsBytes": 157666,
+                  "imageBytes": 370605,
+                  "requests": 50,
+                  "benchmarkIndex": 1994
+                }
+              ]
+            },
+            "desktop": {
+              "url": "https://choovie.talasoraprime.com/",
+              "median": {
+                "performance": 100,
+                "accessibility": 100,
+                "bestPractices": 100,
+                "lcpMs": 313,
+                "cls": 0,
+                "tbtMs": 0,
+                "serverMs": 56,
+                "bytes": 632739,
+                "jsBytes": 157677,
+                "imageBytes": 363498,
+                "requests": 58,
+                "benchmarkIndex": 2009
+              },
+              "runs": [
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 313,
                   "cls": 0,
                   "tbtMs": 0,
-                  "serverMs": 35,
-                  "bytes": 3879837,
-                  "jsBytes": 183722,
-                  "imageBytes": 3526892,
-                  "requests": 62,
-                  "benchmarkIndex": 2116
+                  "serverMs": 67,
+                  "bytes": 632739,
+                  "jsBytes": 157672,
+                  "imageBytes": 363498,
+                  "requests": 58,
+                  "benchmarkIndex": 2026
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 312,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 56,
+                  "bytes": 632791,
+                  "jsBytes": 157684,
+                  "imageBytes": 363507,
+                  "requests": 58,
+                  "benchmarkIndex": 1975
+                },
+                {
+                  "performance": 100,
+                  "accessibility": 100,
+                  "bestPractices": 100,
+                  "lcpMs": 314,
+                  "cls": 0,
+                  "tbtMs": 0,
+                  "serverMs": 53,
+                  "bytes": 632724,
+                  "jsBytes": 157677,
+                  "imageBytes": 363479,
+                  "requests": 58,
+                  "benchmarkIndex": 2009
                 }
               ]
             }
           },
           "movies": {
             "mobile": {
-              "url": "http://127.0.0.1:3110/product-type/movies",
+              "url": "https://choovie.talasoraprime.com/product-type/movies",
               "median": {
                 "performance": 100,
                 "accessibility": 100,
                 "bestPractices": 100,
-                "lcpMs": 1085,
+                "lcpMs": 1218,
                 "cls": 0,
-                "tbtMs": 38,
-                "serverMs": 20,
-                "bytes": 3615014,
-                "jsBytes": 168995,
-                "imageBytes": 3301224,
-                "requests": 40,
-                "benchmarkIndex": 2019
+                "tbtMs": 32,
+                "serverMs": 49,
+                "bytes": 604204,
+                "jsBytes": 159845,
+                "imageBytes": 349501,
+                "requests": 39,
+                "benchmarkIndex": 2011
               },
               "runs": [
                 {
                   "performance": 100,
                   "accessibility": 100,
                   "bestPractices": 100,
-                  "lcpMs": 1085,
+                  "lcpMs": 1220,
                   "cls": 0,
-                  "tbtMs": 36,
-                  "serverMs": 20,
-                  "bytes": 3615014,
-                  "jsBytes": 168995,
-                  "imageBytes": 3301224,
-                  "requests": 40,
-                  "benchmarkIndex": 2019
+                  "tbtMs": 43,
+                  "serverMs": 67,
+                  "bytes": 604214,
+                  "jsBytes": 159858,
+                  "imageBytes": 349501,
+                  "requests": 39,
+                  "benchmarkIndex": 2011
                 },
                 {
                   "performance": 100,
                   "accessibility": 100,
                   "bestPractices": 100,
-                  "lcpMs": 1090,
+                  "lcpMs": 1218,
                   "cls": 0,
-                  "tbtMs": 66,
-                  "serverMs": 20,
-                  "bytes": 3615015,
-                  "jsBytes": 168995,
-                  "imageBytes": 3301224,
-                  "requests": 40,
-                  "benchmarkIndex": 2038
+                  "tbtMs": 31,
+                  "serverMs": 49,
+                  "bytes": 604177,
+                  "jsBytes": 159845,
+                  "imageBytes": 349482,
+                  "requests": 39,
+                  "benchmarkIndex": 1995
                 },
                 {
                   "performance": 100,
                   "accessibility": 100,
                   "bestPractices": 100,
-                  "lcpMs": 1085,
+                  "lcpMs": 1207,
                   "cls": 0,
-                  "tbtMs": 38,
-                  "serverMs": 19,
-                  "bytes": 3615014,
-                  "jsBytes": 168995,
-                  "imageBytes": 3301224,
-                  "requests": 40,
-                  "benchmarkIndex": 1807
+                  "tbtMs": 32,
+                  "serverMs": 44,
+                  "bytes": 604204,
+                  "jsBytes": 159844,
+                  "imageBytes": 349501,
+                  "requests": 39,
+                  "benchmarkIndex": 2026
                 }
               ]
             },
             "desktop": {
-              "url": "http://127.0.0.1:3110/product-type/movies",
+              "url": "https://choovie.talasoraprime.com/product-type/movies",
               "median": {
-                "performance": 99,
+                "performance": 100,
                 "accessibility": 100,
                 "bestPractices": 100,
-                "lcpMs": 960,
+                "lcpMs": 389,
                 "cls": 0,
                 "tbtMs": 0,
-                "serverMs": 25,
-                "bytes": 3672925,
-                "jsBytes": 188886,
-                "imageBytes": 3301224,
-                "requests": 60,
-                "benchmarkIndex": 2061
+                "serverMs": 47,
+                "bytes": 633573,
+                "jsBytes": 159827,
+                "imageBytes": 378866,
+                "requests": 59,
+                "benchmarkIndex": 2005
               },
               "runs": [
                 {
-                  "performance": 99,
+                  "performance": 100,
                   "accessibility": 100,
                   "bestPractices": 100,
-                  "lcpMs": 952,
+                  "lcpMs": 386,
                   "cls": 0,
                   "tbtMs": 0,
-                  "serverMs": 16,
-                  "bytes": 3672917,
-                  "jsBytes": 188886,
-                  "imageBytes": 3301224,
-                  "requests": 60,
-                  "benchmarkIndex": 2061
+                  "serverMs": 39,
+                  "bytes": 633604,
+                  "jsBytes": 159827,
+                  "imageBytes": 378901,
+                  "requests": 59,
+                  "benchmarkIndex": 1833
                 },
                 {
-                  "performance": 99,
+                  "performance": 100,
                   "accessibility": 100,
                   "bestPractices": 100,
-                  "lcpMs": 960,
+                  "lcpMs": 389,
                   "cls": 0,
                   "tbtMs": 0,
-                  "serverMs": 33,
-                  "bytes": 3672925,
-                  "jsBytes": 188886,
-                  "imageBytes": 3301224,
-                  "requests": 60,
-                  "benchmarkIndex": 2093
+                  "serverMs": 47,
+                  "bytes": 633573,
+                  "jsBytes": 159856,
+                  "imageBytes": 378866,
+                  "requests": 59,
+                  "benchmarkIndex": 2005
                 },
                 {
-                  "performance": 99,
+                  "performance": 100,
                   "accessibility": 100,
                   "bestPractices": 100,
-                  "lcpMs": 961,
+                  "lcpMs": 389,
                   "cls": 0,
                   "tbtMs": 0,
-                  "serverMs": 25,
-                  "bytes": 3674358,
-                  "jsBytes": 188886,
-                  "imageBytes": 3301224,
-                  "requests": 61,
-                  "benchmarkIndex": 1870
+                  "serverMs": 49,
+                  "bytes": 633518,
+                  "jsBytes": 159819,
+                  "imageBytes": 378845,
+                  "requests": 59,
+                  "benchmarkIndex": 2034
                 }
               ]
             }
           },
           "title": {
             "mobile": {
-              "url": "http://127.0.0.1:3110/product/made",
+              "url": "https://choovie.talasoraprime.com/product/made",
               "median": {
                 "performance": 100,
                 "accessibility": 100,
-                "bestPractices": 96,
-                "lcpMs": 942,
+                "bestPractices": 100,
+                "lcpMs": 1130,
                 "cls": 0,
-                "tbtMs": 29,
-                "serverMs": 16,
-                "bytes": 3587818,
-                "jsBytes": 159668,
-                "imageBytes": 3301224,
-                "requests": 33,
-                "benchmarkIndex": 1783
+                "tbtMs": 30,
+                "serverMs": 35,
+                "bytes": 343353,
+                "jsBytes": 159887,
+                "imageBytes": 99720,
+                "requests": 25,
+                "benchmarkIndex": 1997
               },
               "runs": [
                 {
                   "performance": 100,
                   "accessibility": 100,
-                  "bestPractices": 96,
-                  "lcpMs": 938,
+                  "bestPractices": 100,
+                  "lcpMs": 1132,
                   "cls": 0,
-                  "tbtMs": 29,
-                  "serverMs": 16,
-                  "bytes": 3587818,
-                  "jsBytes": 159668,
-                  "imageBytes": 3301224,
-                  "requests": 33,
-                  "benchmarkIndex": 1783
+                  "tbtMs": 30,
+                  "serverMs": 25,
+                  "bytes": 343353,
+                  "jsBytes": 159887,
+                  "imageBytes": 99718,
+                  "requests": 25,
+                  "benchmarkIndex": 1927
                 },
                 {
                   "performance": 100,
                   "accessibility": 100,
-                  "bestPractices": 96,
-                  "lcpMs": 946,
+                  "bestPractices": 100,
+                  "lcpMs": 1056,
                   "cls": 0,
-                  "tbtMs": 58,
-                  "serverMs": 19,
-                  "bytes": 3587820,
-                  "jsBytes": 159668,
-                  "imageBytes": 3301224,
-                  "requests": 33,
-                  "benchmarkIndex": 1758
+                  "tbtMs": 31,
+                  "serverMs": 35,
+                  "bytes": 343337,
+                  "jsBytes": 159917,
+                  "imageBytes": 99720,
+                  "requests": 25,
+                  "benchmarkIndex": 1997
                 },
                 {
                   "performance": 100,
                   "accessibility": 100,
-                  "bestPractices": 96,
-                  "lcpMs": 942,
+                  "bestPractices": 100,
+                  "lcpMs": 1130,
                   "cls": 0,
-                  "tbtMs": 29,
-                  "serverMs": 12,
-                  "bytes": 3587814,
-                  "jsBytes": 159668,
-                  "imageBytes": 3301224,
-                  "requests": 33,
-                  "benchmarkIndex": 2037
+                  "tbtMs": 28,
+                  "serverMs": 41,
+                  "bytes": 343355,
+                  "jsBytes": 159874,
+                  "imageBytes": 99744,
+                  "requests": 25,
+                  "benchmarkIndex": 2003
                 }
               ]
             },
             "desktop": {
-              "url": "http://127.0.0.1:3110/product/made",
+              "url": "https://choovie.talasoraprime.com/product/made",
               "median": {
-                "performance": 99,
+                "performance": 100,
                 "accessibility": 100,
-                "bestPractices": 96,
-                "lcpMs": 921,
+                "bestPractices": 100,
+                "lcpMs": 306,
                 "cls": 0,
                 "tbtMs": 0,
-                "serverMs": 12,
-                "bytes": 3650272,
-                "jsBytes": 187564,
-                "imageBytes": 3301224,
-                "requests": 53,
-                "benchmarkIndex": 2012
+                "serverMs": 39,
+                "bytes": 342130,
+                "jsBytes": 159914,
+                "imageBytes": 98479,
+                "requests": 25,
+                "benchmarkIndex": 1933
               },
               "runs": [
                 {
-                  "performance": 98,
+                  "performance": 100,
                   "accessibility": 100,
-                  "bestPractices": 96,
-                  "lcpMs": 1044,
+                  "bestPractices": 100,
+                  "lcpMs": 306,
                   "cls": 0,
                   "tbtMs": 0,
-                  "serverMs": 11,
-                  "bytes": 3650277,
-                  "jsBytes": 187564,
-                  "imageBytes": 3301224,
-                  "requests": 53,
-                  "benchmarkIndex": 1755
+                  "serverMs": 48,
+                  "bytes": 342130,
+                  "jsBytes": 159924,
+                  "imageBytes": 98477,
+                  "requests": 25,
+                  "benchmarkIndex": 1933
                 },
                 {
-                  "performance": 99,
+                  "performance": 100,
                   "accessibility": 100,
-                  "bestPractices": 96,
-                  "lcpMs": 893,
+                  "bestPractices": 100,
+                  "lcpMs": 306,
                   "cls": 0,
                   "tbtMs": 0,
-                  "serverMs": 12,
-                  "bytes": 3650265,
-                  "jsBytes": 187564,
-                  "imageBytes": 3301224,
-                  "requests": 53,
-                  "benchmarkIndex": 2065
+                  "serverMs": 39,
+                  "bytes": 342154,
+                  "jsBytes": 159914,
+                  "imageBytes": 98499,
+                  "requests": 25,
+                  "benchmarkIndex": 1960
                 },
                 {
-                  "performance": 99,
+                  "performance": 100,
                   "accessibility": 100,
-                  "bestPractices": 96,
-                  "lcpMs": 921,
+                  "bestPractices": 100,
+                  "lcpMs": 306,
                   "cls": 0,
                   "tbtMs": 0,
-                  "serverMs": 12,
-                  "bytes": 3650272,
-                  "jsBytes": 187564,
-                  "imageBytes": 3301224,
-                  "requests": 53,
-                  "benchmarkIndex": 2012
+                  "serverMs": 35,
+                  "bytes": 342110,
+                  "jsBytes": 159902,
+                  "imageBytes": 98479,
+                  "requests": 25,
+                  "benchmarkIndex": 1824
                 }
               ]
             }

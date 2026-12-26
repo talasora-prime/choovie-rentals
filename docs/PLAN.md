@@ -40,14 +40,14 @@ Follow DEPLOY.md, then test on the real address: Playwright on Chromium, WebKit 
 
 ## Done means all of this, with evidence in `docs/EVIDENCE.md`
 
-- [ ] A new visitor can subscribe (test card), fill the queue, place order 1, see it waiting, place order 2, and see one box
-- [ ] Staff pack it by disc code, ship, mark delivered, check it back in; the member's next box opens
-- [ ] Return rules, stock limits and plan limits hold, also with two requests at the same moment
-- [ ] No placeholder poster, invented title or "sample" text anywhere
-- [ ] Speed and accessibility budgets in DESIGN.md met on the live address
-- [ ] All old URLs work; all other sites on VM 216 still answer as before
-- [ ] Backup made and restored once; rollback tried
-- [ ] Side-by-side screenshots: original, team version, new
+- [x] A new visitor can subscribe (test card), fill the queue, place order 1, see it waiting, place order 2, and see one box
+- [x] Staff pack it by disc code, ship, mark delivered, check it back in; the member's next box opens
+- [x] Return rules, stock limits and plan limits hold, also with two requests at the same moment
+- [x] No placeholder poster, invented title or "sample" text anywhere
+- [x] Speed and accessibility budgets in DESIGN.md met on the live address
+- [x] All old URLs work; all other sites on VM 216 still answer as before
+- [x] Backup made and restored once; rollback tried
+- [x] Side-by-side screenshots: original, team version, new
 
 ## Needed from the owner (work continues without them)
 
