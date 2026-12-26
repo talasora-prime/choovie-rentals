@@ -44,6 +44,17 @@ export async function clearRateLimit(key: string): Promise<void> {
   await db().delete(rateLimits).where(sql`${rateLimits.key} = ${storedKey(key)}`);
 }
 
+/** Note something for a while, in the same table: no count, only "this is so until then". Noting it again starts the time again. */
+export async function remember(key: string, windowSeconds: number): Promise<void> {
+  const resetAt = new Date(now().getTime() + windowSeconds * 1000);
+  await db().insert(rateLimits).values({ key: storedKey(key), count: 1, resetAt }).onConflictDoUpdate({ target: rateLimits.key, set: { resetAt } });
+}
+
+export async function isRemembered(key: string): Promise<boolean> {
+  const [row] = await db().select({ resetAt: rateLimits.resetAt }).from(rateLimits).where(sql`${rateLimits.key} = ${storedKey(key)}`);
+  return Boolean(row && row.resetAt > now());
+}
+
 /** Keys can hold what a visitor typed. Long ones are shortened to a hash, because an index row has a size limit. */
 function storedKey(key: string): string {
   return key.length <= 200 ? key : `${key.slice(0, 40)}:${createHash("sha256").update(key).digest("hex")}`;

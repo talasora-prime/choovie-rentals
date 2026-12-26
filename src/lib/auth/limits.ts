@@ -1,10 +1,12 @@
 // How often somebody may try. Counted per visitor address and per name, so neither one address nor many can guess on.
 import { clientKey, UNKNOWN_CLIENT } from "@/lib/client-ip";
-import { clearRateLimit, rateLimit } from "@/lib/rate-limit";
+import { clearRateLimit, isRemembered, rateLimit, remember } from "@/lib/rate-limit";
+import { cleanText } from "@/lib/text";
 import { normalizeEmail } from "./identifiers";
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 export const TOO_MANY = "Too many tries. Wait 15 minutes, then try again.";
 
 type Try = [key: string, limit: number, windowSeconds: number];
@@ -19,20 +21,35 @@ async function allowed(tries: Try[]): Promise<boolean> {
   return true;
 }
 
-const nameKey = (identifier: string) => normalizeEmail(identifier).slice(0, 254);
+/** Cleaned like findUserByIdentifier does it, so every spelling that finds an account counts as the same name. */
+const nameKey = (identifier: string) => normalizeEmail(cleanText(identifier)).slice(0, 254);
 const loginKey = (identifier: string, client: string) => `login:${client}:${nameKey(identifier)}`;
 
-export function allowLogin(identifier: string, headers: Headers): Promise<boolean> {
+const homeKey = (name: string, client: string) => `login-home:${client}:${nameKey(name)}`;
+
+/**
+ * The last limit is for one name from everywhere, so many addresses can't guess on. A stranger can use it up, and that must
+ * not lock the member out: it does not count where this member logged in before. The first two always count.
+ */
+export async function allowLogin(identifier: string, headers: Headers): Promise<boolean> {
   const client = clientKey(headers);
-  return allowed([
+  const here = await allowed([
     [`login-ip:${client}`, perVisitor(client, 50), 15 * MINUTE],
     [loginKey(identifier, client), 10, 15 * MINUTE],
-    [`login-name:${nameKey(identifier)}`, 100, HOUR],
   ]);
+  if (!here) return false;
+  return (client !== UNKNOWN_CLIENT && (await isRemembered(homeKey(identifier, client)))) || allowed([[`login-name:${nameKey(identifier)}`, 100, HOUR]]);
 }
 
 export function forgetLoginTries(identifier: string, headers: Headers): Promise<void> {
   return clearRateLimit(loginKey(identifier, clientKey(headers)));
+}
+
+/** This member was here: a right password, or a new one through the emailed link. */
+export async function rememberHome(member: { email: string; username: string }, headers: Headers): Promise<void> {
+  const client = clientKey(headers);
+  if (client === UNKNOWN_CLIENT) return;
+  for (const name of [member.email, member.username]) await remember(homeKey(name, client), 60 * DAY);
 }
 
 export function allowRegister(headers: Headers): Promise<boolean> {

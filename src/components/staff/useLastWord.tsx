@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { catchFocus } from "@/components/ui/focus";
+import type { AnswerLink } from "@/lib/staff/form";
+import { AnswerLinkText } from "./AnswerLink";
 
-type Answer = { ok: boolean; message: string };
+type Answer = { ok: boolean; message: string; link?: AnswerLink };
 
 /**
  * Many staff forms go away with the step they finish, and their answer goes with them. Hand every answer to this: when the form
@@ -15,7 +17,7 @@ export function useLastWord(): (answer: Answer | null) => void {
   const here = useRef(true);
   const last = useRef<(Answer & { at: number }) | null>(null);
   const say = useCallback((answer: Answer) => {
-    toast({ text: answer.message, tone: answer.ok ? "plain" : "bad" });
+    toast({ text: answer.link ? <>{answer.message} <AnswerLinkText link={answer.link} /></> : answer.message, tone: answer.ok ? "plain" : "bad" });
     catchFocus(".st-step :is(a, button, summary, input:not([type=hidden], [type=radio]))");
   }, [toast]);
   useEffect(() => {

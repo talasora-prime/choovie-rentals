@@ -8,6 +8,7 @@ const WORDS: Record<string, [one: string, many: string]> = {
   plansEnded: ["plan ended", "plans ended"], plansRenewed: ["plan renewed", "plans renewed"], renewalsFailed: ["renewal failed", "renewals failed"],
   reminders: ["return reminder", "return reminders"], overdue: ["late return", "late returns"], labelFees: ["label fee notice", "label fee notices"], purchases: ["box counted as purchased", "boxes counted as purchased"],
   charged: ["fee charged", "fees charged"], chargesFailed: ["charge failed", "charges failed"], waived: ["fee waived", "fees waived"], unanswered: ["payment without an answer", "payments without an answer"],
+  searchTitles: ["title corrected in the search", "titles corrected in the search"],
   errors: ["error", "errors"], held: ["email held here", "emails held here"], sent: ["email sent", "emails sent"], retry: ["email to try again", "emails to try again"], failed: ["email failed", "emails failed"],
 };
 type Counts = Record<string, unknown>;

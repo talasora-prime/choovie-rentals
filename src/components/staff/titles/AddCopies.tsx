@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AnswerLinkText } from "../AnswerLink";
 import { useActionState } from "react";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
@@ -26,7 +26,7 @@ export function AddCopies({ action, undoAction, most, discId, slug }: { action: 
             <p className="st-answer" data-ok={answer.ok}>{answer.message}</p>
             {answer.undo ? <p className="st-code cat-codes">{answer.undo.codes?.split(",").join("  ")}</p> : null}
             <div className="st-row">
-              {answer.link ? <Link className="st-link" href={answer.link.href}>{answer.link.label}</Link> : null}
+              {answer.link ? <AnswerLinkText link={answer.link} /> : null}
               {answer.undo ? <QuickAction key={answer.undo.codes} action={undoAction} values={answer.undo} button="Undo, these were a mistake" look="quiet" /> : null}
             </div>
           </div>

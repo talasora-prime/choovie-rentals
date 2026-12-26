@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { Button, type ButtonLook } from "@/components/ui/Button";
 import type { FormAnswer } from "@/lib/staff/form";
+import { AnswerLinkText } from "./AnswerLink";
 import { useLastWord } from "./useLastWord";
 
 type Action = (state: FormAnswer, form: FormData) => Promise<FormAnswer>;
@@ -72,7 +72,7 @@ export function ActionForm({ action, values = {}, button, look = "secondary", si
       <div role="status">
         {answer && !busy ? (
           <p className="st-answer" data-ok={answer.ok}>
-            {answer.message} {answer.link ? <Link className="st-link" href={answer.link.href}>{answer.link.label}</Link> : null}
+            {answer.message} {answer.link ? <AnswerLinkText link={answer.link} /> : null}
           </p>
         ) : null}
       </div>

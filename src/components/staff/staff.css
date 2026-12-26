@@ -53,7 +53,7 @@
   .st-tabs a[aria-current="page"] { border-color: var(--color-gold); color: #fff; }
   .st-tabs span { color: var(--color-muted); font-variant-numeric: tabular-nums; }
   .st-search { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 14px; }
-  .st-search .ui-field { flex: 0 1 380px; }
+  .st-search .ui-field { flex: 1 1 180px; max-width: 380px; }
   .st-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 14px; color: var(--color-muted); }
 
   /* Status words */
@@ -66,10 +66,14 @@
   .st-status-bad { color: var(--color-bad); }
   .st-status-bad::before { background: var(--color-bad); border-radius: 1px; }
 
+  .st-status + .st-link { margin-left: 10px; }
+  /* A long status next to another text takes a second line instead of running into it */
+  .st-discs .st-status { white-space: normal; }
+
   /* Scan field */
   .st-scan .ui-control input { font: 640 24px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; min-height: 60px; text-transform: uppercase; }
   .st-scan .ui-btn { min-height: 60px; }
-  .st-scan input::placeholder { text-transform: none; font-weight: 400; }
+  .st-scan .ui-control input::placeholder { text-transform: none; font-weight: 400; }
   .st-scan-answer { display: flex; align-items: center; min-height: 66px; padding: 12px 18px; border-radius: 8px; background: var(--color-raised); font-size: 20px; font-weight: 640; line-height: 1.3; }
   .st-scan-answer[data-tone="good"] { background: #0f3b26; }
   .st-scan-answer[data-tone="repeat"] { background: #35240a; }
@@ -104,6 +108,7 @@
 
   /* What waits for a person */
   .st-tasks { margin: 0; padding: 0; list-style: none; max-width: 860px; }
+  .ui-notice + .st-tasks { margin-top: 14px; }
   .st-tasks a { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 60px; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--color-line); color: #fff; text-decoration: none; }
   .st-tasks a:hover { background: #ffffff08; }
   .st-tasks b { font: 740 32px/1 var(--ff-title), sans-serif; font-variant-numeric: tabular-nums; }
@@ -127,6 +132,7 @@
     .st-main { padding-top: 18px; }
     .st-split { grid-template-columns: minmax(0, 1fr); }
     .st-panel { padding: 14px; }
+    .st-tabs { flex-wrap: wrap; }
     /* A table with forms in it becomes a list */
     .st-cards :is(.st-table, tbody, tr, td) { display: block; }
     .st-cards thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }

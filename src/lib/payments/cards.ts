@@ -2,7 +2,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { db } from "@/db";
-import { paymentMethods, users } from "@/db/schema";
+import { paymentMethods, stripeEvents, users } from "@/db/schema";
 import { allowCardTry } from "@/lib/auth/limits";
 import { now } from "@/lib/clock";
 import { isUuid } from "@/lib/queue/discs";
@@ -15,6 +15,8 @@ export type CardResult = { ok: true } | { ok: false; error: string };
 
 export const NOT_CONNECTED = "Payments are not connected, so there is no card to save.";
 const NOT_SAVED = "We couldn't save that card. Check your connection and try again.";
+/** Noted next to the Stripe messages. Stripe gives a card that is added again a new id, so this never blocks one. */
+const removedKey = (method: string) => `removed:${method}`;
 const no = (error: string) => ({ ok: false as const, error });
 
 const columns = { id: paymentMethods.id, brand: paymentMethods.brand, last4: paymentMethods.last4, expMonth: paymentMethods.expMonth, expYear: paymentMethods.expYear, isDefault: paymentMethods.isDefault };
@@ -66,9 +68,13 @@ export async function saveCard(memberId: string, setupIntentId: unknown, read: R
   const [member] = await db().select({ customer: users.stripeCustomerId }).from(users).where(eq(users.id, memberId)).limit(1);
   if (intent.livemode || !customer || customer !== member?.customer) return no("That card belongs to another account.");
   if (intent.status !== "succeeded" || !method?.card) return no("Your bank didn't confirm this card. Try again, or use another card.");
+  // Stripe can tell about a new card days late. By then the card may be gone from the customer, or removed here.
+  if ((typeof method.customer === "string" ? method.customer : method.customer?.id) !== customer) return no(NOT_SAVED);
   const { brand, last4, exp_month: expMonth, exp_year: expYear } = method.card;
-  await db().transaction(async (tx) => {
+  return db().transaction(async (tx) => {
     await lockMember(tx, memberId);
+    const [removed] = await tx.select({ id: stripeEvents.id }).from(stripeEvents).where(eq(stripeEvents.id, removedKey(method.id))).limit(1);
+    if (removed) return no(NOT_SAVED);
     const [added] = await tx
       .insert(paymentMethods)
       .values({ userId: memberId, stripePaymentMethodId: method.id, brand, last4, expMonth, expYear, isDefault: false, createdAt: now() })
@@ -76,8 +82,8 @@ export async function saveCard(memberId: string, setupIntentId: unknown, read: R
       .returning({ id: paymentMethods.id });
     // A card somebody just added is the card they want to pay with.
     if (added) await setDefault(tx, memberId, added.id);
+    return { ok: true };
   });
-  return { ok: true };
 }
 
 type Tx = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
@@ -101,6 +107,7 @@ export async function removeCard(memberId: string, id: string): Promise<CardResu
     const plan = await readLiveSubscription(memberId, tx);
     if (ids.length === 1 && plan && !plan.cancelAtPeriodEnd) return no("Your plan is paid with this card. Add another card first, or cancel your plan.");
     const [card] = await tx.delete(paymentMethods).where(and(eq(paymentMethods.id, id), eq(paymentMethods.userId, memberId))).returning();
+    await tx.insert(stripeEvents).values({ id: removedKey(card!.stripePaymentMethodId), type: "card.removed" }).onConflictDoNothing();
     const next = ids.find((other) => other !== id);
     if (card!.isDefault && next) await setDefault(tx, memberId, next);
     return { ok: true as const, method: card!.stripePaymentMethodId };

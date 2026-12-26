@@ -23,14 +23,16 @@ function codeDays(form: FormData): { startsAt: Date | null; endsAt: Date | null 
 const NOT_A_DAY = { ok: false, message: "Enter the days as year-month-day." };
 
 export async function createCodeAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
-  const staff = await staffAction();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   const days = codeDays(form);
   if (!days) return NOT_A_DAY;
   return shown(await createCode(staff, { code: text(form, "code"), description: text(form, "description"), percentOff: wholeOrNull(form, "percentOff") ?? 0, maxUses: wholeOrNull(form, "maxUses"), ...days }));
 }
 
 export async function updateCodeAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
-  const staff = await staffAction();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   const days = codeDays(form);
   if (!days) return NOT_A_DAY;
   const result = await updateCode(staff, { codeId: text(form, "codeId"), description: text(form, "description"), maxUses: wholeOrNull(form, "maxUses"), ...days, seen: text(form, "seen") });
@@ -38,7 +40,8 @@ export async function updateCodeAction(_: FormAnswer, form: FormData): Promise<F
 }
 
 export async function switchCodeAction(_: UndoAnswer, form: FormData): Promise<UndoAnswer> {
-  const staff = await staffAction();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   const codeId = text(form, "codeId");
   const active = text(form, "active") === "yes";
   const result = await switchCode(staff, { codeId, active });
@@ -46,7 +49,8 @@ export async function switchCodeAction(_: UndoAnswer, form: FormData): Promise<U
 }
 
 export async function sendAgainAction(_: FormAnswer, form: FormData): Promise<FormAnswer> {
-  const staff = await staffAction();
+  const { staff, ended } = await staffAction();
+  if (ended) return ended;
   const id = text(form, "emailId");
   const done = isId(id) && (await sendAgain(staff, id));
   return shown({ ok: done, message: done ? "Back in line. It goes out with the next run." : "Only a failed email can be sent again." });
@@ -54,7 +58,8 @@ export async function sendAgainAction(_: FormAnswer, form: FormData): Promise<Fo
 
 /** For admins: it can renew plans and charge fees that are due. */
 export async function runDailyAction(): Promise<FormAnswer> {
-  const admin = await staffAction("admin");
+  const { staff: admin, ended } = await staffAction("admin");
+  if (ended) return ended;
   const run = await runDaily(admin);
   if (!run.ran) return { ok: false, message: "The job is running right now. Look again in a minute." };
   return shown({ ok: run.result.errors === 0, message: run.result.errors ? `The run finished with ${run.result.errors} errors. The server log has the details.` : "The run finished. Its results are in the list." });

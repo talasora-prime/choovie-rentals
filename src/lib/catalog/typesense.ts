@@ -42,7 +42,7 @@ export async function matchingSlugs(q: string): Promise<string[] | null> {
   if (!typesenseReady()) return pause("TYPESENSE_API_KEY is not set");
   const search = {
     collection: collectionAlias(),
-    q,
+    q: q.toWellFormed(), // A cut emoji is half a character, which Typesense refuses with an error.
     query_by: "name,plain,director,cast,label,genres",
     query_by_weights: "10,8,4,4,2,1",
     prefix: "true,true,true,true,true,false",
