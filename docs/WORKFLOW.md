@@ -42,7 +42,8 @@ Count from the day USPS confirms delivery. Orders shipped earlier follow the old
 | 28 | No scan: email a new label and charge a $7.00 label fee |
 | 60 | Not received: discs count as purchased, charge current replacement cost of each |
 
-- Email before any charge. A new label because the first expired costs $7.00.
+- Email before any charge, and never as the first email about a return: without an earlier reminder or overdue email, the overdue email goes out
+  first and the fee opens on the next day at the earliest. A new label because the first expired costs $7.00.
 - A disc that arrives damaged: free replacement in the next box. New damage not reported first may be charged.
 - Therefore "No late fees", "no due date" and "keep them as long as you like" are **wrong** and must go from the old copy.
 
