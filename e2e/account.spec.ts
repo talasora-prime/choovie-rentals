@@ -61,8 +61,9 @@ test("log out, and back in to the page that was asked for", async ({ page }) => 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("No plan yet");
   // The old link of the first site asks first: a link alone never logs anybody out.
   await page.goto("/my-account/customer-logout/");
-  await button(page, "Log out").click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Log in", { useInnerText: false });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Log out?");
+  await button(page, "Log out").last().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Log in");
   await page.goto("/my-account/edit-account/");
   await logIn(page, email);
   await page.waitForURL("**/my-account/account-details");
