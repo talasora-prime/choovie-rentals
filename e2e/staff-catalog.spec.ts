@@ -19,7 +19,7 @@ const test = base.extend<object, { login: Login }>({
         execFileSync("npm", ["run", "-s", "make-staff", "--", email, "--admin", "--name", "Browser Test", "--out", file], { stdio: "pipe" });
         const password = readFileSync(file, "utf8").split("\n")[1]!;
         const page = await browser.newPage({ baseURL: info.project.use.baseURL });
-        await page.goto("/my-account");
+        await page.goto("/my-account", { waitUntil: "networkidle" });
         const form = page.locator("form").filter({ has: page.locator('input[name="identifier"]') });
         await form.locator('input[name="identifier"]').fill(email);
         await form.locator('input[name="password"]').fill(password);
@@ -38,11 +38,17 @@ const test = base.extend<object, { login: Login }>({
 });
 test.skip(Boolean(process.env.E2E_BASE_URL), "needs the database");
 
+// Messages about the test tool, not about our pages: Firefox without a window skips page transitions, and the tool may not run
+// scripts in the mail frame either. One pattern, because Playwright reads a longer list as "value, settings".
+const NOT_OURS = "Skipped ViewTransition due to document being hidden|Blocked script execution in 'about:srcdoc'|post ?message.*(origin|recipient)";
+test.use({ allowErrors: [new RegExp(NOT_OURS, "i")] });
+
 /** A title with a copy on the shelf. Each browser takes its own, so they do not meet. */
 async function openTitle(page: Page, project: string, place = 0): Promise<void> {
   const nth = ["chromium-desktop", "firefox-desktop", "webkit-desktop", "chromium-phone", "firefox-phone", "webkit-phone"].indexOf(project) * 3 + place;
   await page.goto("/staff/titles?show=movies");
-  await page.getByRole("main").locator('td a[href^="/staff/titles/"]').nth(nth).click({ timeout: 5000 });
+  const inStock = page.getByRole("row").filter({ hasText: /[2-9] of \d/ });
+  await inStock.nth(nth).locator('a[href^="/staff/titles/"]').click({ timeout: 5000 });
   await page.waitForURL(/\/staff\/titles\/[a-z0-9-]+$/);
 }
 
@@ -122,7 +128,7 @@ test("copies added by mistake are taken back; a scanned code opens its copy", as
 });
 
 test.describe("hidden titles", () => {
-  test.use({ allowErrors: [/404/] });
+  test.use({ allowErrors: [new RegExp(`${NOT_OURS}|404`, "i")] });
   test("a hidden title is gone from the shop at once, and back after undo", async ({ page }, info) => {
     // The rules themselves are tested against the database in tests/staff/catalog.test.ts.
     test.fixme(true, "lane B: the title page of the first team still shows its own sample list, not the database");
@@ -144,27 +150,23 @@ test.describe("hidden titles", () => {
   });
 });
 
-test.describe("job and mail", () => {
-  // The mail frame has no right to run scripts, not even those of the test tool, and the browser says so.
-  test.use({ allowErrors: [/Blocked script execution in 'about:srcdoc'/] });
-  test("the daily job asks first; a question from the contact form can be read", async ({ page, baseURL }, info) => {
-    await page.goto("/staff/jobs");
-    await page.getByRole("button", { name: "Run the daily job now" }).click();
-    const dialog = page.getByRole("dialog", { name: "Run the daily job now?" });
-    await expect(dialog).toContainText("can't be taken back");
-    await expectAccessible(page, '[role="dialog"], dialog[open]');
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    await expect(dialog).toBeHidden();
+test("the daily job asks first; a question from the contact form can be read", async ({ page, baseURL }, info) => {
+  await page.goto("/staff/jobs");
+  await page.getByRole("button", { name: "Run the daily job now" }).click();
+  const dialog = page.getByRole("dialog", { name: "Run the daily job now?" });
+  await expect(dialog).toContainText("can't be taken back");
+  await expectAccessible(page, '[role="dialog"], dialog[open]');
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
 
-    const asker = `Asker ${info.project.name} ${Date.now()}`;
-    const sent = await page.request.post("/api/contact", { headers: { origin: new URL(baseURL!).origin }, data: { name: asker, email: `${info.project.name}-${Date.now()}@example.com`, question: "Is <b>this</b> shown as text?" } });
-    expect(sent.status()).toBe(200);
-    await page.goto("/staff/emails");
-    await page.getByRole("link", { name: new RegExp(asker) }).first().click();
-    const mail = page.frameLocator("iframe");
-    await expect(mail.getByText("Is <b>this</b> shown as text?")).toBeVisible();
-    await expectAccessible(page);
-  });
+  const asker = `Asker ${info.project.name} ${Date.now()}`;
+  const sent = await page.request.post("/api/contact", { headers: { origin: new URL(baseURL!).origin }, data: { name: asker, email: `${info.project.name}-${Date.now()}@example.com`, question: "Is <b>this</b> shown as text?" } });
+  expect(sent.status()).toBe(200);
+  await page.goto("/staff/emails");
+  await page.getByRole("link", { name: new RegExp(asker) }).first().click();
+  const mail = page.frameLocator("iframe");
+  await expect(mail.getByText("Is <b>this</b> shown as text?")).toBeVisible();
+  await expectAccessible(page);
 });
 
 test("a visitor finds no staff page", async ({ browser, baseURL }) => {
