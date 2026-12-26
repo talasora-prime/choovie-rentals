@@ -1,18 +1,25 @@
-// CI only: writes one plain picture under every poster name in data/catalog/posters.json, so pages have images without
+// CI only: writes one plain picture under every poster and backdrop name in data/catalog/posters.json, so pages have images without
 // downloading or resizing hundreds of real ones. Usage: node --import tsx e2e/test-posters.mts <MEDIA_DIR>
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
-import { POSTER_WIDTHS } from "../src/lib/media";
+import { BACKDROP_WIDTHS, POSTER_WIDTHS } from "../src/lib/media";
 
-const folder = path.join(process.argv[2] ?? "media", "p");
-await mkdir(folder, { recursive: true });
-const posters = JSON.parse(await readFile("data/catalog/posters.json", "utf8")) as Record<string, { key: string }>;
-for (const width of POSTER_WIDTHS) {
-  const picture = sharp({ create: { width, height: width * 1.5, channels: 3, background: "#334466" } });
-  for (const type of ["avif", "webp"] as const) {
-    const file = await picture.clone().toFormat(type).toBuffer();
-    await Promise.all(Object.values(posters).map(({ key }) => writeFile(path.join(folder, `${key}-${width}.${type}`), file)));
+type Entry = { key: string; backdrop?: string | null };
+const media = process.argv[2] ?? "media";
+const entries = Object.values(JSON.parse(await readFile("data/catalog/posters.json", "utf8")) as Record<string, Entry>);
+
+async function fill(folder: string, keys: string[], widths: readonly number[], shape: number): Promise<void> {
+  await mkdir(path.join(media, folder), { recursive: true });
+  for (const width of widths) {
+    const picture = sharp({ create: { width, height: Math.round(width * shape), channels: 3, background: "#334466" } });
+    for (const type of ["avif", "webp"] as const) {
+      const file = await picture.clone().toFormat(type).toBuffer();
+      await Promise.all(keys.map((key) => writeFile(path.join(media, folder, `${key}-${width}.${type}`), file)));
+    }
   }
+  console.log(`${keys.length} test pictures in ${path.join(media, folder)}`);
 }
-console.log(`${Object.keys(posters).length} test posters in ${folder}`);
+
+await fill("p", entries.map((entry) => entry.key), POSTER_WIDTHS, 1.5);
+await fill("b", entries.flatMap((entry) => entry.backdrop ?? []), BACKDROP_WIDTHS, 9 / 16);

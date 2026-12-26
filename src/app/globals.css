@@ -110,8 +110,10 @@ header {
 }
 
 /* Document navigations only. Next client transitions stay instant. Resting opacity stays 1. */
-@view-transition {
-  navigation: auto;
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
 }
 
 ::view-transition-old(root),

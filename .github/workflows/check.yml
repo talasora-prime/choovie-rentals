@@ -55,7 +55,7 @@ jobs:
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci --no-audit --no-fund
       - run: npm run test:disposable
-      - run: npm run test:framework
+      - run: npm run test:catalog
       - run: npm run test:account
 
   browser:

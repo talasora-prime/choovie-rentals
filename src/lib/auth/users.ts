@@ -1,170 +1,71 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { planBySlug, type PlanSlug } from "@/lib/plans";
-import { emailError, isEmailIdentifier, normalizeEmail, normalizeUsername, passwordError, usernameError, usernameFromEmail, usernameWithSuffix } from "./identifiers";
+import { now } from "@/lib/clock";
+import { queueEmail } from "@/lib/outbox";
+import { cleanText } from "@/lib/text";
+import { emailError, isEmailIdentifier, normalizeEmail, normalizeUsername, passwordError, usernameFromEmail, usernameWithSuffix } from "./identifiers";
+import { allowRegister } from "./limits";
 import { hashPassword, verifyPassword } from "./password";
+import { brokenUniqueRule } from "./unique";
 
 export type MemberRecord = typeof users.$inferSelect;
 
-const DUPLICATE = "An account with that email or username already exists.";
+export const EMAIL_TAKEN = "That email already has an account. Log in, or reset your password.";
+export const NAME_LIMIT = 80;
 
-let dummyHash: Promise<string> | null = null;
-
-function dummyPasswordHash(): Promise<string> {
-  dummyHash ??= hashPassword("choovie-dummy-password");
-  return dummyHash;
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  const seen = new Set<unknown>();
-  let current: unknown = error;
-  while (current && typeof current === "object" && !seen.has(current)) {
-    seen.add(current);
-    if ("code" in current && (current as { code?: string }).code === "23505") return true;
-    current = "cause" in current ? (current as { cause?: unknown }).cause : undefined;
-  }
-  return false;
-}
+// Checked when nobody has that name, so a wrong name takes as long as a wrong password. Made when the server starts.
+const nobodysHash = hashPassword("nobody has this password");
 
 export async function findUserByIdentifier(identifier: string): Promise<MemberRecord | null> {
-  const trimmed = identifier.trim();
-  if (!trimmed) return null;
-  if (isEmailIdentifier(trimmed)) {
-    const [row] = await db().select().from(users).where(eq(users.email, normalizeEmail(trimmed))).limit(1);
-    return row ?? null;
-  }
-  const [row] = await db()
-    .select()
-    .from(users)
-    .where(sql`lower(${users.username}) = ${normalizeUsername(trimmed).toLowerCase()}`)
-    .limit(1);
+  const name = cleanText(identifier);
+  if (!name) return null;
+  const match = isEmailIdentifier(name) ? eq(users.email, normalizeEmail(name)) : sql`lower(${users.username}) = ${normalizeUsername(name).toLowerCase()}`;
+  const [row] = await db().select().from(users).where(match).limit(1);
   return row ?? null;
 }
 
-/** Check the password. Unknown identifiers and bad passwords both return null. */
+/** Check the password. An unknown name and a wrong password both give null, after the same work. */
 export async function authenticate(identifier: string, password: string): Promise<MemberRecord | null> {
   const user = await findUserByIdentifier(identifier);
-  const stored = user?.passwordHash;
-  const matches = stored ? await verifyPassword(password, stored) : await verifyPassword(password, await dummyPasswordHash());
-  if (!user || !stored || !matches) return null;
-  return user;
+  const matches = await verifyPassword(password.slice(0, 1000), user?.passwordHash ?? (await nobodysHash));
+  return user?.passwordHash && matches ? user : null;
 }
 
-export type RegisterInput = {
-  email: string;
-  /** Omit to generate a unique login name. An empty string stays invalid. */
-  username?: string;
-  password: string;
-  displayName?: string;
-  plan?: string | null;
-  /** Test seam for a username collision. Production omits this. */
-  usernameCandidates?: readonly string[];
-};
+export type RegisterInput = { email: string; password: string; displayName?: string };
+export type RegisterResult = { ok: true; memberId: string } | { ok: false; error: string; field?: "email" | "password" | "displayName" };
 
-export type RegisterResult =
-  | { ok: true; memberId: string }
-  | { ok: false; error: string; status: 400 | 409 };
-
-function uniqueConstraint(error: unknown): string {
-  const seen = new Set<unknown>();
-  let current: unknown = error;
-  while (current && typeof current === "object" && !seen.has(current)) {
-    seen.add(current);
-    const record = current as { constraint?: unknown; constraint_name?: unknown; message?: unknown };
-    if (typeof record.constraint === "string" && record.constraint) return record.constraint;
-    if (typeof record.constraint_name === "string" && record.constraint_name) return record.constraint_name;
-    if (typeof record.message === "string") {
-      const match = record.message.match(/unique constraint "([^"]+)"/i);
-      if (match?.[1]) return match[1];
-    }
-    current = "cause" in current ? (current as { cause?: unknown }).cause : undefined;
-  }
-  return "";
-}
-
-async function emailTaken(email: string): Promise<boolean> {
-  const [row] = await db().select({ id: users.id }).from(users).where(eq(users.email, normalizeEmail(email))).limit(1);
-  return Boolean(row);
-}
-
-type InsertOutcome = { ok: true; memberId: string } | { ok: false; kind: "email" | "username" };
-
-async function insertMember(input: {
-  email: string;
-  username: string;
-  password: string;
-  displayName: string;
-  plan: string | null;
-}): Promise<InsertOutcome> {
-  const selected = input.plan ? planBySlug(input.plan) : null;
-  try {
-    const [row] = await db()
-      .insert(users)
-      .values({
-        email: normalizeEmail(input.email),
-        username: normalizeUsername(input.username),
-        passwordHash: await hashPassword(input.password),
-        name: input.displayName || null,
-        selectedPlanSlug: (selected?.slug ?? null) as PlanSlug | null,
-      })
-      .returning({ id: users.id });
-    return { ok: true, memberId: row.id };
-  } catch (error) {
-    if (!isUniqueViolation(error)) throw error;
-    const constraint = uniqueConstraint(error);
-    if (/email/i.test(constraint)) return { ok: false, kind: "email" };
-    if (/username/i.test(constraint)) return { ok: false, kind: "username" };
-    if (await emailTaken(input.email)) return { ok: false, kind: "email" };
-    return { ok: false, kind: "username" };
-  }
-}
-
-export async function registerMember(input: RegisterInput): Promise<RegisterResult> {
-  const emailProblem = emailError(input.email);
-  if (emailProblem) return { ok: false, error: emailProblem, status: 400 };
+/** A new member. The login name comes from the email address. Pass the request headers for the limit per visitor. */
+export async function registerMember(input: RegisterInput, headers?: Headers): Promise<RegisterResult> {
+  const email = normalizeEmail(input.email);
+  const name = cleanText(input.displayName);
+  const emailProblem = emailError(email);
+  if (emailProblem) return { ok: false, error: emailProblem, field: "email" };
   const passwordProblem = passwordError(input.password);
-  if (passwordProblem) return { ok: false, error: passwordProblem, status: 400 };
+  if (passwordProblem) return { ok: false, error: passwordProblem, field: "password" };
+  if (name.length > NAME_LIMIT) return { ok: false, error: `Use at most ${NAME_LIMIT} characters for your name.`, field: "displayName" };
+  if (headers && !(await allowRegister(headers))) return { ok: false, error: "Too many new accounts from here. Wait an hour, then try again." };
 
-  const displayName = input.displayName?.trim() ?? "";
-  if (displayName.length > 80) return { ok: false, error: "Use a shorter display name.", status: 400 };
-  const explicit = input.username !== undefined;
-  if (explicit) {
-    const usernameProblem = usernameError(input.username ?? "");
-    if (usernameProblem) return { ok: false, error: usernameProblem, status: 400 };
-    const inserted = await insertMember({
-      email: input.email,
-      username: input.username ?? "",
-      password: input.password,
-      displayName,
-      plan: input.plan ?? null,
-    });
-    if (inserted.ok) return inserted;
-    return { ok: false, error: DUPLICATE, status: 409 };
+  const passwordHash = await hashPassword(input.password);
+  const base = usernameFromEmail(email);
+  for (let attempt = 0; attempt < 32; attempt += 1) {
+    try {
+      const memberId = await insertMember({ email, username: usernameWithSuffix(base, attempt), passwordHash, name: name || null });
+      return { ok: true, memberId };
+    } catch (error) {
+      const rule = brokenUniqueRule(error);
+      if (rule === null) throw error;
+      if (rule.includes("email")) return { ok: false, error: EMAIL_TAKEN, field: "email" };
+    }
   }
-
-  if (await emailTaken(input.email)) return { ok: false, error: DUPLICATE, status: 409 };
-  const supplied = input.usernameCandidates;
-  const base = usernameFromEmail(input.email);
-  const attempts = supplied && supplied.length > 0 ? supplied.length : 32;
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const username = supplied ? supplied[attempt] : usernameWithSuffix(base, attempt);
-    if (!username || usernameError(username)) continue;
-    const inserted = await insertMember({
-      email: input.email,
-      username,
-      password: input.password,
-      displayName,
-      plan: input.plan ?? null,
-    });
-    if (inserted.ok) return inserted;
-    if (inserted.kind === "email") return { ok: false, error: DUPLICATE, status: 409 };
-  }
-  return { ok: false, error: "The account could not be created. Try again.", status: 409 };
+  return { ok: false, error: "We couldn't make that account. Try again." };
 }
 
-export async function saveSelectedPlan(memberId: string, slug: string): Promise<void> {
-  const plan = planBySlug(slug);
-  if (!plan) return;
-  await db().update(users).set({ selectedPlanSlug: plan.slug }).where(eq(users.id, memberId));
+function insertMember(values: { email: string; username: string; passwordHash: string; name: string | null }): Promise<string> {
+  return db().transaction(async (tx) => {
+    const [row] = await tx.insert(users).values(values).returning({ id: users.id });
+    const memberId = row!.id;
+    await queueEmail(tx, { kind: "welcome", to: values.email, memberId, dedupeKey: `welcome:${memberId}`, data: { name: values.name ?? values.username }, at: now() });
+    return memberId;
+  });
 }

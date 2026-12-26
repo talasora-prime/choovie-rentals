@@ -1,42 +1,19 @@
-import { NextResponse } from "next/server";
-import { stripeNotConfiguredMessage } from "@/lib/account/stripe-billing";
-import { receiveAccountWebhook } from "@/lib/account/stripe-events";
-import { settlePriorityFromWebhook } from "@/lib/checkout/service";
+import type Stripe from "stripe";
+import { receiveStripeEvent, type StripeEvent } from "@/lib/account/stripe-events";
 import { stripe, stripeTestConfigured } from "@/lib/stripe";
 
+const refuse = (error: string, status: number) => Response.json({ error }, { status });
+
+/** Only Stripe can sign these. Test mode only: an event from live mode is refused even with a good signature. */
 export async function POST(request: Request) {
-  if (!stripeTestConfigured()) {
-    return NextResponse.json({ error: stripeNotConfiguredMessage() }, { status: 503 });
-  }
-  const secret = process.env.STRIPE_WEBHOOK_SECRET?.trim() ?? "";
-  if (!secret) {
-    return NextResponse.json(
-      { error: "The Stripe webhook secret is not configured. The external call did not run." },
-      { status: 503 },
-    );
-  }
-  const signature = request.headers.get("stripe-signature") ?? "";
-  const payload = await request.text();
+  const secret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+  if (!stripeTestConfigured() || !secret) return refuse("Stripe test payments are not connected.", 503);
+  let event: Stripe.Event;
   try {
-    const event = stripe().webhooks.constructEvent(payload, signature, secret);
-    // Cart settles PaymentIntents. Do not store those event ids, or a replay would skip settlement.
-    if (event.type.startsWith("payment_intent.")) {
-      if (event.type === "payment_intent.succeeded") {
-        const result = await settlePriorityFromWebhook(event.data.object.id);
-        if (!result.ok && (result.code === "payment_processing" || result.code === "payment_action_required")) {
-          return NextResponse.json({ error: result.error, code: result.code }, { status: 503 });
-        }
-        if (result.ok) return NextResponse.json({ updated: true, duplicate: false, code: "placed" });
-      }
-      return NextResponse.json({ updated: false, duplicate: false });
-    }
-    const result = await receiveAccountWebhook({
-      id: event.id,
-      type: event.type,
-      data: { object: event.data.object as unknown as Record<string, unknown> },
-    });
-    return NextResponse.json(result);
+    event = stripe().webhooks.constructEvent(await request.text(), request.headers.get("stripe-signature") ?? "", secret);
   } catch {
-    return NextResponse.json({ error: "The webhook signature was rejected." }, { status: 400 });
+    return refuse("The signature was not accepted.", 400);
   }
+  if (event.livemode) return refuse("Live payments are not accepted.", 400);
+  return Response.json({ result: await receiveStripeEvent(event as unknown as StripeEvent) });
 }

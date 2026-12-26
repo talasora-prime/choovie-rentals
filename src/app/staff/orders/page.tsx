@@ -78,6 +78,7 @@ function Note({ row, view }: { row: BoxRow; view: BoxListView }) {
       </span>
     );
   }
-  const returns = returnText(row.returns);
+  // An overdue box already says its day.
+  const returns = row.returns.pausesShipping && row.returns.dueDay ? `due ${dayText(row.returns.dueDay)}` : returnText(row.returns);
   return <><BoxStatus status={row.status} returns={row.returns} />{view === "out" || view === "overdue" ? <span className="st-dim st-wide"> {returns}</span> : null}</>;
 }

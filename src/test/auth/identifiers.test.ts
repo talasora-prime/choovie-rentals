@@ -9,9 +9,9 @@ describe("email format", () => {
   });
 
   it("rejects blank, malformed, and impossible domain labels", () => {
-    expect(emailError("  ")).toBe("Enter an email address.");
+    expect(emailError("  ")).toBe("Enter your email address.");
     for (const value of ["dhan", "dhan@", "@example.com", "dhan@@example.com", "dhan@example", "dhan@.example.com", "dhan@example..com", "dhan@-example.com", "a@b.c"]) {
-      expect(emailError(value)).toBe("Enter a valid email address.");
+      expect(emailError(value)).toBe("Enter an email address like name@example.com.");
     }
   });
 });
@@ -21,8 +21,8 @@ describe("login identifier", () => {
     expect(identifierError("ada")).toBeNull();
     expect(identifierError("Ada_1")).toBeNull();
     expect(identifierError("ada@example.com")).toBeNull();
-    expect(identifierError("ada@")).toBe("Enter a valid email address.");
-    expect(identifierError("ab")).toBe("Enter a valid username or email address.");
+    expect(identifierError("ada@")).toBe("Enter an email address like name@example.com.");
+    expect(identifierError("ab")).toBe("Enter an email address like name@example.com, or your username.");
   });
 });
 

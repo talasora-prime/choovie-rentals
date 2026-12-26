@@ -1,115 +1,69 @@
+import { randomUUID } from "node:crypto";
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CheckoutForm } from "@/components/cart/CheckoutForm";
-import { EmptyCart } from "@/components/cart/EmptyCart";
-import { resolveCartMemberId } from "@/lib/cart/member";
-import { getCart } from "@/lib/cart/service";
-import type { CartLine } from "@/lib/cart/types";
-import { getRentalStore, isTestRentalStore } from "@/lib/cart/store";
-import { resumePriorityCheckout } from "@/lib/checkout/service";
-import { parseLineQuery, selectMemberLines } from "@/lib/checkout/selection";
-import type { PostalAddress } from "@/lib/checkout/types";
+import { OrderSkeleton } from "@/components/cart/OrderSkeleton";
+import { ButtonLink, EmptyState, Notice } from "@/components/ui";
+import { listAddresses } from "@/lib/account/addresses";
+import { getSessionMember, type SessionMember } from "@/lib/account/member";
+import { readUnpaidMonth } from "@/lib/account/renewal";
+import { orderBeingBuilt, readCart } from "@/lib/cart/service";
+import { priorityCents } from "@/lib/checkout/service";
+import { gatewayName } from "@/lib/payments";
+import { listCards } from "@/lib/payments/cards";
+import { orderStatus } from "@/lib/queue/status";
+import { readRentalState } from "@/lib/rentals/state";
+import { pageMeta } from "@/lib/seo";
+import { placeOrderAction } from "./actions";
 
-export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Checkout" };
+export const metadata: Metadata = pageMeta({ title: "Checkout", path: "/checkout", personal: true });
 
-function draftFromSaved(
-  email: string,
-  saved: { fullName: string; line1: string; line2: string | null; city: string; region: string; postalCode: string; country: string; phone: string | null } | undefined,
-): PostalAddress | undefined {
-  if (!saved) return undefined;
-  return {
-    fullName: saved.fullName,
-    email,
-    line1: saved.line1,
-    line2: saved.line2 ?? "",
-    city: saved.city,
-    region: saved.region,
-    postalCode: saved.postalCode,
-    country: saved.country,
-    phone: saved.phone ?? "",
-  };
+export default async function Page() {
+  const member = await getSessionMember();
+  if (!member) redirect("/my-account?next=/checkout");
+  return <div className="ui-wrap"><Suspense fallback={<OrderSkeleton />}><Checkout member={member} /></Suspense></div>;
 }
 
-const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function CheckoutBlocked({ message }: { message: string }) {
-  return (
-    <section className="w-full px-4 py-10 sm:py-12 xl:px-28">
-      <h1 className="text-3xl font-bold sm:text-4xl">Checkout</h1>
-      <p role="alert" className="mt-6 max-w-xl text-sm">
-        {message}
-      </p>
-      <Link href="/cart" className="btn mt-6">
-        Return to cart
-      </Link>
-    </section>
-  );
-}
-
-export default async function CheckoutPage({
-  searchParams,
-}: {
-  searchParams?: Promise<{ order?: string | string[]; lines?: string | string[] }>;
-} = {}) {
-  const memberId = await resolveCartMemberId();
-  if (!memberId) redirect("/my-account?next=/checkout");
-  const store = getRentalStore();
-  const params = await searchParams;
-  const requested = params?.order;
-  const orderId = (Array.isArray(requested) ? requested[0] : requested)?.trim() ?? "";
-  const placedOrder = ORDER_ID.test(orderId) ? await store.findOrderById(memberId, orderId) : null;
-  const cart = await getCart(memberId, store);
-  const query = parseLineQuery(params?.lines);
-  const resume = placedOrder || isTestRentalStore() || query.status === "invalid"
-    ? null
-    : await resumePriorityCheckout(memberId, store, query.status === "ready" ? query.ids : undefined);
-  let blocked = "";
-  let lines: CartLine[] = [];
-  if (placedOrder) {
-    lines = placedOrder.lines;
-  } else if (resume) {
-    lines = resume.lines;
-  } else if (query.status === "invalid") {
-    blocked = query.error;
-  } else if (query.status === "ready") {
-    if (cart.lines.length === 0) blocked = "Choose discs that are still in your cart.";
-    else {
-      const selected = selectMemberLines(cart.lines, query.ids);
-      if (!selected.ok) blocked = selected.error;
-      else lines = selected.lines;
-    }
-  } else if (cart.count === 0) {
+async function Checkout({ member }: { member: SessionMember }) {
+  const [state, cart, unpaid, addresses, cards] = await Promise.all([
+    readRentalState(member.id), readCart(member.id), readUnpaidMonth(member.id), listAddresses(member.id), listCards(member.id),
+  ]);
+  const { canOrder, notice } = orderStatus(state, unpaid);
+  const order = orderBeingBuilt(state);
+  if (!canOrder && notice) {
     return (
-      <>
-        <h1 className="px-4 pt-10 text-3xl font-bold sm:text-4xl xl:px-28">Checkout</h1>
-        <EmptyCart />
-        <p className="px-6 pb-10"><a href="/cart" className="btn inline-flex">Back to cart</a></p>
-      </>
+      <div className="ck-stop">
+        <h1 className="ui-h1">Checkout</h1>
+        <Notice tone={notice.tone} title={notice.title} action={notice.action ? <ButtonLink look="primary" size="sm" href={notice.action.href}>{notice.action.label}</ButtonLink> : null}>{notice.text}</Notice>
+        <ButtonLink href="/movie-que">Open your queue</ButtonLink>
+      </div>
     );
-  } else {
-    blocked = "Choose which discs to check out. Checkout does not order every disc in your cart.";
   }
-  if (!placedOrder && !resume && lines.length === 0 && !blocked) redirect("/cart");
-  if (blocked) return <CheckoutBlocked message={blocked} />;
-  let saved: { kind: "billing" | "shipping"; fullName: string; line1: string; line2: string | null; city: string; region: string; postalCode: string; country: string; phone: string | null }[] = [];
-  let email = "";
-  if (!isTestRentalStore()) {
-    const { listAddresses } = await import("@/lib/account/addresses");
-    const { getSessionMember } = await import("@/lib/account/member");
-    const member = await getSessionMember();
-    email = member?.email ?? "";
-    saved = member ? await listAddresses(member.id) : [];
+  if (cart.length !== order.size) {
+    return (
+      <div className="ck-stop">
+        <h1 className="ui-h1">Checkout</h1>
+        <EmptyState title={cart.length === 0 ? "No discs in this order yet" : `Order ${order.slot}: ${cart.length} of ${order.size} discs`} action={<ButtonLink look="primary" href="/cart">Open your order</ButtonLink>}>
+          {cart.length > order.size ? `Order ${order.slot} is full at ${order.size} discs. Remove ${cart.length - order.size} to place it.` : `Order ${order.slot} needs ${order.size} discs. Add ${order.size - cart.length} more.`}
+        </EmptyState>
+      </div>
+    );
   }
+  const addressOf = (kind: "shipping" | "billing") => addresses.find((address) => address.kind === kind) ?? null;
+  const card = cards[0] ?? null;
   return (
     <CheckoutForm
-      lines={lines}
-      initialBilling={placedOrder?.billing ?? resume?.billing ?? draftFromSaved(email, saved.find((address) => address.kind === "billing"))}
-      initialDelivery={placedOrder?.delivery ?? resume?.delivery ?? draftFromSaved(email, saved.find((address) => address.kind === "shipping"))}
-      publishableKey={process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? ""}
-      resume={resume ? { clientSecret: resume.clientSecret, paymentIntentId: resume.paymentIntentId, idempotencyKey: resume.idempotencyKey } : null}
-      placedOrder={placedOrder}
+      orderKey={randomUUID()}
+      cart={cart}
+      order={order}
+      priorityCents={priorityCents(state)}
+      name={member.name ?? ""}
+      email={member.email}
+      shipping={addressOf("shipping")}
+      billing={addressOf("billing")}
+      payment={gatewayName() === "stripe" ? { card: card && { brand: card.brand, last4: card.last4 } } : null}
+      place={placeOrderAction}
     />
   );
 }

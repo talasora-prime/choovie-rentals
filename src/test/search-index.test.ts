@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { CatalogError, ensureTitlesIndexed, findTitles, planTitleFieldUpgrade, titlesCollection } from "../lib/search";
-import { movieHref, pageMovies, readMovieQuery, type MovieQuery } from "../components/catalog/browse";
 import type { Title } from "../lib/catalog";
 
 type Hit = {
@@ -99,6 +98,23 @@ function fakeClient(options: {
 
 beforeEach(() => {
   delete process.env.TYPESENSE_API_KEY;
+});
+
+describe("the first team's pages next to the new index", () => {
+  it("show their own list and never ask the new index", async () => {
+    const before = process.env.TYPESENSE_API_KEY;
+    process.env.TYPESENSE_API_KEY = "x";
+    try {
+      const { client, searches } = fakeClient({ documents: 586, fields: [{ name: "name" }, { name: "plain" }, { name: "popularity" }] });
+      const { items, total } = await findTitles("", undefined, 250, client as never, "movies", { orderby: "newest" });
+      expect(total).toBeGreaterThan(0);
+      expect(items.every((item) => item.kind === "movie")).toBe(true);
+      expect(searches).toEqual([]);
+    } finally {
+      if (before === undefined) delete process.env.TYPESENSE_API_KEY;
+      else process.env.TYPESENSE_API_KEY = before;
+    }
+  });
 });
 
 describe("ensureTitlesIndexed", () => {
@@ -431,27 +447,6 @@ describe("planTitleFieldUpgrade", () => {
     expect(planTitleFieldUpgrade([{ name: "comingSoon" }]).map((field) => field.name)).toEqual(["releaseDate", "releaseOrdinal"]);
   });
 });
-describe("movie filter URLs", () => {
-  const query: MovieQuery = { s: "mary", format: "4K UHD", genres: ["Drama"], genreSearch: "dra", ratings: ["PG-13"], sounds: ["Dolby Atmos"], boutiques: ["Criterion"], from: "1990", to: "2026", orderby: "release-year", page: 2, view: "list" };
-
-  it("builds and reloads combined filter, sort, and page parameters", () => {
-    const href = movieHref(query, {}, false);
-    expect(href).toBe("/product-type/movies?s=mary&format=4K+UHD&genre=Drama&genreSearch=dra&rating=PG-13&sound=Dolby+Atmos&boutique=Criterion&from=1990&to=2026&orderby=release-year&page=2&view=list");
-    const parsed = Object.fromEntries(new URL(href, "http://localhost").searchParams);
-    expect(readMovieQuery(parsed)).toEqual(query);
-  });
-
-  it("keeps filters when moving to page 2 and clamps the page", () => {
-    const titles = Array.from({ length: 30 }, (_, index) => ({ slug: `movie-${index}`, name: `Movie ${index}` }) as Title);
-    const page = pageMovies(titles, 2, 24);
-    expect(page.page).toBe(2);
-    expect(page.pages).toBe(2);
-    expect(page.items).toHaveLength(6);
-    expect(movieHref({ ...query, page: 1 }, { page: 2 }, false)).toContain("page=2");
-    expect(pageMovies(titles, 9, 24).page).toBe(2);
-  });
-});
-
 it("preserves indexed sound and boutique metadata for the existing movie filters", async () => {
   process.env.TYPESENSE_API_KEY = "test-key";
   const { client } = fakeClient({

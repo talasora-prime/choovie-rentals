@@ -1,50 +1,53 @@
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getSessionMember } from "@/lib/account/member";
-import { listMemberOrders } from "@/lib/account/orders";
-import { dollars } from "@/lib/plans";
-import { AccountIcon } from "../account-icon";
-import { accountMotionClass } from "../ui";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { BoxSection, PastBoxes } from "@/components/account/Boxes";
+import { nextStep } from "@/components/account/box-words";
+import { AccountSkeleton } from "@/components/account/Skeleton";
+import { accountMember } from "@/components/account/session";
+import { ButtonLink, EmptyState } from "@/components/ui";
+import { listDiscIssues } from "@/lib/account/box-requests";
+import { pastBoxes, readRentalState } from "@/lib/rentals/state";
+import { pageMeta } from "@/lib/seo";
+import { reportDamageAction, shipSingleAction } from "../actions";
 
-export default async function OrdersPage() {
-  const member = await getSessionMember();
-  if (!member) redirect("/my-account?next=/my-account/orders");
-  const orders = await listMemberOrders(member.id);
+export const metadata: Metadata = pageMeta({ title: "Orders and returns", path: "/my-account/orders", personal: true });
+
+const STEP = 12;
+const MOST = 600;
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ past?: string | string[] }> }) {
+  const member = await accountMember("/my-account/orders");
+  const asked = Number((await searchParams).past);
+  const past = Number.isInteger(asked) ? Math.min(MOST, Math.max(STEP, asked)) : STEP;
   return (
-    <section className="grid min-w-0 gap-5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold leading-6">Orders</h2>
-        <AccountIcon name="shopping-bag" className="size-5" />
-      </div>
-      {orders.length === 0 ? (
-        <>
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-[#302c42] bg-[#0d0a23] px-4 py-3">
-            <p className="flex min-w-0 flex-1 items-center gap-3 text-sm">
-              <AccountIcon name="bell" className="size-[18px] shrink-0" />
-              No order has been made yet.
-            </p>
-            <Link href="/product-type/movies" className="btn shrink-0">
-              Browse products
-            </Link>
-          </div>
-          <div className="grid gap-2">
-            <p className="text-base leading-[26px]">No orders have been made yet.</p>
-            <p className="text-sm leading-[23px] text-muted">Your order history will appear here after your first purchase.</p>
-          </div>
-          <Link href="/product-type/movies" className={`inline-flex h-11 items-center gap-2 rounded-sm text-sm font-medium text-gold hover:text-[#feba55] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce9143] ${accountMotionClass}`}>
-            Browse products
-            <AccountIcon name="arrow-right" />
-          </Link>
-        </>
-      ) : (
-        <ul className="grid gap-3">
-          {orders.map((order) => (
-            <li key={order.id} className="break-all rounded-lg border border-[#302c42] bg-[#0d0a23] px-4 py-3 text-sm">
-              {order.createdAt.slice(0, 10)} · Placed · not shipped · {dollars(order.totalCents)}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <>
+      <h1 className="acc-h1">Orders and returns</h1>
+      <Suspense fallback={<AccountSkeleton />}><Orders memberId={member.id} past={past} /></Suspense>
+    </>
+  );
+}
+
+async function Orders({ memberId, past }: { memberId: string; past: number }) {
+  const [state, finished, issues] = await Promise.all([readRentalState(memberId), pastBoxes(memberId, past + 1), listDiscIssues(memberId)]);
+  const reported = new Set(issues.map((issue) => issue.lineId));
+  const actions = { report: reportDamageAction, shipSingle: shipSingleAction };
+  if (state.live.length === 0 && finished.length === 0) {
+    const step = nextStep(state, 0);
+    return (
+      <EmptyState title="No orders yet" action={<ButtonLink href={state.subscription ? "/movie-que" : "/subscribe"} look="primary">{state.subscription ? "Open your queue" : "See plans"}</ButtonLink>}>
+        {state.subscription ? "Place order 1 from your queue. Every box you get shows up here, with its discs, dates and tracking." : step.words.text}
+      </EmptyState>
+    );
+  }
+  return (
+    <>
+      {state.live.length === 0 ? <p className="acc-lede">No box is out right now.</p> : state.live.map((box) => <BoxSection key={box.id} box={box} reported={reported} actions={actions} />)}
+      {finished.length > 0 ? (
+        <section className="acc-section">
+          <h2 className="ui-h2">Past boxes</h2>
+          <PastBoxes boxes={finished.slice(0, past)} moreHref={finished.length > past ? `/my-account/orders?past=${past + STEP * 2}` : null} />
+        </section>
+      ) : null}
+    </>
   );
 }
