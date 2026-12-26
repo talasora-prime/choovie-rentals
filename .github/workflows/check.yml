@@ -15,7 +15,7 @@ concurrency:
 env:
   NEXT_TELEMETRY_DISABLED: "1"
 
-# Five jobs side by side, so the slowest one is the waiting time.
+# Six jobs side by side, so the slowest one is the waiting time.
 jobs:
   types-and-ui:
     runs-on: ubuntu-latest
@@ -57,6 +57,27 @@ jobs:
       - run: npm run test:disposable
       - run: npm run test:catalog
       - run: npm run test:account
+
+  # The tests of an independent reviewer who tried to break stock, money, return rules and access.
+  review-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      auth-postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: auth_test, POSTGRES_PASSWORD: auth_test, POSTGRES_DB: choovie_auth_test }
+        ports: ["55431:5432"]
+        options: --health-cmd "pg_isready -U auth_test" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      DATABASE_URL: postgres://auth_test:auth_test@127.0.0.1:55431/choovie_auth_test
+      AUTH_SECRET: ci-only-auth-secret-not-a-deployment-key
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:review
 
   browser:
     runs-on: ubuntu-latest
