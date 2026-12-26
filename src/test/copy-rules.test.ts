@@ -13,6 +13,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ["$0.01", /\$0?\.01\b/],
   ["2-4 business days", /\b2\s?[-–]\s?4 business days/i],
   ["a count of titles", /\b(over|more than) [\d,]{3,} (titles|movies|discs)|\b\d,\d{3}\+? (titles|movies|discs)|\bthousands of\b/i],
+  ["an invented promise", /scratch-free|laser-inspected|fulfillment hub|instant disc swap/i],
   ["unlimited", /\bunlimited\b/i],
   ["sample wording", /not in this sample|sample (discs|synopsis|catalog entry)|\d+-title sample|for this sample/i],
 ];
@@ -47,7 +48,7 @@ const problems = (text: string) => FORBIDDEN.filter(([, pattern]) => pattern.tes
 describe("forbidden wording", () => {
   it.each([
     "No late fees. Shipped fast.", "There is no due date", "Keep discs as long as subscribed", "for as long as you wish", "an 11 × 8.5-inch bubble mailer",
-    "Why am I being charged $0.01?", "2–4 business days", "Over 3,000 titles", "rent thousands of Blu-ray movies", "return all rented movies within 30 days",
+    "Why am I being charged $0.01?", "2–4 business days", "Over 3,000 titles", "rent thousands of Blu-ray movies", "return all rented movies within 30 days", "All 4K discs are laser-inspected",
   ])("catches %s", (text) => expect(problems(text)).not.toEqual([]));
 
   it("leaves correct wording alone", () => {
