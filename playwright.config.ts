@@ -13,7 +13,8 @@ const phone = { viewport: { width: 390, height: 844 }, hasTouch: true };
 const desktop = { viewport: { width: 1440, height: 900 } };
 // The whole way of a member and of staff. It makes its own databases, so it never runs against an outside address.
 const journey = /(journey|live)\.spec\.ts/;
-const wholeWay = { testMatch: /journey\.spec\.ts/, dependencies: ["journey-shop"], timeout: 60_000 };
+// A whole journey takes 20 s here and a minute on GitHub's small machines. One step may still take 8 s at most.
+const wholeWay = { testMatch: /journey\.spec\.ts/, dependencies: ["journey-shop"], timeout: process.env.CI ? 180_000 : 60_000 };
 
 export default defineConfig({
   testDir: "e2e",
