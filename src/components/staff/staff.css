@@ -44,6 +44,7 @@
   .st-table .st-right { text-align: right; white-space: nowrap; }
   .st-table tbody tr:hover td { background: #ffffff08; }
   .st-code { font: 600 15px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: nowrap; }
+  @media (max-width: 480px) { .st-code { white-space: normal; overflow-wrap: anywhere; } }
 
   /* Filter tabs and pages */
   .st-tabs { display: flex; gap: 4px; margin: 0 0 14px; padding: 0; list-style: none; overflow-x: auto; border-bottom: 1px solid var(--color-line); }
@@ -59,6 +60,7 @@
   /* Status words */
   .st-status { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; white-space: nowrap; }
   .st-status::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--color-muted); }
+  .st-discs .st-status { white-space: normal; }
   .st-status-good::before { background: var(--color-good); }
   .st-status-warn { color: var(--color-warn); }
   .st-status-warn::before { background: var(--color-warn); border-radius: 1px; rotate: 45deg; }
@@ -93,7 +95,7 @@
   .st-facts dd { margin: 0; overflow-wrap: anywhere; }
 
   /* Paper: packing slips and code labels are black on white, on the screen too */
-  .st-paper { max-width: 760px; padding: 32px; background: #fff; color: #000; font-size: 15px; }
+  .st-paper { max-width: 760px; padding: clamp(16px, 4vw, 32px); overflow-wrap: anywhere; background: #fff; color: #000; font-size: 15px; }
   .st-paper h1, .st-paper h2 { color: #000; }
   .st-paper h1 { font: 740 40px/1 var(--ff-title), sans-serif; }
   .st-paper h2 { margin-top: 24px; font: 700 22px/1.1 var(--ff-title), sans-serif; }
@@ -124,7 +126,7 @@
   @media (max-width: 900px) {
     .st-app { display: block; }
     .st-side { position: static; height: auto; gap: 8px; padding: 10px 16px 0; border-right: 0; border-bottom: 1px solid var(--color-line); overflow: visible; }
-    .st-nav { display: flex; overflow-x: auto; margin-inline: -16px; padding-inline: 10px; }
+    .st-nav { display: flex; overflow-x: auto; margin-inline: -16px; padding-inline: 10px; scroll-padding-inline: 48px; }
     .st-nav a { white-space: nowrap; border-radius: 5px 5px 0 0; }
     .st-nav a:focus-visible { outline-offset: -3px; }
     .st-me { display: none; }
@@ -140,6 +142,17 @@
     .st-head:has(.ui-btn + .ui-btn) { grid-template-columns: minmax(0, 1fr); }
     .st-scan .st-row > .ui-btn { width: 100%; }
     .st-wide { display: none; }
+  }
+  .st-main:focus { outline: 0 !important; }
+  /* Forced colors take the backgrounds away and give every border the same color. */
+  @media (forced-colors: active) {
+    /* The logo is drawn for a dark ground, so it brings its own. */
+    .st-brand { forced-color-adjust: none; background: #020017; }
+    .st-tabs a { border-color: Canvas; }
+    .st-tabs a[aria-current="page"] { border-color: Highlight; }
+    .st-nav a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 3px; }
+    .st-panel, .st-scan-answer { outline: 1px solid CanvasText; }
+    .st-status::before { background: CanvasText; }
   }
   @media print {
     @page { margin: 12mm; }

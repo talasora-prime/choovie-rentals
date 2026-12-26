@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Plus } from "lucide-react";
+import { Check, Plus } from "@/components/ui/marks";
 import { useRouter } from "next/navigation";
 import { lazy, Suspense, useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -8,7 +8,7 @@ import { useToast } from "@/components/ui/Toast";
 import { FORMAT_LABEL, type DiscFormat, type DiscOption, type TitleCard } from "@/lib/catalog/types";
 import { parseCatalogQuery } from "@/lib/catalog/url";
 import { likedFormat, likeFormat, playerNote } from "./format-memory";
-import { addAfterLogin, useQueue } from "./QueueProvider";
+import { addAfterLogin, useQueue, type QueueAnswer } from "./QueueProvider";
 import "./add-to-queue.css";
 
 // Few people open it, so it is not part of every page with posters.
@@ -54,6 +54,11 @@ export function AddToQueue({ title, look = "icon", format, primary = false }: Pr
   const stock = (disc: DiscOption) => (!title.comingSoon && disc.available === 0 ? ". All copies are out right now" : "");
   const others = (disc: DiscOption) => title.discs.filter((other) => other !== disc && !queue.has(other.discId));
 
+  async function undo(change: Promise<QueueAnswer>, text: string) {
+    const result = await change;
+    toast(result.ok ? { text } : { text: result.error, tone: "bad" });
+  }
+
   async function add(disc: DiscOption) {
     setBusy(true);
     const result = await queue.add(disc.discId);
@@ -67,7 +72,7 @@ export function AddToQueue({ title, look = "icon", format, primary = false }: Pr
     toast({
       text: `${name} on ${FORMAT_LABEL[disc.format]} is in your queue${stock(disc)}${playerNote(disc.format)}`,
       choices: { label: "Change to", items: others(disc).map((other) => ({ label: FORMAT_LABEL[other.format], run: () => void swap(disc, other) })) },
-      action: { label: "Undo", run: () => void queue.remove(disc.discId) },
+      action: { label: "Undo", run: () => void undo(queue.remove(disc.discId), `${name} is out of your queue`) },
     });
   }
 
@@ -77,7 +82,7 @@ export function AddToQueue({ title, look = "icon", format, primary = false }: Pr
     const result = await queue.remove(disc.discId);
     setBusy(false);
     if (!result.ok) return toast({ text: result.error, tone: "bad" });
-    toast({ text: `${name} is out of your queue`, action: { label: "Undo", run: () => void queue.add(disc.discId, place) } });
+    toast({ text: `${name} is out of your queue`, action: { label: "Undo", run: () => void undo(queue.add(disc.discId, place), `${name} is back in your queue`) } });
   }
 
   /** The other format takes the same place in the queue, and is the one we use from now on. */
@@ -93,6 +98,7 @@ export function AddToQueue({ title, look = "icon", format, primary = false }: Pr
   }
 
   function press() {
+    if (busy) return;
     if (!inQueue) return void add(filteredDisc(discs) ?? bestDisc(discs, likedFormat())!);
     if (discs.length > 1) return setChoosing(true);
     void remove(queued[0]!);
@@ -102,7 +108,7 @@ export function AddToQueue({ title, look = "icon", format, primary = false }: Pr
   return (
     <>
       {look === "icon" ? (
-        <button type="button" className="q-add" data-queued={inQueue || undefined} aria-label={label} aria-busy={busy || undefined} disabled={busy} onClick={press}>
+        <button type="button" className="q-add" data-queued={inQueue || undefined} aria-label={label} aria-busy={busy || undefined} aria-disabled={busy || undefined} onClick={press}>
           {inQueue ? <Check aria-hidden="true" size={22} strokeWidth={2.6} /> : <Plus aria-hidden="true" size={24} strokeWidth={2.2} />}
         </button>
       ) : (

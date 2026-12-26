@@ -1,11 +1,12 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
+import { AddSeason } from "@/components/queue/AddSeason";
 import { AddToQueue, bestDisc } from "@/components/queue/AddToQueue";
 import { likeFormat, useLikedFormat } from "@/components/queue/format-memory";
 import { fullName } from "@/components/site/format";
 import { FormatMark } from "@/components/ui/FormatMark";
-import { Spine } from "@/components/ui/Shelf";
+import { Spine } from "@/components/ui/Spine";
 import { FORMAT_LABEL, type DiscFormat, type TitleCard } from "@/lib/catalog/types";
 
 type Choice = { title: TitleCard; format: DiscFormat; pick: (format: DiscFormat) => void };
@@ -26,6 +27,11 @@ export function ChosenSpine() {
 export function ChosenAdd() {
   const { title, format } = useChoice();
   return <AddToQueue title={title} look="button" format={format} primary />;
+}
+
+/** The whole season in the chosen format, for who doesn't want to go disc by disc. */
+export function ChosenSeason({ name, discs }: { name: string; discs: TitleCard[] }) {
+  return <AddSeason name={name} discs={discs} format={useChoice().format} />;
 }
 
 /** Sticky on a phone, so the action is always there with the format it is about. */

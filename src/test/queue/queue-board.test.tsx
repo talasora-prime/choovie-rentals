@@ -13,7 +13,7 @@ Element.prototype.animate ??= vi.fn();
 
 const push = vi.fn();
 const refresh = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => router }));
 const router = { push, refresh };
 
 const start = vi.fn(async (_ids: string[]) => ({ ok: true as boolean, error: "" }));
@@ -123,6 +123,7 @@ describe("the Movie Queue", () => {
     expect(order().at(-1)).toBe("Film 3");
     fireEvent.click(screen.getByRole("button", { name: "Move Film 3 to the top" }));
     expect(order()[0]).toBe("Film 3");
+    expect(screen.getByRole("button", { name: /^Move Film 3, number 1 of 8/ })).toHaveFocus();
     await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
   });
 
@@ -134,6 +135,20 @@ describe("the Movie Queue", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(order().slice(0, 3)).toEqual(["Film 1", "Film 2", "Film 3"]));
     expect(save).toHaveBeenLastCalledWith("add", "d2", 1);
+    expect(screen.getByRole("button", { name: /^Move Film 2, number 2 of 8/ })).toHaveFocus();
+    expect(screen.getByText("Film 2 is back in your queue, number 2.")).toBeTruthy();
+  });
+
+  it("never drops the focus: after the last disc it is on the empty queue, after the last free place on the order button", async () => {
+    const { unmount } = show(many(1));
+    screen.getByRole("button", { name: "Remove Film 1" }).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Film 1" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Your queue is empty" })).toHaveFocus());
+    unmount();
+    show(many(5), { shelf: [disc(20), disc(21)] });
+    screen.getByRole("button", { name: "Add Film 20 to your queue" }).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Add Film 20 to your queue" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Place order 1 with these 6" })).toHaveFocus());
   });
 
   it("puts the order back and says so when saving fails", async () => {

@@ -1,20 +1,9 @@
 import Link from "next/link";
 import type { DiscFormat, TitleCard } from "@/lib/catalog/types";
-import { formatTone } from "./FormatMark";
-import { FORMAT_MARK } from "@/lib/catalog/types";
 import { posterUrl } from "@/lib/media";
 import { Poster } from "./Poster";
 import { ShelfArrows } from "./ShelfArrows";
-
-/** The side of a disc case: format on top, title running down, in a colour taken from the poster. */
-export function Spine({ name, format, color }: { name: string; format: DiscFormat; color: string | null }) {
-  return (
-    <span className="ui-spine" style={{ backgroundColor: color ?? undefined }}>
-      <span className={`ui-spine-mark ui-mark-${formatTone[format]}`}>{FORMAT_MARK[format]}</span>{" "}
-      <span className="ui-spine-name">{name}</span>
-    </span>
-  );
-}
+import { Spine } from "./Spine";
 
 /** One disc case, spine and front. Used large on the title page. */
 export function DiscCase({ title, format, sizes, priority }: { title: Pick<TitleCard, "name" | "posterKey" | "posterColor">; format: DiscFormat; sizes: string; priority?: boolean }) {

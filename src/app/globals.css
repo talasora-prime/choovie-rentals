@@ -43,6 +43,16 @@
   --gutter: clamp(16px, 3.4vw, 56px);
 }
 
+/* For people who ask their computer for more contrast. */
+@media (prefers-contrast: more) {
+  :root {
+    --color-line: #8d87b8;
+    --color-edge: #c3bfe2;
+    --color-soft: #ffffff;
+    --color-muted: #dedcf0;
+  }
+}
+
 html {
   background: var(--color-night);
   color: #fff;

@@ -1,12 +1,10 @@
 import Link from "next/link";
 import type { TitleCard } from "@/lib/catalog/types";
 import { QueueSlot } from "@/components/site/QueueSlot";
-import { dayText, fullName, runtimeText, splitDiscLabel, stockNote } from "@/components/site/format";
+import { dayText, fullName, runtimeText, stockNote } from "@/components/site/format";
 import { FormatMark } from "@/components/ui/FormatMark";
 import { Poster } from "@/components/ui/Poster";
 import { PosterCard } from "@/components/ui/PosterCard";
-import { Spine } from "@/components/ui/Shelf";
-import { groupSeasons } from "./seasons";
 
 const GRID_SIZES = "(max-width: 480px) 45vw, (max-width: 899px) 24vw, 200px";
 
@@ -39,49 +37,6 @@ export function TitleList({ titles }: { titles: TitleCard[] }) {
         );
       })}
     </ul>
-  );
-}
-
-/** A season as the box set it is: one front, a spine for every disc, and the discs to pick below. */
-export function Seasons({ titles }: { titles: TitleCard[] }) {
-  return (
-    <ul className="cat-seasons">
-      {groupSeasons(titles).map(({ key, season, discs }, index) => (
-        <li key={key}><SeasonSet season={season} discs={discs} priority={index < 2} /></li>
-      ))}
-    </ul>
-  );
-}
-
-export function SeasonSet({ season, discs, priority }: { season: string; discs: TitleCard[]; priority?: boolean }) {
-  const first = discs[0]!;
-  return (
-    <article className="season">
-      <div className="season-set" aria-hidden="true">
-        <Poster posterKey={first.posterKey} color={first.posterColor} alt="" sizes="(max-width: 899px) 115px, 152px" priority={priority} />
-        {discs.slice(0, 6).map((disc) => <Spine key={disc.slug} name={splitDiscLabel(disc.discLabel).disc || disc.name} format={disc.discs[0]?.format ?? "Blu-Ray"} color={disc.posterColor} />)}
-      </div>
-      <div className="season-text">
-        <h2>{first.name}</h2>
-        <p>{[season, first.year].filter(Boolean).join(", ")}</p>
-        <ul>
-          {discs.map((disc) => {
-            const note = stockNote(disc);
-            return (
-              <li key={disc.slug}>
-                <Link href={`/product/${disc.slug}`} prefetch={false}>
-                  <span className="sr-only">{disc.name}, {season}, </span>
-                  <b>{splitDiscLabel(disc.discLabel).disc || "Disc"}</b>
-                  {disc.discs.map((option) => <FormatMark key={option.format} format={option.format} />)}
-                  {note ? <small>{note}</small> : null}
-                </Link>
-                <QueueSlot title={disc} />
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </article>
   );
 }
 

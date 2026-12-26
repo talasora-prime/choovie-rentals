@@ -1,9 +1,10 @@
 "use client";
 
-import { Check, Plus } from "lucide-react";
+import { Check, Plus } from "@/components/ui/marks";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { catchFocus } from "@/components/ui/focus";
 import { useToast } from "@/components/ui/Toast";
 import { FORMAT_LABEL, FORMATS, type DiscFormat, type TitleCard } from "@/lib/catalog/types";
 import { likedFormat, playerNote } from "./format-memory";
@@ -25,10 +26,18 @@ export function AddSeason({ name, discs, format }: { /** "Fallout, Season 2" */ 
   const toast = useToast();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  /** The button and the words that take its place: the focus goes from one to the other. */
+  const id = useId();
   const all = discs.filter((title) => title.discs.length > 0);
   const left = all.filter((title) => !title.discs.some((disc) => queue.has(disc.discId)));
   if (all.length < 2) return null;
-  if (left.length === 0) return <p className="q-season"><Check aria-hidden="true" size={20} />{all.length === 2 ? "Both" : `All ${all.length}`} discs are in your queue</p>;
+  if (left.length === 0) return <p id={id} className="q-season"><Check aria-hidden="true" size={20} />{all.length === 2 ? "Both" : `All ${all.length}`} discs are in your queue</p>;
+
+  async function undo(added: string[]) {
+    const result = await queue.removeAll(added);
+    catchFocus(`#${id}`);
+    toast(result.ok ? { text: `${name}: ${added.length} ${added.length === 1 ? "disc is" : "discs are"} out of your queue` } : { text: result.error, tone: "bad" });
+  }
 
   async function add() {
     const pick = seasonFormat(left, [format, likedFormat()]);
@@ -49,12 +58,13 @@ export function AddSeason({ name, discs, format }: { /** "Fallout, Season 2" */ 
       return router.push(`/my-account?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     }
     if (!result.ok) return toast({ text: result.error, tone: "bad" });
+    catchFocus(`#${id}`);
     const added = Array.isArray(result.added) ? result.added : [];
-    toast({ text: text + playerNote(pick), action: added.length > 0 ? { label: "Undo", run: () => void queue.removeAll(added) } : undefined });
+    toast({ text: text + playerNote(pick), action: added.length > 0 ? { label: "Undo", run: () => void undo(added) } : undefined });
   }
 
   return (
-    <Button busy={busy} onClick={() => void add()} icon={<Plus aria-hidden="true" size={20} />}>
+    <Button id={id} busy={busy} onClick={() => void add()} icon={<Plus aria-hidden="true" size={20} />}>
       {left.length < all.length ? `Add the other ${left.length === 1 ? "disc" : count(left.length)}` : all.length === 2 ? "Add both discs" : `Add all ${all.length} discs`}
       <span className="sr-only">: {name}</span>
     </Button>

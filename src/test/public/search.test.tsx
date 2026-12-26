@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const push = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push }) }));
 import SearchOverlay from "@/components/search/SearchOverlay";
 import { card } from "./card";
 
@@ -31,6 +31,15 @@ it("finds while typing and opens the chosen title with the keyboard", async () =
   fireEvent.keyDown(box, { key: "Enter" });
   expect(push).toHaveBeenCalledWith("/product/aliens");
   expect(onClose).toHaveBeenCalled();
+});
+
+it("suggests a season as one, with its number of discs", async () => {
+  const show = { kind: "show", name: "Fallout", year: 2025 } as const;
+  vi.stubGlobal("fetch", vi.fn(async () => answer([{ ...card({ ...show, slug: "fallout-s2-d1", discLabel: "Season 2, disc 1" }), seasonDiscs: 3 }, { ...card({ ...show, slug: "one-d1", name: "Chernobyl", discLabel: "Season 1, disc 1" }), seasonDiscs: 1 }])));
+  render(<SearchOverlay onClose={onClose} />);
+  type("fall");
+  expect(await screen.findByRole("option", { name: /Fallout/ })).toHaveTextContent(/^Fallout, Season 22025, Show, 3 discs/);
+  expect(screen.getByRole("option", { name: /Chernobyl/ })).toHaveTextContent(/^Chernobyl, Season 1, disc 12025, Show/);
 });
 
 it("goes to all results with Enter, and from the last row", async () => {

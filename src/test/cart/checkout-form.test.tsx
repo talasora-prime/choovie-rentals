@@ -7,7 +7,7 @@ import type { CheckoutInput, CheckoutResult } from "@/lib/checkout/service";
 import type { DiscView } from "@/lib/queue/disc-view";
 
 const { router, card, bank } = vi.hoisted(() => ({ router: { replace: vi.fn() }, card: { token: vi.fn() }, bank: { confirm: vi.fn() } }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => router }));
 vi.mock("@/components/commerce/CardFields", () => ({
   CardFields: ({ ref }: { ref: Ref<unknown> }) => {
     useImperativeHandle(ref, () => ({ token: card.token }));
@@ -64,7 +64,7 @@ describe("checkout", () => {
     fireEvent.change(screen.getByLabelText("Note for this order (optional)"), { target: { value: "Ring twice" } });
     submit();
     expect(await screen.findByText("Enter the city.")).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByLabelText("City"));
+    await waitFor(() => expect(screen.getByLabelText("City")).toHaveFocus());
     expect((screen.getByLabelText("Note for this order (optional)") as HTMLTextAreaElement).value).toBe("Ring twice");
     expect(router.replace).not.toHaveBeenCalled();
   });
@@ -77,6 +77,16 @@ describe("checkout", () => {
     submit();
     await waitFor(() => expect(place).toHaveBeenCalled());
     expect(place.mock.calls[0]![0].billing).toMatchObject({ city: "Madison" });
+  });
+
+  it("says the total when it changes, and goes to the message when no field is wrong", async () => {
+    place.mockResolvedValue({ ok: false, error: "Your cart changed.", code: "cart_changed" });
+    show();
+    fireEvent.click(screen.getByRole("radio", { name: /Priority/ }));
+    expect(screen.getByRole("status")).toHaveTextContent("$4.99 today");
+    fireEvent.click(screen.getByRole("radio", { name: /Ground/ }));
+    submit();
+    await waitFor(() => expect(screen.getByText("Your cart changed.").closest(".ck-problem")).toHaveFocus());
   });
 
   it("charges Priority Mail to the saved card, and says so first", () => {

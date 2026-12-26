@@ -1,4 +1,4 @@
-import { groupSeasons } from "@/components/catalog/seasons";
+import { groupSeasons } from "@/components/catalog/group-seasons";
 import { listTitles, shelf } from "@/lib/catalog/queries";
 import type { TitleCard } from "@/lib/catalog/types";
 import { parseCatalogQuery } from "@/lib/catalog/url";

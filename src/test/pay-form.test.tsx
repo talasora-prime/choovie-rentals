@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PayForm } from "@/components/plans/PayForm";
 
 const { router, card, nextAction } = vi.hoisted(() => ({ router: { replace: vi.fn(), refresh: vi.fn() }, card: { save: vi.fn(), token: vi.fn() }, nextAction: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => router }));
 vi.mock("@/lib/payments/card-actions", () => ({ readStripeKeyAction: async () => "pk_test_notarealkey" }));
 vi.mock("@stripe/stripe-js", () => ({ loadStripe: async () => ({ handleNextAction: nextAction }) }));
 vi.mock("@/components/commerce/CardFields", () => ({

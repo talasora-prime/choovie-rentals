@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Dialog, useToast, type ButtonLook } from "@/components/ui";
+import { Button, catchFocus, Dialog, useToast, type ButtonLook } from "@/components/ui";
 import { FormMessage, SubmitButton } from "./fields";
 import type { FormAction } from "./form-state";
 import { useForm } from "./useForm";
@@ -29,7 +29,7 @@ export function ActionDialog({ label, look, size, title, children, before, close
   const [open, setOpen] = useState(false);
   const done = useRef(false);
   // The change often takes its own button away. The focus then goes to the page's heading, where the new state is.
-  useEffect(() => () => { if (done.current) requestAnimationFrame(focusHeading); }, []);
+  useEffect(() => () => { if (done.current) catchFocus(); }, []);
   return (
     <>
       <Button look={look} size={size} onClick={() => setOpen(true)}>{label}</Button>
@@ -39,13 +39,6 @@ export function ActionDialog({ label, look, size, title, children, before, close
       </Dialog>
     </>
   );
-}
-
-function focusHeading() {
-  const heading = document.querySelector<HTMLElement>(".acc h1");
-  if (!heading || document.activeElement !== document.body) return;
-  heading.tabIndex = -1;
-  heading.focus();
 }
 
 /** Lives only while the dialog is open, so an old error is gone the next time. */

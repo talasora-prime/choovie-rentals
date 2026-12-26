@@ -1,9 +1,10 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { Button, type ButtonLook } from "@/components/ui/Button";
 import type { FormAnswer } from "@/lib/staff/form";
 import { AnswerLinkText } from "./AnswerLink";
+import { useLastWord } from "./useLastWord";
 
 type Action = (state: FormAnswer, form: FormData) => Promise<FormAnswer>;
 
@@ -15,7 +16,11 @@ export function ActionForm({ action, values = {}, button, look = "secondary", si
   action: Action; values?: Record<string, string>; button: string; look?: ButtonLook; size?: "md" | "sm"; row?: boolean; confirm?: string;
   /** Empty the fields after a success. */ clear?: boolean; children?: ReactNode;
 }) {
-  const [answer, run, busy] = useActionState(action, null);
+  const [posted, post] = useActionState(action, null);
+  const [sent, setSent] = useState<FormAnswer>(null);
+  const [busy, start] = useTransition();
+  const answer = sent ?? posted;
+  const lastWord = useLastWord();
   const [asking, setAsking] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const shown = useRef(answer);
@@ -25,17 +30,28 @@ export function ActionForm({ action, values = {}, button, look = "secondary", si
     setAsking(false);
     if (answer?.ok && clear) form.current?.reset();
   }, [answer, clear]);
+  // The question and its buttons are gone: back to the button that asked it.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current && !asking && document.activeElement === document.body) form.current?.querySelector<HTMLElement>('button[type="submit"]')?.focus();
+    asked.current = asking;
+  }, [asking]);
   return (
     <form
       ref={form}
       className="st-stack"
-      action={run}
+      action={post}
       onSubmit={(event) => {
         // Sent by hand, because a form action empties the fields also when the answer is no.
         event.preventDefault();
+        if (busy) return;
         if (confirm && !asking) return setAsking(true);
         const data = new FormData(event.currentTarget);
-        startTransition(() => run(data));
+        start(async () => {
+          const next = await action(answer, data);
+          lastWord(next);
+          start(() => setSent(next));
+        });
       }}
     >
       {Object.entries(values).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}

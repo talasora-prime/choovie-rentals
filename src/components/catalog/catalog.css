@@ -63,6 +63,10 @@
   .season-text li b { margin-right: 7px; font-weight: 560; }
   .season-text li small { flex-basis: 100%; font-size: 15px; line-height: 1.2; color: var(--color-warn); }
   .season-text .q-add:not([data-queued]) { background: var(--color-raised); }
+  /* As high as the button it replaces, so nothing below moves. */
+  .season-text > .q-season { min-height: 46px; margin: 6px 0 0; line-height: 1.3; }
+  .season-text > .ui-btn { width: 100%; min-height: 46px; margin-top: 6px; background: var(--color-raised); border-color: transparent; }
+  @media (hover: hover) { .season-text > .ui-btn:hover { border-color: var(--color-muted); } }
   @media (hover: hover) { .season-text li a:hover b { text-decoration: underline; text-underline-offset: 4px; } }
 
   .cat-month + .cat-month { margin-top: 56px; }
