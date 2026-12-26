@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { JsonLd } from "@/components/JsonLd";
 import { dayText, discDate, fullName, runtimeText, splitDiscLabel } from "@/components/site/format";
-import { groupSeasons } from "@/components/catalog/seasons";
+import { groupSeasons } from "@/components/catalog/group-seasons";
 import { COMING_SOON, MOVIES, SHOWS } from "@/components/site/nav";
 import { ChosenAdd, ChosenBar, ChosenSeason, ChosenSpine, FormatChoice, FormatPicker } from "@/components/title/FormatChoice";
 import { AllDiscs, TitleFacts } from "@/components/title/TitleFacts";

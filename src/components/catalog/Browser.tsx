@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
-import { Button } from "@/components/ui/Button";
-import { Dialog } from "@/components/ui/Dialog";
+import { lazy, Suspense, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { plural } from "@/components/site/format";
 import type { CatalogFacets, CatalogQuery, CatalogSort } from "@/lib/catalog/types";
 import { Filters } from "./Filters";
 import { chipsOf, clearAll, hrefOf, SORT_LABEL, sortsFor, type View } from "./state";
+
+// Only a phone opens it, and most visits don't.
+const loadSheet = () => import("./FilterSheet");
+const FilterSheet = lazy(loadSheet);
 
 type Props = { path: string; title: string; noun: string; query: CatalogQuery; view: View; total: number; facets: CatalogFacets; children: ReactNode };
 
@@ -20,7 +22,7 @@ export function Browser({ path, title, noun, query: shown, view, total, facets, 
   const router = useRouter();
   const [busy, start] = useTransition();
   const [query, choose] = useOptimistic(shown);
-  const [sheet, setSheet] = useState(false);
+  const [sheet, setSheet] = useState<"open" | "closed" | null>(null);
   const chipList = useRef<HTMLUListElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const chips = chipsOf(query);
@@ -52,7 +54,7 @@ export function Browser({ path, title, noun, query: shown, view, total, facets, 
       </div>
 
       <div className="cat-bar">
-        <a href="#filters" data-stay className="ui-btn ui-btn-secondary ui-btn-sm cat-open" aria-haspopup="dialog" onClick={(event) => { event.preventDefault(); setSheet(true); }}>
+        <a href="#filters" data-stay className="ui-btn ui-btn-secondary ui-btn-sm cat-open" aria-haspopup="dialog" onPointerDown={loadSheet} onFocus={loadSheet} onClick={(event) => { event.preventDefault(); setSheet("open"); }}>
           Filters{chips.length ? <b>{chips.length}</b> : null}
         </a>
         <label className="cat-sort">
@@ -93,18 +95,11 @@ export function Browser({ path, title, noun, query: shown, view, total, facets, 
         <div className="cat-results" aria-busy={busy || undefined}>{children}</div>
       </div>
 
-      <Dialog
-        open={sheet}
-        onClose={() => setSheet(false)}
-        look="sheet"
-        title="Filters"
-        footer={<>
-          <Button look="primary" className="flex-1" onClick={() => setSheet(false)}>{total ? `Show ${count}` : "No titles match"}</Button>
-          {chips.length ? <Button look="quiet" onClick={() => go(clearAll(query))}>Clear all</Button> : null}
-        </>}
-      >
-        {filters}
-      </Dialog>
+      {sheet ? (
+        <Suspense fallback={null}>
+          <FilterSheet open={sheet === "open"} onClose={() => setSheet("closed")} show={total ? `Show ${count}` : "No titles match"} onClear={chips.length ? () => go(clearAll(query)) : undefined}>{filters}</FilterSheet>
+        </Suspense>
+      ) : null}
     </div>
   );
 }

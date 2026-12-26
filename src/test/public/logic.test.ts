@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { pageNumbers } from "@/components/catalog/Pages";
-import { groupSeasons } from "@/components/catalog/seasons";
+import { groupSeasons } from "@/components/catalog/group-seasons";
 import { chipsOf, clearAll, hrefOf, sortsFor, toggle, valuesOf } from "@/components/catalog/state";
 import { discDate, runtimeText, stockNote } from "@/components/site/format";
 import { reviewsLink, youtubeId } from "@/components/title/trailer";

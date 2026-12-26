@@ -252,13 +252,13 @@ async function memberQueue(page: Page, ids: string[] = []) {
 test("a title page adds the whole season in the chosen format, and one Undo takes it out", async ({ page }) => {
   const queue = await memberQueue(page);
   await page.goto("/product/fallout-s2-d2");
-  await page.getByRole("radio", { name: /Blu-ray/ }).check();
+  await page.locator(".title-formats label").filter({ hasText: "Blu-ray" }).click();
   const all = page.getByRole("button", { name: /^Add all 3 discs/ });
   await all.click();
   await expect(page.locator(".ui-toast")).toContainText("Fallout, Season 2: 3 discs on Blu-ray are in your queue");
   await expect(page.getByText("All 3 discs are in your queue", { exact: true })).toBeVisible();
   expect(queue.ids).toHaveLength(3);
-  await expectAccessible(page);
+  await expectAccessible(page, ".title-text");
   await expectNoSidewaysScroll(page);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(all).toBeVisible();
