@@ -11,6 +11,7 @@ import { resumeTypesense, typesense } from "../../src/lib/catalog/typesense";
 import type { DiscFormat } from "../../src/lib/catalog/types";
 import { parseCatalogQuery, type RawSearchParams } from "../../src/lib/catalog/url";
 import { finishDatabase, migrateLoginDatabase } from "../auth/db";
+import { leaveSearchServer, noSearchServer, TEST_COLLECTION, useSearchServer } from "../support/search";
 import { emptyShop } from "../support/shop";
 
 // Real films, small on purpose. `copies` is per format.
@@ -27,8 +28,6 @@ const FILMS: Film[] = [
   { slug: "hidden", name: "Hidden Interstellar", hidden: true, on: { DVD: { copies: 1 } } },
   { slug: "no-poster", name: "Interstellar Without Poster", posterKey: null, on: { DVD: { copies: 1 } } },
 ];
-const live = Boolean(process.env.TYPESENSE_API_KEY);
-const saved = { ...process.env };
 
 const list = (section: "movies" | "shows" | "coming-soon" | "all", params: RawSearchParams = {}) => listTitles(parseCatalogQuery(section, params));
 const slugs = async (...args: Parameters<typeof list>) => (await list(...args)).items.map((item) => item.slug);
@@ -136,6 +135,7 @@ describe("lists from Postgres", () => {
 
 describe("without Typesense", () => {
   const warnings: string[] = [];
+  const saved = { TYPESENSE_API_KEY: process.env.TYPESENSE_API_KEY, TYPESENSE_HOST: process.env.TYPESENSE_HOST, TYPESENSE_PORT: process.env.TYPESENSE_PORT };
   before(() => {
     mock.method(console, "warn", (line: string) => void warnings.push(line));
     Object.assign(process.env, { TYPESENSE_API_KEY: "x", TYPESENSE_HOST: "127.0.0.1", TYPESENSE_PORT: "9" });
@@ -143,9 +143,9 @@ describe("without Typesense", () => {
   beforeEach(() => void (warnings.length = 0));
   after(() => {
     mock.restoreAll();
-    for (const name of ["TYPESENSE_API_KEY", "TYPESENSE_HOST", "TYPESENSE_PORT"]) {
-      if (saved[name] === undefined) delete process.env[name];
-      else process.env[name] = saved[name];
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
   });
   test("Postgres finds names, people and labels, and one line goes to the log", async () => {
@@ -172,19 +172,9 @@ describe("without Typesense", () => {
   });
 });
 
-describe("with Typesense", { skip: live ? false : "TYPESENSE_API_KEY is not set" }, () => {
-  const alias = `titles_test_${process.pid}`;
-  before(async () => {
-    process.env.TYPESENSE_COLLECTION = alias;
-    resumeTypesense();
-    await rebuildSearchIndex();
-  });
-  after(async () => {
-    const { collection_name } = (await (await typesense(`/aliases/${alias}`)).json()) as { collection_name: string };
-    await typesense(`/aliases/${alias}`, { method: "DELETE" });
-    await typesense(`/collections/${collection_name}`, { method: "DELETE" }, 10_000);
-    process.env.TYPESENSE_COLLECTION = saved.TYPESENSE_COLLECTION;
-  });
+describe("with Typesense", { skip: noSearchServer }, () => {
+  before(useSearchServer);
+  after(leaveSearchServer);
 
   test("typos, beginnings, people and other spellings", async () => {
     const cases = { intersteler: "interstellar", "christofer nolan": "inception", "jamie lee curtis": "halloween", hallow: "halloween", walle: "wall-e", "wall e": "wall-e", "wall-e": "wall-e", seven: "se7en", "kurt russel": "the-thing", "fallout season 2": "fallout-s2-d1", "THE THING": "the-thing" };
@@ -209,6 +199,6 @@ describe("with Typesense", { skip: live ? false : "TYPESENSE_API_KEY is not set"
     assert.equal(count, 9);
     assert.equal(await first("halloween"), "halloween");
     const all = (await (await typesense("/collections", {}, 5000)).json()) as { name: string }[];
-    assert.deepEqual(all.map((item) => item.name).filter((name) => name.startsWith(`${alias}_`)), [collection]);
+    assert.deepEqual(all.map((item) => item.name).filter((name) => name.startsWith(`${TEST_COLLECTION}_`)), [collection]);
   });
 });

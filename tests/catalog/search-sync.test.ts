@@ -5,25 +5,24 @@ import { eq } from "drizzle-orm";
 import { db } from "../../src/db";
 import { titles, users } from "../../src/db/schema";
 import { listTitles, searchTitles } from "../../src/lib/catalog/queries";
-import { rebuildSearchIndex, repairSearchIndex, titleChanged } from "../../src/lib/catalog/search-index";
-import { matchingSlugs, resumeTypesense, typesense } from "../../src/lib/catalog/typesense";
+import { repairSearchIndex, titleChanged } from "../../src/lib/catalog/search-index";
+import { matchingSlugs, resumeTypesense } from "../../src/lib/catalog/typesense";
 import { parseCatalogQuery } from "../../src/lib/catalog/url";
 import { runEmails } from "../../src/lib/rentals/jobs";
 import { updateTitle, type TitleFacts } from "../../src/lib/staff/stock";
 import { setTitleHidden } from "../../src/lib/staff/titles";
 import { finishDatabase, migrateLoginDatabase } from "../auth/db";
+import { dropTestIndex, leaveSearchServer, noSearchServer, useSearchServer } from "../support/search";
 import { emptyShop } from "../support/shop";
 
-const live = Boolean(process.env.TYPESENSE_API_KEY);
-const saved = { collection: process.env.TYPESENSE_COLLECTION, port: process.env.TYPESENSE_PORT };
-const restore = (name: string, value: string | undefined) => (value === undefined ? delete process.env[name] : (process.env[name] = value));
-const alias = `titles_sync_${process.pid}`;
+const port = process.env.TYPESENSE_PORT;
 const STAFF = "sync-staff@example.com";
 
 /** Port 9 answers nobody. */
 const serverAway = () => { process.env.TYPESENSE_PORT = "9"; };
 const serverBack = () => {
-  restore("TYPESENSE_PORT", saved.port);
+  if (port === undefined) delete process.env.TYPESENSE_PORT;
+  else process.env.TYPESENSE_PORT = port;
   resumeTypesense();
 };
 /** Straight from the index, so Postgres cannot help. */
@@ -32,13 +31,6 @@ const inIndex = async (words: string) => {
   const found = await matchingSlugs(words);
   assert.ok(found, "the search server answers");
   return found;
-};
-const dropIndex = async () => {
-  const answer = await typesense(`/aliases/${alias}`, {}, 5000);
-  if (!answer.ok) return;
-  const { collection_name } = (await answer.json()) as { collection_name: string };
-  await typesense(`/aliases/${alias}`, { method: "DELETE" }, 5000);
-  await typesense(`/collections/${collection_name}`, { method: "DELETE" }, 10_000);
 };
 
 let staff: { id: string };
@@ -50,11 +42,8 @@ async function edit(slug: string, over: Partial<TitleFacts>) {
   assert.ok((await updateTitle(staff, row.id, facts, row.updatedAt.toISOString())).ok);
 }
 
-describe("the search index follows staff", { skip: live ? false : "TYPESENSE_API_KEY is not set" }, () => {
-  before(async () => {
-    process.env.TYPESENSE_COLLECTION = alias;
-    await migrateLoginDatabase();
-  });
+describe("the search index follows staff", { skip: noSearchServer }, () => {
+  before(() => migrateLoginDatabase());
   beforeEach(async () => {
     await emptyShop();
     await db().delete(users).where(eq(users.email, STAFF));
@@ -62,15 +51,14 @@ describe("the search index follows staff", { skip: live ? false : "TYPESENSE_API
     const film = (slug: string, name: string, over: Partial<typeof titles.$inferInsert> = {}) => ({ slug, name, sortName: name.toLowerCase(), posterKey: `${slug}-00000000`, genres: ["Horror"], director: "John Carpenter", year: 1982, ...over });
     await db().insert(titles).values([film("the-thing", "The Thing"), film("halloween", "Halloween", { year: 1978, hidden: true }), film("alien", "Alien", { director: "Ridley Scott", year: 1979 })]);
     serverBack();
-    await rebuildSearchIndex();
+    await useSearchServer();
   });
   afterEach(() => {
     mock.restoreAll();
     serverBack();
   });
   after(async () => {
-    await dropIndex();
-    restore("TYPESENSE_COLLECTION", saved.collection);
+    await leaveSearchServer();
     await emptyShop();
     await db().delete(users).where(eq(users.email, STAFF));
     await finishDatabase();
@@ -118,7 +106,7 @@ describe("the search index follows staff", { skip: live ? false : "TYPESENSE_API
   });
 
   test("a lost index is built again", async () => {
-    await dropIndex();
+    await dropTestIndex();
     mock.method(console, "warn", () => {});
     await titleChanged((await read("alien")).id);
     assert.equal(await repairSearchIndex(), 2);
