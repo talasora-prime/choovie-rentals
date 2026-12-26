@@ -65,9 +65,8 @@ export const stripeCards: CardGateway = {
   },
 
   async read(reference) {
-    const answer = answerOf(await stripe().paymentIntents.retrieve(reference, { expand: ["latest_charge"] }));
-    // Waiting for the bank is not an answer about the money. A new try starts the confirmation again.
-    return answer.state === "confirm" ? { state: "unpaid" } : answer;
+    // "confirm" is not an answer about the money: a new try starts the confirmation again, and only a cancelled payment can't be paid any more.
+    return answerOf(await stripe().paymentIntents.retrieve(reference, { expand: ["latest_charge"] }));
   },
 
   async pay(reference, charge, { present, token, reader }) {

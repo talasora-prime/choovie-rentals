@@ -34,13 +34,14 @@ export function stripeStandIn() {
       if (!intents.has(id)) intents.set(id, { id, key: charge.idempotencyKey, memberId: charge.memberId, cents: charge.amountCents, details: { ...charge.details }, state: "unpaid", refunded: false });
       return id;
     },
-    async read(id) { wire(); const seen = answer(intents.get(id)!); return seen.state === "confirm" ? { state: "unpaid" } : seen; },
+    async read(id) { wire(); return answer(intents.get(id)!); },
     async pay(id, _charge, { token }) {
       wire();
       const one = intents.get(id)!;
       if (token && (one.state === "unpaid" || one.state === "confirm")) one.token = token;
       if (stand.during) await stand.during(one);
       if (one.state === "paid" || one.state === "cancelled") return answer(one);
+      if (stand.mode === "declined") one.state = "unpaid";
       if (stand.mode === "declined") return { state: "declined", error: "Your card was declined." };
       one.state = stand.mode === "confirm" ? "confirm" : "paid";
       if (stand.mode === "answer lost") throw new Error("socket hang up");

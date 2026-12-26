@@ -29,7 +29,7 @@ beforeEach(async () => {
 after(finishDatabase);
 
 const member = (id: string) => ({ id, email: "ada@example.com" });
-const input = (discIds: string[], more: Partial<CheckoutInput> = {}): CheckoutInput => ({ key: randomUUID(), discIds, service: "ground", shipping: ADDRESS, billing: null, notes: "", termsAccepted: true, ...more });
+const input = (discIds: string[], more: Partial<CheckoutInput> = {}): CheckoutInput => ({ key: randomUUID(), discIds, service: "ground", shownCents: 499, shipping: ADDRESS, billing: null, notes: "", termsAccepted: true, ...more });
 
 async function subscriber(name = "ada", plan = "cinematic-gold") {
   const id = await addMember(name);

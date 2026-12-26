@@ -21,6 +21,8 @@ export type CheckoutInput = {
   /** The discs the member saw on the page. */
   discIds: string[];
   service: string;
+  /** What the page said it costs today. Never more than this is charged. */
+  shownCents: number;
   shipping: unknown;
   /** Null when it is the same as the delivery address. */
   billing: unknown;
@@ -63,7 +65,7 @@ export async function placeOrder(member: Pick<SessionMember, "id" | "email">, in
       billing: { ...snapshot(billing, member.email), ...(cleanText(input.notes) ? { orderNotes: cleanText(input.notes) } : {}) },
       delivery: snapshot(shipping, member.email),
     });
-    if (order.shippingCents !== expectedCents) throw new CartChanged("The price of Priority Mail for this box just changed. Check it and place the order again.");
+    if (order.shippingCents !== expectedCents) throw new CartChanged(PRICE_CHANGED);
     await saveAddress(member.id, shipping, tx);
     await saveAddress(member.id, { ...billing, kind: "billing" }, tx);
     return order.orderId;
@@ -71,6 +73,7 @@ export async function placeOrder(member: Pick<SessionMember, "id" | "email">, in
 
   try {
     const cents = service === "priority" ? priorityCents(await readRentalState(member.id)) : 0;
+    if (cents > 0 && !(input.shownCents >= cents)) throw new CartChanged(PRICE_CHANGED);
     if (cents === 0) return { ok: true, orderId: await db().transaction((tx) => place(tx, 0)) };
     const token = input.cardToken ?? null;
     const refused = token === null ? null : await refuseTypedCard(member.id, token);
@@ -96,6 +99,7 @@ export async function placeOrder(member: Pick<SessionMember, "id" | "email">, in
 }
 
 class CartChanged extends Error {}
+const PRICE_CHANGED = "The price of Priority Mail for this box just changed. Check it and place the order again.";
 
 /** The cart may have changed in another tab. The member gets what they saw, or a question. */
 async function checkCart(tx: Tx, memberId: string, seen: string[]): Promise<void> {
