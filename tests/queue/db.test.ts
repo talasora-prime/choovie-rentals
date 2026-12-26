@@ -1,104 +1,61 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
-import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
-import { db } from "../../src/db";
-import * as schema from "../../src/db/schema";
-import { discs, queueItems, titles, users } from "../../src/db/schema";
-import { QueueError } from "../../src/lib/queue/order";
-import { addDisc, listQueue, moveDiscToTop, removeDisc, setQueueOrder } from "../../src/lib/queue/queue";
-import { emptyAccountTables, finishDatabase, migrateLoginDatabase } from "../auth/db";
-import { requireDisposableTarget } from "../disposable-target";
+import { addToQueue, moveInQueue, QUEUE_LIMIT, queuedIds, QueueError, readQueue, removeFromQueue } from "../../src/lib/queue/queue";
+import { finishDatabase, migrateLoginDatabase } from "../auth/db";
+import { addDisc, addDiscs, addMember, emptyShop } from "../support/shop";
 
-before(async () => {
-  await migrateLoginDatabase();
+before(() => migrateLoginDatabase());
+beforeEach(emptyShop);
+after(finishDatabase);
+
+const refused = (code: string) => (error: unknown) => error instanceof QueueError && error.code === code;
+
+test("a queue is saved per member, in order", async () => {
+  const ada = await addMember("ada");
+  const bey = await addMember("bey");
+  const [first, second, third] = await addDiscs(3);
+  await addToQueue(ada, first!);
+  await addToQueue(ada, second!);
+  assert.equal((await addToQueue(ada, first!)).added, false);
+  await addToQueue(ada, third!);
+  assert.deepEqual(await queuedIds(ada), [first, second, third]);
+  assert.deepEqual(await moveInQueue(ada, third!, 0), [third, first, second]);
+  assert.deepEqual(await moveInQueue(ada, third!, 1), [first, third, second]);
+  assert.deepEqual(await removeFromQueue(ada, first!), [third, second]);
+  assert.deepEqual((await addToQueue(ada, first!, 1)).ids, [third, first, second]);
+  assert.deepEqual(await queuedIds(ada), [third, first, second]);
+  assert.deepEqual(await queuedIds(bey), []);
+  await assert.rejects(() => removeFromQueue(bey, first!), refused("not_in_queue"));
 });
 
-beforeEach(async () => {
-  await emptyAccountTables();
-  await db().delete(discs);
-  await db().delete(titles);
+test("a wish list holds 100 discs and says so at 101", async () => {
+  const ada = await addMember();
+  const ids = await addDiscs(QUEUE_LIMIT + 1, { copies: 0 });
+  for (const id of ids.slice(0, QUEUE_LIMIT)) await addToQueue(ada, id);
+  await assert.rejects(() => addToQueue(ada, ids[QUEUE_LIMIT]!), refused("queue_full"));
+  assert.equal((await queuedIds(ada)).length, 100);
 });
 
-after(async () => {
-  await finishDatabase();
+test("adds at the same moment keep every disc once", async () => {
+  const ada = await addMember();
+  const [left, right, same] = await addDiscs(3);
+  await Promise.all([addToQueue(ada, left!), addToQueue(ada, right!)]);
+  assert.deepEqual(new Set(await queuedIds(ada)), new Set([left, right]));
+  const twice = await Promise.all([addToQueue(ada, same!), addToQueue(ada, same!)]);
+  assert.deepEqual(twice.map((result) => result.added).sort(), [false, true]);
+  assert.equal((await queuedIds(ada)).length, 3);
 });
 
-async function member(username: string) {
-  const [row] = await db()
-    .insert(users)
-    .values({ email: `${username}@example.com`, username, passwordHash: "not-a-login-secret" })
-    .returning({ id: users.id });
-  assert.ok(row);
-  return row.id;
-}
-
-async function disc(slug: string, format: "4K UHD" | "Blu-Ray" | "DVD") {
-  const [title] = await db()
-    .insert(titles)
-    .values({ slug, name: slug, kind: "movie" })
-    .returning({ id: titles.id });
-  assert.ok(title);
-  const [row] = await db().insert(discs).values({ titleId: title.id, format }).returning({ id: discs.id });
-  assert.ok(row);
-  return row.id;
-}
-
-function otherConnection() {
-  const url = requireDisposableTarget(process.env.DATABASE_URL);
-  const sql = postgres(url, { max: 1 });
-  return { sql, database: drizzle(sql, { schema }) };
-}
-
-test("a queue is saved per member and rewritten into positions 1..N", async () => {
-  const ada = await member("ada-queue");
-  const bey = await member("bey-queue");
-  const first = await disc("queue-made", "4K UHD");
-  const second = await disc("queue-harbor", "Blu-Ray");
-  const third = await disc("queue-paper", "DVD");
-  await addDisc(db(), ada, first, { maxTitles: 12 });
-  await addDisc(db(), ada, second, { maxTitles: 12 });
-  await addDisc(db(), ada, first, { maxTitles: 12 });
-  let saved = await listQueue(db(), ada);
-  assert.deepEqual(saved.map((item) => item.discId), [first, second]);
-  saved = await moveDiscToTop(db(), ada, second);
-  assert.deepEqual(saved.map((item) => item.position), [1, 2]);
-  assert.equal(saved[0]?.discId, second);
-  saved = await setQueueOrder(db(), ada, [first, second]);
-  assert.deepEqual(saved.map((item) => item.discId), [first, second]);
-  await assert.rejects(() => setQueueOrder(db(), ada, [third, second]), (error: unknown) => error instanceof QueueError && error.code === "mismatch");
-  assert.deepEqual((await listQueue(db(), ada)).map((item) => item.discId), [first, second]);
-  saved = await removeDisc(db(), ada, first);
-  assert.deepEqual(saved.map((item) => ({ discId: item.discId, position: item.position })), [{ discId: second, position: 1 }]);
-  assert.deepEqual(await listQueue(db(), bey), []);
-  await assert.rejects(() => addDisc(db(), ada, third, { maxTitles: 1 }), (error: unknown) => error instanceof QueueError && error.code === "limit");
-  assert.equal((await listQueue(db(), ada)).length, 1);
-});
-
-test("concurrent adds on separate connections keep both discs", async () => {
-  const ada = await member("ada-race");
-  const left = await disc("queue-left", "DVD");
-  const right = await disc("queue-right", "Blu-Ray");
-  const same = await disc("queue-same", "4K UHD");
-  const first = otherConnection();
-  const second = otherConnection();
-  try {
-    await Promise.all([
-      addDisc(first.database, ada, left, { maxTitles: 12 }),
-      addDisc(second.database, ada, right, { maxTitles: 12 }),
-    ]);
-    const saved = await listQueue(db(), ada);
-    assert.deepEqual(saved.map((item) => item.position), [1, 2]);
-    assert.deepEqual(new Set(saved.map((item) => item.discId)), new Set([left, right]));
-    await Promise.all([
-      addDisc(first.database, ada, same, { maxTitles: 12 }),
-      addDisc(second.database, ada, same, { maxTitles: 12 }),
-    ]);
-    const rows = await db().select({ discId: queueItems.discId }).from(queueItems).where(eq(queueItems.userId, ada));
-    assert.equal(rows.filter((row) => row.discId === same).length, 1);
-  } finally {
-    await first.sql.end({ timeout: 1 });
-    await second.sql.end({ timeout: 1 });
-  }
+test("the queue says what is on the shelf, out, not released or gone", async () => {
+  const ada = await addMember();
+  const ready = await addDisc({ name: "Made" });
+  const out = await addDisc({ name: "Out", copies: 0 });
+  const soon = await addDisc({ name: "Soon", comingSoon: true, releaseDate: new Date("2027-03-03T00:00:00Z") });
+  const tv = await addDisc({ name: "Fallout", kind: "show", seasonNumber: 2, discNumber: 1 });
+  for (const id of [ready, out, soon, tv]) await addToQueue(ada, id);
+  const queue = await readQueue(ada);
+  assert.deepEqual(queue.map((disc) => disc.state), ["ready", "out", "soon", "ready"]);
+  assert.equal(queue[2]!.releaseDay, "2027-03-03");
+  assert.equal(queue[3]!.discLabel, "Season 2, disc 1");
+  await assert.rejects(async () => addToQueue(ada, await addDisc({ name: "Hidden", hidden: true })), refused("unknown_disc"));
 });

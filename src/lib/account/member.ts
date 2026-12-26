@@ -12,8 +12,17 @@ export type SessionMember = {
   selectedPlanSlug: string | null;
 };
 
+let testMember: string | null | undefined;
+
+/** Tests only: act as this member, or as a visitor with null. undefined goes back to the real session. */
+export function setSessionMemberForTests(memberId: string | null | undefined): void {
+  if (process.env.NODE_ENV === "production") throw new Error("The session cannot be set in production.");
+  testMember = memberId;
+}
+
 /** The signed-in member from the Auth.js session, re-read from the database. */
 export const getSessionMember = cache(async (): Promise<SessionMember | null> => {
+  if (testMember !== undefined) return testMember ? readMember(testMember) : null;
   let session: { user?: { id?: string } } | null = null;
   try {
     session = await auth();
@@ -23,7 +32,10 @@ export const getSessionMember = cache(async (): Promise<SessionMember | null> =>
     throw error;
   }
   const id = session?.user?.id;
-  if (!id) return null;
+  return id ? readMember(id) : null;
+});
+
+async function readMember(id: string): Promise<SessionMember | null> {
   const [row] = await db()
     .select({
       id: users.id,
@@ -36,7 +48,7 @@ export const getSessionMember = cache(async (): Promise<SessionMember | null> =>
     .where(eq(users.id, id))
     .limit(1);
   return row ?? null;
-});
+}
 
 export async function requireMember(): Promise<SessionMember> {
   const member = await getSessionMember();

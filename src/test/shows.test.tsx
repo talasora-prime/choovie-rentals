@@ -5,7 +5,6 @@ import TitleDetail from "@/app/product/[slug]/page";
 import MoviesPage from "@/app/product-type/movies/page";
 import ShowsPage from "@/app/product-type/tv-shows/page";
 import ShowsLoading from "@/app/product-type/tv-shows/loading";
-import { queueableSampleFormat } from "@/lib/queue/queue";
 import { findTitles } from "@/lib/search";
 import { expandShowGenres, parseShowsQuery } from "@/lib/shows";
 
@@ -148,13 +147,5 @@ describe("kind=show search", () => {
     render(await MoviesPage({ searchParams: Promise.resolve({ s: "northline" }) }));
     expect(screen.getByRole("heading", { name: /Northline - Season 2 - Disc 1/ })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /Mutiny/ })).not.toBeInTheDocument();
-  });
-
-  it("lets a show disc join the queue and refuses a catalog-only format", () => {
-    expect(queueableSampleFormat("northline-s2-d1", "Blu-Ray")).toBe(true);
-    expect(queueableSampleFormat("northline-s2-d1", "4K UHD")).toBe(true);
-    expect(queueableSampleFormat("glass-orchard-s1-d2-bonus", "SD on Blu-Ray")).toBe(false);
-    expect(queueableSampleFormat("glass-orchard-s1-d2-bonus", "Blu-Ray")).toBe(false);
-    expect(queueableSampleFormat("not-a-title", "DVD")).toBe(false);
   });
 });

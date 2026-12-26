@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { QueueProvider } from "@/components/queue/QueueProvider";
+import { ToastProvider } from "@/components/ui/Toast";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { readHeaderAccountLink, getSessionMember } from "@/lib/account/member";
@@ -36,9 +38,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${text.variable} ${title.variable}`}>
       <body className="flex min-h-dvh flex-col">
-        <SiteHeader accountLabel={link.label} signedIn={link.signedIn} cartCount={cartCount} />
-        <main className="min-w-0 flex-1">{children}</main>
-        <SiteFooter />
+        <ToastProvider>
+          <QueueProvider>
+            <SiteHeader accountLabel={link.label} signedIn={link.signedIn} cartCount={cartCount} />
+            <main className="min-w-0 flex-1">{children}</main>
+            <SiteFooter />
+          </QueueProvider>
+        </ToastProvider>
       </body>
     </html>
   );
