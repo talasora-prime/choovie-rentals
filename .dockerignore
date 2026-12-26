@@ -15,3 +15,6 @@ Dockerfile
 .dockerignore
 compose*.yaml
 README.md
+# Source pictures for npm run posters. No image needs them.
+data/posters
+data/backdrops

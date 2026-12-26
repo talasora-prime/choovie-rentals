@@ -6,7 +6,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../../src/db";
-import { discCopies, discs, discountCodes, plans, titles } from "../../src/db/schema";
+import { auditLog, discCopies, discs, discountCodes, plans, titles } from "../../src/db/schema";
 import { requireDisposableTarget } from "../disposable-target";
 import { finishDatabase, migrateLoginDatabase } from "../auth/db";
 import { emptyShop } from "../support/shop";
@@ -22,9 +22,8 @@ const seed = () =>
     const env = { ...process.env, CATALOG_DIR: folder, DATABASE_URL: requireDisposableTarget(process.env.DATABASE_URL) };
     execFile(process.execPath, ["--import", "tsx", "scripts/import-catalog.ts"], { env }, (error, _out, stderr) => (error ? reject(new Error(stderr)) : resolve()));
   });
-/** Everything except the time of the last change. */
 const rows = async () => ({
-  titles: (await db().select().from(titles).orderBy(titles.slug)).map(({ updatedAt: _, ...row }) => row),
+  titles: await db().select().from(titles).orderBy(titles.slug),
   discs: await db().select().from(discs).orderBy(discs.id),
   copies: await db().select().from(discCopies).orderBy(discCopies.id),
   plans: await db().select().from(plans).orderBy(plans.slug),
@@ -76,4 +75,22 @@ test("new facts, formats and copies in the file are added", async () => {
   assert.deepEqual(stock.map((row) => [row.format, row.copies]), [["4K UHD", 4], ["Blu-Ray", 1], ["DVD", 1]]);
   for (const copy of before.copies) assert.deepEqual(now.copies.find((row) => row.id === copy.id), copy, "present copies are untouched");
   assert.equal(now.copies.length, before.copies.length + 2 + 1 + 6, "a film that came out gets its copies");
+});
+
+test("facts and copies that staff changed stay, the other news arrives", async () => {
+  const [thing] = await db().select().from(titles).where(eq(titles.slug, "the-thing"));
+  await db().update(titles).set({ name: "The Thing (staff)", rating: null }).where(eq(titles.id, thing!.id));
+  await db().insert(auditLog).values({ action: "title.edited", entity: "title", entityId: thing!.id, data: { title: "The Thing (staff)", changed: ["name", "rating"] } });
+  const [dvd] = await db().select().from(discs).where(eq(discs.format, "DVD"));
+  const copies = await db().$count(discCopies, eq(discCopies.discId, dvd!.id));
+  try {
+    await write("titles.json", [{ ...film, name: "The Thing 2", director: "J. Carpenter", formats: [{ format: "DVD", features: ["Stereo"], copies: 9, replacementCents: 1 }] }]);
+    await seed();
+    const [now] = await db().select().from(titles).where(eq(titles.slug, "the-thing"));
+    assert.deepEqual([now!.name, now!.rating, now!.director], ["The Thing (staff)", null, "J. Carpenter"]);
+    assert.deepEqual((await db().select().from(discs).where(eq(discs.id, dvd!.id)))[0], dvd, "a confirmed disc keeps its facts");
+    assert.equal(await db().$count(discCopies, eq(discCopies.discId, dvd!.id)), copies, "and its copies");
+  } finally {
+    await db().delete(auditLog).where(eq(auditLog.entityId, thing!.id));
+  }
 });

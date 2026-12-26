@@ -73,7 +73,7 @@ export function QueueLink({ known }: { known: number }) {
   const count = queue.ready ? queue.count : known;
   return (
     <Link href={QUEUE} prefetch={false} className="site-tool site-queue" aria-label={count ? `Movie Queue, ${count} ${count === 1 ? "disc" : "discs"}` : "Movie Queue"}>
-      <QueueIcon /><span>Movie Queue</span>{count ? <b className="site-count">{count}</b> : null}
+      <QueueIcon /><span>Movie Queue</span>{" "}{count ? <b className="site-count">{count}</b> : null}
     </Link>
   );
 }
