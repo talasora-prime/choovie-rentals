@@ -5,7 +5,7 @@ import { passwordResetOutbox, passwordResetTokens, users } from "@/db/schema";
 import { now } from "@/lib/clock";
 import { queueEmail } from "@/lib/outbox";
 import { passwordError } from "./identifiers";
-import { allowResetFor, allowResetRequest } from "./limits";
+import { allowResetFor, allowResetRequest, rememberHome } from "./limits";
 import { hashPassword } from "./password";
 import { findUserByIdentifier } from "./users";
 
@@ -64,21 +64,28 @@ export async function resetLinkWorks(token: string): Promise<boolean> {
   return Boolean(row && !row.usedAt && row.expiresAt > now());
 }
 
-/** Set the new password, once per link, and log out every device. */
-export async function completePasswordReset(token: string, newPassword: string): Promise<{ ok: true } | { ok: false; field?: "password"; error: string }> {
+/** Set the new password, once per link, and log out every device. With the request headers, this place may log in right after. */
+export async function completePasswordReset(token: string, newPassword: string, headers?: Headers): Promise<{ ok: true } | { ok: false; field?: "password"; error: string }> {
   const problem = passwordError(newPassword);
   if (problem) return { ok: false, field: "password", error: problem };
   if (!(await resetLinkWorks(token))) return { ok: false, error: RESET_LINK_DEAD };
   const passwordHash = await hashPassword(newPassword);
   const at = now();
-  return db().transaction(async (tx) => {
+  const member = await db().transaction(async (tx) => {
     const [used] = await tx
       .update(passwordResetTokens)
       .set({ usedAt: at })
       .where(and(eq(passwordResetTokens.tokenHash, hashToken(token)), isNull(passwordResetTokens.usedAt)))
       .returning({ userId: passwordResetTokens.userId });
-    if (!used) return { ok: false, error: RESET_LINK_DEAD };
-    await tx.update(users).set({ passwordHash, sessionVersion: sql`${users.sessionVersion} + 1` }).where(eq(users.id, used.userId));
-    return { ok: true };
+    if (!used) return null;
+    const [row] = await tx
+      .update(users)
+      .set({ passwordHash, sessionVersion: sql`${users.sessionVersion} + 1` })
+      .where(eq(users.id, used.userId))
+      .returning({ email: users.email, username: users.username });
+    return row!;
   });
+  if (!member) return { ok: false, error: RESET_LINK_DEAD };
+  if (headers) await rememberHome(member, headers);
+  return { ok: true };
 }
