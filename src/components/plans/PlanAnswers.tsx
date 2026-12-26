@@ -2,10 +2,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { PRIORITY_SHIPPING_CENTS } from "@/lib/checkout/types";
 import { faqById } from "@/lib/faq";
-import { dollars, plans } from "@/lib/plans";
+import { dollars, planBySlug, plans } from "@/lib/plans";
 import { LABEL_FEE_CENTS, LABEL_FEE_DAY, PURCHASE_DAY, REMINDER_DAY, RETURN_DAY } from "@/lib/rentals/rules";
 
 const sizes = [...new Set(plans.map((plan) => plan.atATime))].join(" or ");
+
+const masterpiece = planBySlug("masterpiece")!;
+const infinite = planBySlug("infinite")!;
 
 /** One month, start to end. */
 export function MonthSteps() {
@@ -14,7 +17,7 @@ export function MonthSteps() {
       <h2 id="month" className="ui-h2">How a month works</h2>
       <ol className="pl-steps">
         <li><h3>Place two orders</h3><p>Pick {sizes} discs for each, straight from your Movie Queue.</p></li>
-        <li><h3>We ship the box</h3><p>It leaves when both orders are in. USPS takes 2-5 business days.</p></li>
+        <li><h3>We ship the box</h3><p>It leaves when both orders are in. USPS takes <span className="whitespace-nowrap">2-5</span> business days.</p></li>
         <li><h3>Watch, then mail it back</h3><p>Same box, return label inside, any blue USPS mailbox.</p></li>
         <li><h3>Your next box opens</h3><p>When your returned discs are checked in and your new month&apos;s orders are available.</p></li>
       </ol>
@@ -49,12 +52,12 @@ export function ReturnLabel() {
   );
 }
 
-function Answer({ question, id, children }: { question: string; id: string; children: ReactNode }) {
+function Answer({ question, id, children }: { question: string; id?: string; children: ReactNode }) {
   return (
     <div>
       <h3 className="ui-h3">{question}</h3>
       <p>{children}</p>
-      <Link href={`/faq#${faqById(id).id}`}>Full answer<span className="sr-only">: {question}</span></Link>
+      {id ? <Link href={`/faq#${faqById(id).id}`}>Full answer<span className="sr-only">: {question}</span></Link> : null}
     </div>
   );
 }
@@ -65,6 +68,9 @@ export function PlanAnswers() {
     <section className="pl-section" aria-labelledby="answers">
       <h2 id="answers" className="ui-h2">Before you choose</h2>
       <div className="pl-answers">
+        <Answer question="Which plan fits me?">{masterpiece.name}, if you watch a movie or two a night. {infinite.name}, if you watch whole TV series.</Answer>
+        <Answer question="How do TV shows count?">Each disc counts as one. A season is usually 3-6 discs, and you add them one by one.</Answer>
+        <Answer question="When do I pay?">When you sign up, then once a month from that date.</Answer>
         <Answer id="how-do-i-cancel-or-change-my-plan" question="Can I cancel?">Yes, in My Account. Your plan runs until the end of the month you paid for. We don&apos;t refund the rest of it.</Answer>
         <Answer id="how-do-i-cancel-or-change-my-plan" question="Can I change or pause my plan?">Yes. When you change, you pay the full price of the new plan and a new month starts. When you pause, you keep your queue.</Answer>
         <Answer id="when-will-my-order-ship" question="When does my box ship?">Monday to Friday, usually within 1-2 business days after your second order is in.</Answer>

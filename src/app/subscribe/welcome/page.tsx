@@ -4,6 +4,7 @@ import { longDate } from "@/components/plans/words";
 import { listPayments } from "@/lib/account/records";
 import { shelf } from "@/lib/catalog/queries";
 import { dollars } from "@/lib/plans";
+import { readQueue } from "@/lib/queue/queue";
 import { pageMeta } from "@/lib/seo";
 import { readVisitor } from "../read";
 import "@/components/plans/plans.css";
@@ -15,7 +16,7 @@ export const metadata = pageMeta({ title: "Your plan is active", path: "/subscri
 export default async function WelcomePage() {
   const { member, live } = await readVisitor();
   if (!member || !live) redirect("/subscribe");
-  const [payments, titles] = await Promise.all([listPayments(member.id), shelf({ section: "movies", sort: "popular", limit: 18 })]);
+  const [payments, queue, titles] = await Promise.all([listPayments(member.id), readQueue(member.id), shelf({ section: "movies", sort: "popular", limit: 18 })]);
   const paid = payments.find((payment) => payment.purpose === "subscription" && payment.status === "succeeded");
   return (
     <div className="ui-wrap pl-page wl-page">
@@ -29,7 +30,7 @@ export default async function WelcomePage() {
           </p>
         </div>
       </div>
-      <FillOrder titles={titles} size={live.plan.atATime} />
+      <FillOrder titles={titles} queue={queue} size={live.plan.atATime} />
     </div>
   );
 }

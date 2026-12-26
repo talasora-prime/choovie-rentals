@@ -47,6 +47,7 @@
   .su-compare td:nth-child(2) { color: var(--color-soft); }
   .su-compare td:nth-child(3) { font-weight: 640; }
   .su-facts { display: grid; gap: 10px; max-width: 60ch; margin: 0; padding-left: 20px; list-style: disc; color: var(--color-soft); }
+  .su-facts:has(> :only-child) { padding-left: 0; list-style: none; }
   .su-facts strong { color: #fff; }
 
   @media (min-width: 960px) {

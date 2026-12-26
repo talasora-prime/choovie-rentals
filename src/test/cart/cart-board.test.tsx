@@ -53,11 +53,24 @@ describe("the cart", () => {
     await waitFor(() => expect(actions.putBackAction).toHaveBeenCalledWith("d2"));
   });
 
-  it("stops a disc that just went out of stock and names the way out", () => {
-    show([...many(5), { ...many(6)[5]!, state: "out" }]);
+  it("stops a disc that just went out of stock and moves it back in one step", async () => {
+    const { container } = show([...many(5), { ...many(6)[5]!, state: "out" }]);
     expect(screen.getByText("Just went out of stock. Swap it for another disc.")).toBeTruthy();
-    expect(screen.getByText(/1 disc can't ship now. Move it back to your queue./)).toBeTruthy();
+    expect(screen.getByText("1 disc can't ship now")).toBeTruthy();
     expect(checkout()).toBeNull();
+    expect(container.querySelectorAll(".ui-btn-primary")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Move it back to queue" }));
+    expect(await screen.findByText("Film 6 moved back to your queue")).toBeTruthy();
+    expect(actions.moveBackAction.mock.calls).toEqual([["d6"]]);
+  });
+
+  it("moves every disc that can't ship, and stops at the first refusal", async () => {
+    show([...many(4), ...many(6).slice(4).map((disc) => ({ ...disc, state: "out" as const }))]);
+    actions.moveBackAction.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, error: "Not saved." });
+    fireEvent.click(screen.getByRole("button", { name: "Move them back to queue" }));
+    expect(await screen.findByText("Not saved.")).toBeTruthy();
+    expect(actions.moveBackAction.mock.calls).toEqual([["d5"], ["d6"]]);
+    expect(router.refresh).toHaveBeenCalled();
   });
 
   it("offers no checkout while the member has to wait", () => {
