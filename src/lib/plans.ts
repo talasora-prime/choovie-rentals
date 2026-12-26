@@ -1,16 +1,16 @@
-// The three monthly plans, as listed on choovierentals.com/subscribe on 19 October 2026.
-// Shipping is included both ways. The Stripe price for each plan comes from the environment.
+// The three monthly plans of docs/WORKFLOW.md. Shipping is included both ways. Stripe prices are looked up or created
+// from these numbers (src/lib/payments/stripe-prices.ts), so this file is the only place that knows a price.
 
 export type Plan = {
   slug: "cinematic-gold" | "masterpiece" | "infinite";
   name: string;
   priceCents: number;
+  /** With the code 20OFF, for the first month. */
   firstMonthCents: number;
   discsPerMonth: number;
   atATime: number;
   ordersPerMonth: number;
   popular?: boolean;
-  stripePriceEnv: string;
 };
 
 export const plans: Plan[] = [
@@ -22,7 +22,6 @@ export const plans: Plan[] = [
     discsPerMonth: 12,
     atATime: 6,
     ordersPerMonth: 2,
-    stripePriceEnv: "STRIPE_PRICE_CINEMATIC_GOLD",
   },
   {
     slug: "masterpiece",
@@ -33,7 +32,6 @@ export const plans: Plan[] = [
     atATime: 8,
     ordersPerMonth: 2,
     popular: true,
-    stripePriceEnv: "STRIPE_PRICE_MASTERPIECE",
   },
   {
     slug: "infinite",
@@ -43,7 +41,6 @@ export const plans: Plan[] = [
     discsPerMonth: 32,
     atATime: 8,
     ordersPerMonth: 4,
-    stripePriceEnv: "STRIPE_PRICE_INFINITE",
   },
 ];
 
