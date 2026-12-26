@@ -136,6 +136,7 @@ export function ShowSets({ sets }: { sets: Home["sets"] }) {
 /** Dates first: a list, not another row of posters. */
 export function ComingSoonList({ titles }: { titles: TitleCard[] }) {
   if (!titles.length) return null;
+  const dated = titles.some((title) => title.releaseDate);
   return (
     <section className="ui-wrap home-soon" aria-labelledby="soon">
       <div>
@@ -143,10 +144,10 @@ export function ComingSoonList({ titles }: { titles: TitleCard[] }) {
         <p className="home-lede">Add a disc to your queue before it is out.</p>
         <Link href={COMING_SOON} prefetch={false} className="home-more">All coming soon</Link>
       </div>
-      <ul>
+      <ul data-dated={dated}>
         {titles.map((title) => (
           <li key={title.slug}>
-            {title.releaseDate ? <time dateTime={title.releaseDate}>{dayText(title.releaseDate, true)}</time> : <span className="home-nodate">Date to follow</span>}
+            {!dated ? null : title.releaseDate ? <time dateTime={title.releaseDate}>{dayText(title.releaseDate, true)}</time> : <span className="home-nodate">Date to follow</span>}
             <Poster posterKey={title.posterKey} color={title.posterColor} alt="" sizes="60px" />
             <div>
               <h3><Link href={`/product/${title.slug}`} prefetch={false}>{title.name}</Link></h3>

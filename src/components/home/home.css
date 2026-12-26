@@ -65,6 +65,7 @@
   .home-soon { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 28px clamp(36px, 6vw, 110px); }
   .home-soon .home-lede { margin-block: 14px 8px; }
   .home-soon li { position: relative; display: grid; grid-template-columns: 132px 54px minmax(0, 1fr) auto; gap: 20px; align-items: center; padding-block: 12px; border-top: 1px solid var(--color-line); }
+  .home-soon ul[data-dated="false"] li { grid-template-columns: 54px minmax(0, 1fr) auto; }
   .home-soon li:last-child { border-bottom: 1px solid var(--color-line); }
   .home-soon time { font: 720 40px/1 var(--ff-title), sans-serif; white-space: nowrap; }
   .home-nodate { color: var(--color-muted); }
@@ -129,5 +130,6 @@
     .home-soon li > div { grid-column: 2; grid-row: 2; align-self: start; }
     .home-soon li > button { grid-column: 3; grid-row: 1 / 3; }
     .home-soon h3 { font-size: 22px; }
+    .home-soon ul[data-dated="false"] li > * { grid-row: 1; }
   }
 }

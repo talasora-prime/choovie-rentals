@@ -28,6 +28,7 @@
   }
   @media (prefers-reduced-motion: no-preference) { .search[open] { animation: ui-rise var(--motion-fast) var(--ease-out); } }
 
+  .search-page-wrap { padding-top: clamp(14px, 1.8vw, 26px); }
   .search-page { display: flex; gap: 12px; max-width: 720px; }
   .search-page input { min-width: 0; }
 }

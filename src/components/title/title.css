@@ -72,14 +72,10 @@
 
   @media (max-width: 899px) {
     .title-back { padding-top: 0; }
-    .title-stand { --spine: 34px; display: block; padding-top: 4px; }
-    .title-discs { margin-right: calc(var(--gutter) * -1); overflow: hidden; padding-top: 6px; }
+    .title-stand { --spine: 34px; gap: 28px; padding-top: 4px; }
     .title-case { height: min(50vh, 380px); filter: none; }
     .title-season { --spine: 28px; height: calc(min(50vh, 380px) * 0.96); }
-    .title-text { margin-inline: calc(var(--gutter) * -1); padding: 24px var(--gutter) 0; border-top: 13px solid; border-image: linear-gradient(#332c66, #0f0a2c) 13; }
-    .title > .ui-ledge { display: none; }
-    .title-text h1 { font-size: clamp(44px, 12.6vw, 64px); }
-    .title-text h1[data-long] { font-size: clamp(36px, 9.8vw, 52px); }
+    .title-text { padding-bottom: 20px; }
     .title-facts, .title-synopsis { font-size: 17px; }
     /* The bar at the bottom has the action. */
     .title-actions > :first-child { display: none; }
@@ -92,5 +88,13 @@
     .title-dock-one { padding-inline: 4px; border: 0; background: none; }
     .title-dock .ui-btn { flex: 1; min-height: 52px; }
     body:has(.title-dock) .ui-toasts { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  }
+  @media (max-width: 679px) {
+    .title-stand { display: block; }
+    .title-discs { margin-right: calc(var(--gutter) * -1); overflow: hidden; padding-top: 6px; }
+    .title-text { margin-inline: calc(var(--gutter) * -1); padding: 24px var(--gutter) 0; border-top: 13px solid; border-image: linear-gradient(#332c66, #0f0a2c) 13; }
+    .title > .ui-ledge { display: none; }
+    .title-text h1 { font-size: clamp(44px, 12.6vw, 64px); }
+    .title-text h1[data-long] { font-size: clamp(36px, 9.8vw, 52px); }
   }
 }
