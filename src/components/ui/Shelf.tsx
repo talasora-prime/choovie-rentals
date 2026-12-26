@@ -10,7 +10,7 @@ import { ShelfArrows } from "./ShelfArrows";
 export function Spine({ name, format, color }: { name: string; format: DiscFormat; color: string | null }) {
   return (
     <span className="ui-spine" style={{ backgroundColor: color ?? undefined }}>
-      <span className={`ui-spine-mark ui-mark-${formatTone[format]}`}>{FORMAT_MARK[format]}</span>
+      <span className={`ui-spine-mark ui-mark-${formatTone[format]}`}>{FORMAT_MARK[format]}</span>{" "}
       <span className="ui-spine-name">{name}</span>
     </span>
   );
@@ -42,10 +42,11 @@ export function Shelf({ titles, faceOut, label, priority = 0 }: { titles: TitleC
           if (front) fronts += 1;
           return (
             <li key={title.slug} className={front ? "ui-disc ui-disc-front" : "ui-disc"}>
-              <Link href={`/product/${title.slug}`} prefetch={false} aria-label={title.discLabel ? `${title.name}, ${title.discLabel}` : title.name}>
+              <Link href={`/product/${title.slug}`} prefetch={false}>
                 <Spine name={title.name} format={title.discs[0]?.format ?? "Blu-Ray"} color={title.posterColor} />
+                {title.discLabel ? <span className="sr-only">, {title.discLabel}</span> : null}
                 {front ? (
-                  <Poster posterKey={title.posterKey} color={title.posterColor} alt="" sizes="(max-width: 800px) 210px, 22vw" priority={fronts <= priority} />
+                  <Poster posterKey={title.posterKey} color={title.posterColor} alt="" sizes="(max-width: 800px) 200px, 22vw" priority={fronts <= priority} />
                 ) : (
                   <span className="ui-peek" style={{ backgroundColor: title.posterColor }} aria-hidden="true"><img src={posterUrl(title.posterKey, 240)} alt="" width={240} height={360} loading="lazy" /></span>
                 )}

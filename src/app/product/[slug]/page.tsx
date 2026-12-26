@@ -96,8 +96,9 @@ function Beside({ label, discs }: { label: string; discs: TitleCard[] }) {
     <ul className="title-season" aria-label={label}>
       {discs.map((disc) => (
         <li key={disc.slug}>
-          <Link href={`/product/${disc.slug}`} prefetch={false} aria-label={fullName(disc)}>
+          <Link href={`/product/${disc.slug}`} prefetch={false}>
             <Spine name={splitDiscLabel(disc.discLabel).disc || disc.name} format={disc.discs[0]?.format ?? "Blu-Ray"} color={disc.posterColor} />
+            {disc.discLabel ? <span className="sr-only">, {disc.name}, {splitDiscLabel(disc.discLabel).season}</span> : null}
           </Link>
         </li>
       ))}

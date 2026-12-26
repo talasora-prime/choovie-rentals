@@ -11,12 +11,12 @@ import { SiteHeader } from "@/components/site/SiteHeader";
 import { ToastProvider } from "@/components/ui/Toast";
 import { rootMetadata } from "@/lib/seo";
 
-// Two files, self-hosted. Sofia Sans for text, its extra condensed cut for titles: it reads like the spine of a disc case.
+// Two files, self-hosted, cut to the weights 400 to 800 (fonttools). Sofia Sans for text, its extra condensed cut for titles: it reads like the spine of a disc case.
 const text = localFont({
   src: "../fonts/sofia-sans-latin-wght-normal.woff2",
   variable: "--ff-text",
   display: "swap",
-  weight: "1 1000",
+  weight: "400 800",
   adjustFontFallback: "Arial",
 });
 
@@ -24,7 +24,7 @@ const title = localFont({
   src: "../fonts/sofia-sans-extra-condensed-latin-wght-normal.woff2",
   variable: "--ff-title",
   display: "swap",
-  weight: "1 1000",
+  weight: "400 800",
   adjustFontFallback: "Arial",
 });
 

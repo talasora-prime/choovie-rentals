@@ -9,11 +9,11 @@ import { Spine } from "@/components/ui/Shelf";
 
 const GRID_SIZES = "(max-width: 480px) 45vw, (max-width: 899px) 24vw, 200px";
 
-export function PosterGrid({ titles, eager = 2 }: { titles: TitleCard[]; eager?: number }) {
+export function PosterGrid({ titles, heading }: { titles: TitleCard[]; heading?: "h2" | "h3" }) {
   return (
     <div className="ui-grid">
       {titles.map((title, index) => (
-        <PosterCard key={title.slug} title={title} sizes={GRID_SIZES} priority={index < eager} note={stockNote(title)} action={<QueueSlot title={title} />} />
+        <PosterCard key={title.slug} title={title} sizes={GRID_SIZES} heading={heading} priority={index === 0} note={stockNote(title)} action={<QueueSlot title={title} />} />
       ))}
     </div>
   );

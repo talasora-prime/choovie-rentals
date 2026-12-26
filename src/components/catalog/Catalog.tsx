@@ -37,5 +37,5 @@ function Results({ query, view, items }: { query: CatalogQuery; view: View; item
   if (view === "list") return <TitleList titles={items} />;
   if (query.section === "shows") return <Seasons titles={items} />;
   if (query.section === "coming-soon" && query.sort === "release") return <ByMonth titles={items} />;
-  return <PosterGrid titles={items} />;
+  return <PosterGrid titles={items} heading="h2" />;
 }

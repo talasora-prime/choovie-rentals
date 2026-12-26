@@ -30,7 +30,7 @@ export function Hero({ titles }: { titles: TitleCard[] }) {
           <ButtonLink href="/subscribe" look="primary">See plans from {dollars(cheapest)}</ButtonLink>
         </div>
       </div>
-      {titles.length ? <Shelf titles={titles} faceOut={new Set(FACE_OUT.flatMap((index) => titles[index]?.slug ?? []))} label="Movies on our shelf" priority={2} /> : null}
+      {titles.length ? <Shelf titles={titles} faceOut={new Set(FACE_OUT.flatMap((index) => titles[index]?.slug ?? []))} label="Movies on our shelf" priority={1} /> : null}
     </section>
   );
 }

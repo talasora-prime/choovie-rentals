@@ -49,6 +49,7 @@ export function SearchButton() {
         href={SEARCH}
         data-stay
         className="site-tool site-search"
+        aria-label="Search"
         aria-haspopup="dialog"
         aria-keyshortcuts="/"
         onPointerEnter={loadSearch}
