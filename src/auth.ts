@@ -7,8 +7,11 @@ import { jwtMaxAgeSeconds, REMEMBER_MAX_AGE_SECONDS } from "@/lib/auth/session-d
 
 declare module "next-auth" {
   interface Session {
-    /** `version` must match users.session_version. src/lib/account/member.ts checks it. */
-    user: { id: string; username: string; version: number; remember: boolean } & DefaultSession["user"];
+    /**
+     * `version` must match users.session_version, and `loginId` must not be in ended_logins. src/lib/account/member.ts checks both.
+     * `loginEnds` is when the cookie expires, in seconds.
+     */
+    user: { id: string; username: string; version: number; loginId: string; loginEnds: number; remember: boolean } & DefaultSession["user"];
   }
   interface User {
     username?: string;
@@ -22,6 +25,7 @@ declare module "next-auth/jwt" {
     username?: string;
     remember?: boolean;
     version?: number;
+    loginId?: string;
   }
 }
 
@@ -79,6 +83,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.username = user.username;
         token.remember = Boolean(user.remember);
         token.version = user.version;
+        token.loginId = crypto.randomUUID();
       }
       return token;
     },
@@ -86,6 +91,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       session.user.id = token.sub ?? "";
       session.user.username = typeof token.username === "string" ? token.username : "";
       session.user.version = typeof token.version === "number" ? token.version : -1;
+      session.user.loginId = typeof token.loginId === "string" ? token.loginId : "";
+      session.user.loginEnds = token.exp ?? 0;
       session.user.remember = Boolean(token.remember);
       return session;
     },

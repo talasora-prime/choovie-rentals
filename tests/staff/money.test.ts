@@ -1,11 +1,13 @@
 // Fees and renewals when the card company is slow, down, or its answer gets lost, and when something changes meanwhile.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, afterEach, before, beforeEach, test } from "node:test";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/db";
-import { payments, plans, subscriptions } from "../../src/db/schema";
+import { endedLogins, payments, plans, subscriptions } from "../../src/db/schema";
 import { cancelPlan, changePlan, pausePlan } from "../../src/lib/account/subscription";
 import { setClockForTests, shopDayAfter } from "../../src/lib/clock";
+import { endLogin } from "../../src/lib/auth/ended-logins";
 import { payFor } from "../../src/lib/payments";
 import { retryFee, waiveFee } from "../../src/lib/rentals/fees";
 import { chargeMissingDiscs, checkInDisc, returnScanned } from "../../src/lib/rentals/fulfilment";
@@ -297,4 +299,17 @@ test("Priority Mail that was paid at the bank without an order goes back with th
   cards.mood = "ok";
   assert.equal((await run("2027-02-01T18:00:00Z")).paymentsRefunded, 1);
   assert.equal(taken(), 0);
+});
+
+test("the daily job forgets a logged-out login only after its cookie has expired", async () => {
+  const [long, short] = [randomUUID(), randomUUID()];
+  await endLogin(long, Date.parse("2027-03-03T16:00:00Z") / 1000);
+  await endLogin(short, Date.parse("2027-02-02T04:00:00Z") / 1000);
+  const left = async () => (await db().select().from(endedLogins)).map((row) => row.id);
+  await run("2027-02-02T16:00:00Z");
+  assert.ok((await left()).includes(short), "a day longer than the cookie");
+  await run("2027-02-04T16:00:00Z");
+  assert.deepEqual(await left(), [long]);
+  await run("2027-03-05T16:00:00Z");
+  assert.deepEqual(await left(), []);
 });

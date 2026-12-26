@@ -3,7 +3,7 @@ import { db, type DbOrTx } from "@/db";
 import { discCopies, discs, titles } from "@/db/schema";
 import { cleanText } from "@/lib/text";
 import type { DiscFormat } from "@/lib/catalog/types";
-import { shopDay } from "@/lib/clock";
+import { isComingSoon, releaseDay } from "@/lib/catalog/release";
 import type { DiscState, DiscView } from "./disc-view";
 
 export { discName, type DiscState, type DiscView } from "./disc-view";
@@ -36,7 +36,7 @@ export async function readDiscs(ids: readonly string[], reader: DbOrTx = db()): 
     .where(inArray(discs.id, wanted));
   return new Map(
     rows.map((row) => {
-      const state: DiscState = row.hidden ? "gone" : row.comingSoon ? "soon" : row.available > 0 ? "ready" : "out";
+      const state: DiscState = row.hidden ? "gone" : isComingSoon(row) ? "soon" : row.available > 0 ? "ready" : "out";
       const view: DiscView = {
         discId: row.discId,
         slug: row.slug,
@@ -46,15 +46,12 @@ export async function readDiscs(ids: readonly string[], reader: DbOrTx = db()): 
         posterKey: row.posterKey,
         posterColor: row.posterColor,
         state,
-        releaseDay: state === "soon" && row.releaseDate ? shopDay(noon(row.releaseDate)) : null,
+        releaseDay: state === "soon" ? releaseDay(row.releaseDate) : null,
       };
       return [row.discId, view];
     }),
   );
 }
-
-/** Release dates are stored as midnight UTC of the day. Noon keeps the same calendar day in Milwaukee. */
-const noon = (date: Date) => new Date(date.getTime() + 12 * 3_600_000);
 
 export function labelOf(kind: string, season: number | null, number: number | null): string | null {
   if (kind !== "show" || season === null) return null;

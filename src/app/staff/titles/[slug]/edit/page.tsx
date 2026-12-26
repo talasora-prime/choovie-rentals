@@ -27,7 +27,7 @@ export default async function EditTitlePage({ params }: { params: Promise<{ slug
           <TextField label="Rating" hint="Such as PG-13 or TV-MA." name="rating" defaultValue={title.rating ?? ""} maxLength={20} />
           <TextField label="Runtime in minutes" name="runtimeMinutes" inputMode="numeric" defaultValue={title.runtimeMinutes ?? ""} maxLength={4} />
           <TextField label="Disc release day" name="releaseDate" type="date" defaultValue={title.releaseDate?.toISOString().slice(0, 10) ?? ""} />
-          <div className="cat-wide"><Choice label="Coming soon: listed there, and nobody can rent it yet" name="comingSoon" defaultChecked={title.comingSoon} /></div>
+          <div className="cat-wide"><Choice label="Coming soon: nobody can rent it yet. Ends by itself on the release day, or when you untick it" name="comingSoon" defaultChecked={title.comingSoon} /></div>
           <TextField label="Director" name="director" defaultValue={title.director ?? ""} maxLength={200} />
           <TextField label="Trailer link" hint="Starts with https://" name="trailerUrl" type="url" defaultValue={title.trailerUrl ?? ""} maxLength={500} />
           <TextArea label="Cast" hint="One name per line." name="cast" defaultValue={title.cast.join("\n")} />
