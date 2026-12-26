@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import { createTransport, type Transporter } from "nodemailer";
 import type { EmailMessage, EmailSender, EmailSendOptions, EmailSendResult } from "./index";
 
 export type SmtpConfig = {
@@ -45,10 +45,10 @@ export function smtpConfigFromEnv(env: Record<string, string | undefined> = proc
 
 /** Sends through SMTP with nodemailer. idempotencyKey has no SMTP equivalent and is ignored. */
 export class SmtpSender implements EmailSender {
-  private readonly transport: nodemailer.Transporter;
+  private readonly transport: Transporter;
 
   constructor(private readonly config: SmtpConfig) {
-    this.transport = nodemailer.createTransport({
+    this.transport = createTransport({
       host: config.host,
       port: config.port,
       secure: config.secure,

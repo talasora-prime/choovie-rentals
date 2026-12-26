@@ -18,6 +18,29 @@ members know: Movie Queue, orders, box.
 | Every card repeats a big gold "More Info" button | The words "Not in this sample" shown to visitors |
 | 3,000 titles, but weak ways to discover them | The Girlfriend carries an Alfred Hitchcock Hour cover; old "no late fees" promise |
 
+## The logo never changes (owner's rule)
+
+Use `public/choovie-logo.svg` and the icons `src/app/icon.svg`, `apple-icon.png`, `favicon.ico` exactly as they are: no redraw, recolour, crop,
+animation or replacement. Set only its size, with the original proportions (708 x 136). `src/test/logo.test.ts` fails if a file changes.
+
+## Chosen direction: the shelf (2026-12-26)
+
+Three directions were built with real posters at 390 and 1440 px, pictures in `docs/evidence/directions/`:
+
+| Direction | Idea | Verdict |
+| --- | --- | --- |
+| **A. The shelf** | Discs stand on a shelf, spine out. Some face you. The spine shows the format and the title | **Chosen.** Only a disc shop can look like this. The format is visible before you read a word, long titles fit, and it still works when a poster is weak |
+| B. The box | An open cardboard box fills with posters, order 1 and order 2 | Explains the service best, so its box is kept for the one place it belongs: the two-orders rule |
+| C. The programme | One big film and a list of titles | Handsome, but it could be any cinema site and needs a perfect picture for every film |
+
+How it works:
+
+- **Spine**: colour taken from the poster (`posterColor`, always AA with white text), format mark at the top, title running down. `Spine`, `Shelf` in `src/components/ui`.
+- **Shelf** on the home page and the title page. Grids stay calm: posters in rows, name and format below.
+- **Box**: kraft cardboard, only for the plan's box. Large with posters on the queue page, small with spines (`BoxMeter`) in cart, checkout and account.
+- **Type**: Sofia Sans Extra Condensed for titles and headings (it reads like a disc spine), Sofia Sans for text. Two files, self-hosted. Sentence case.
+- **Colour**: night `#020017`, gold `#C9953A` for the one main action and progress, kraft `#A67C4E` only for the box, format marks: 4K black, Blu-ray blue, 3D teal, DVD grey-white.
+
 ## Principles
 
 1. **Real posters lead.** The first screen shows real covers and one clear action. No stock people, no gradients as posters.

@@ -14,6 +14,7 @@ test("cart migrations are ordered after the applied stripe events entry", () => 
     "0005_checkout_snapshot",
     "0006_password_reset_delivery",
     "0007_catalog_demo_membership",
+    "0008_rental_operations",
   ]);
   const when = Object.fromEntries(journal.entries.map((entry: { tag: string; when: number }) => [entry.tag, entry.when]));
   assert.equal(when["0000_init"], 1792436354506);

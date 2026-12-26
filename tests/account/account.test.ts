@@ -3,7 +3,7 @@ import { after, before, beforeEach, test } from "node:test";
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
 import { db } from "../../src/db";
-import { plans as planTable, shipments, stripeEvents, subscriptions, users } from "../../src/db/schema";
+import { plans as planTable, boxes, stripeEvents, subscriptions, users } from "../../src/db/schema";
 import { POST as addressPost } from "../../src/app/api/account/addresses/route";
 import { GET as accountGet } from "../../src/app/api/account/route";
 import { POST as paymentPost } from "../../src/app/api/account/payment-methods/route";
@@ -110,7 +110,7 @@ test("one member cannot read or change another member's account data", async () 
     phone: "",
   });
   await savePaymentMethod(ada, { stripePaymentMethodId: "pm_ada", brand: "visa", last4: "4242", expMonth: 12, expYear: 2030 });
-  await db().insert(shipments).values({ userId: ada, status: "queued" });
+  await db().insert(boxes).values({ memberId: ada, planSlug: "cinematic-gold", discsPerOrder: 6 });
   await db().insert(subscriptions).values({ userId: ada, planId: await planId("cinematic-gold"), status: "active", stripeSubscriptionId: "sub_ada" });
 
   const beyOrders = await listMemberOrders(bey);

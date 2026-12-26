@@ -2,7 +2,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate as runMigrations } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { closeDb, db } from "../../src/db";
-import { addresses, cartLines, checkoutPayments, passwordResetOutbox, passwordResetTokens, paymentMethods, queueItems, rentalOrderLines, rentalOrders, shipments, stripeEvents, subscriptions, users } from "../../src/db/schema";
+import { addresses, cartLines, checkoutPayments, passwordResetOutbox, passwordResetTokens, paymentMethods, queueItems, rentalOrderLines, rentalOrders, boxes, stripeEvents, subscriptions, users } from "../../src/db/schema";
 import { deleteDisposableTarget, migrateDisposableTarget } from "../disposable-target";
 
 type SqlClient = ReturnType<typeof postgres>;
@@ -45,6 +45,6 @@ async function deleteAccountRows() {
   await db().delete(paymentMethods);
   await db().delete(stripeEvents);
   await db().delete(subscriptions);
-  await db().delete(shipments);
+  await db().delete(boxes);
   await db().delete(users);
 }
