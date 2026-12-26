@@ -31,6 +31,8 @@ COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/static ./.next/static
 RUN mkdir -p .next/cache /media && chown node:node .next/cache /media
+ARG NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
+LABEL choovie.stripe="key:${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}"
 ARG APP_COMMIT=
 ENV APP_COMMIT=${APP_COMMIT}
 USER node

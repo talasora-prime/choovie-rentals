@@ -8,6 +8,8 @@ new=${1:?usage: deploy.sh <commit>}
 [[ $new =~ ^[0-9a-f]{12}$ ]] || die "the commit must be the 12 characters that build-and-send.sh printed"
 docker image inspect "choovie-app:$new" "choovie-tools:$new" >/dev/null 2>&1 || die "images for $new are not here; run build-and-send.sh first"
 [ -f "$ROOT/.env" ] || die "no .env; run make-env.sh first"
+# The app refuses live keys too; stop before anything changes. Only the name of the bad line is shown.
+if bad=$(grep -E '(sk|rk|pk|rkcs)_live_' "$ROOT/.env" | cut -d= -f1) && [ -n "$bad" ]; then die "live Stripe key in .env: $bad. Test keys only."; fi
 take_lock
 old=$(current_commit)
 

@@ -24,6 +24,7 @@ if [ "${1:-}" = set ]; then
   name=${2:-}
   [[ $name =~ ^[A-Z][A-Z0-9_]*$ ]] || die "usage: make-env.sh set NAME"
   if [ -t 0 ]; then read -rsp "Value for $name (not shown): " value; echo; else IFS= read -r value || true; fi
+  [[ $name != TMDB* ]] || die "the TMDB key stays on the workstation; the server never needs it"
   [[ $value != *_live_* ]] || die "live payment keys are not allowed here"
   [[ $value != *[\'\"\$\`\\#]* ]] || die "the value may not contain quotes, \$, \\ or #"
   put "$name" "$value"

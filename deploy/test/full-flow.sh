@@ -48,6 +48,8 @@ running() { vm "curl -s http://$NET.81:3000/api/health" | jq -r .commit; }
 site() { curl -sk --resolve "choovie.talasoraprime.com:443:$NET.32" "$@"; }
 until_true vm true || fail "no SSH"
 
+export NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_onlyForThisTest123
+
 step "Four releases: HEAD, a good one, a broken one, a bad migration"
 git clone -q --no-hardlinks . "$work/src-$$"
 release() ( # release <name>: commits what the function change_<name> does
@@ -87,6 +89,13 @@ for port in 5432 8108 2375; do if nc -z -w 2 $NET.81 $port; then fail "port $por
 same "SSH offers keys only" "$(ssh "${ssh_opts[@]}" -o PubkeyAuthentication=no -o BatchMode=yes "$target" true 2>&1 | grep -o 'Permission denied (.*)')" "Permission denied (publickey)"
 same ".env is private" "$(vm "stat -c '%a %U' /opt/choovie/.env")" "600 root"
 same "the app is not root and cannot write its code" "$(vm "sudo /opt/choovie/current/deploy/compose.sh exec -T app sh -c 'id -u; touch /app/x 2>/dev/null && echo writable || echo read-only'" | tr '\n' ' ')" "1000 read-only "
+
+chunk=$(vm "sudo /opt/choovie/current/deploy/compose.sh exec -T app grep -rlF pk_test_onlyForThisTest123 .next/static .next/server | wc -l")
+if [ "$chunk" -gt 0 ]; then ok "the publishable key is in the build"; else fail "the publishable key is missing"; fi
+same "the Stripe webhook answers without a login" "$(site -X POST -d '{}' -o /dev/null -w '%{http_code} %{num_redirects}' https://choovie.talasoraprime.com/api/account/stripe/webhook)" "503 0"
+if vm "echo sk_live_abc | sudo /opt/choovie/current/deploy/make-env.sh set STRIPE_SECRET_KEY" 2>/dev/null; then fail "a live key was accepted"; else ok "a live key is refused"; fi
+vm "echo sk_test_onlyForThisTest123 | sudo /opt/choovie/current/deploy/make-env.sh set STRIPE_SECRET_KEY && echo whsec_onlyForThisTest | sudo /opt/choovie/current/deploy/make-env.sh set STRIPE_WEBHOOK_SECRET && sudo /opt/choovie/current/deploy/compose.sh up -d --wait app" >/dev/null 2>&1
+same "after one restart the webhook checks signatures" "$(site -X POST -d '{}' -o /dev/null -w '%{http_code}' https://choovie.talasoraprime.com/api/account/stripe/webhook)" 400
 
 step "Reboot"
 docker restart -t 60 $NAME-vm >/dev/null
