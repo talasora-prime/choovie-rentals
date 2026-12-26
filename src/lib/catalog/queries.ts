@@ -180,12 +180,12 @@ function countFacets(rows: FacetRow[], query: CatalogQuery): CatalogFacets {
   };
 }
 
-async function facetsFor(query: CatalogQuery, found: Found): Promise<CatalogFacets> {
+async function facetsFor(query: CatalogQuery, found: Found, all: FacetRow[]): Promise<CatalogFacets> {
   const words = query.q.trim();
   const hits = words ? new Set(found ?? (await db().select({ slug: titles.slug }).from(titles).where(wordsInPostgres(words))).map((row) => row.slug)) : null;
   const inSection = (row: FacetRow) =>
     query.section === "all" || (query.section === "coming-soon" ? row.comingSoon : !row.comingSoon && row.kind === (query.section === "shows" ? "show" : "movie"));
-  const rows = (await facetRows()).filter((row) => inSection(row) && (!hits || hits.has(row.slug)) && (!query.availableOnly || row.inStock));
+  const rows = all.filter((row) => inSection(row) && (!hits || hits.has(row.slug)) && (!query.availableOnly || row.inStock));
   return countFacets(rows, query);
 }
 
@@ -204,9 +204,10 @@ async function readPage(query: CatalogQuery, found: Found, where: SQL, size: num
 }
 
 export async function listTitles(query: CatalogQuery): Promise<CatalogPage> {
-  const found = await findWords(query.q);
+  // Asked first, so it runs while Typesense looks for the words.
+  const [found, all] = await Promise.all([findWords(query.q), facetRows()]);
   const size = Math.min(96, Math.max(1, query.pageSize));
-  const [{ rows, ...counts }, facets] = await Promise.all([readPage(query, found, filters(query, found), size), facetsFor(query, found)]);
+  const [{ rows, ...counts }, facets] = await Promise.all([readPage(query, found, filters(query, found), size), facetsFor(query, found, all)]);
   return { items: await toCards(rows), ...counts, facets };
 }
 
