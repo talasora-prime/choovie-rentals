@@ -8,6 +8,7 @@ import { db } from "../../src/db";
 import { boxes, discCopies, fees, jobRuns, rentalOrders, titles, users } from "../../src/db/schema";
 import { setClockForTests } from "../../src/lib/clock";
 import { checkInDisc, packScan } from "../../src/lib/rentals/fulfilment";
+import { dailyIsLate } from "../../src/lib/rentals/jobs";
 import { setStaffSessionForTests } from "../../src/lib/staff/access";
 import { countBoxes, firstBox, listBoxes, readToday, type Today } from "../../src/lib/staff/boxes";
 import { readFacts } from "../../src/lib/staff/facts";
@@ -30,7 +31,7 @@ after(async () => {
 
 const NOTHING: Today = {
   singleRequests: 0, ready: 0, priority: 0, packed: 0, arriving: 0, newLabels: 0, lostReturns: 0, overdue: 0, missing: 0, returning: 0, waiting: 0, out: 0,
-  pendingFees: 0, failedFees: 0, failedEmails: 0, openIssues: 0, job: { last: NOW, late: false },
+  pendingFees: 0, failedFees: 0, failedEmails: 0, openIssues: 0, job: { last: NOW, due: null, late: false },
 };
 const waiting = (today: Partial<Today>, more: Partial<Waiting> = {}): Waiting => ({ today: { ...NOTHING, ...today }, first: { ready: null, packed: null }, newLabels: [], lost: [], stuck: [], renewals: [], ...more });
 const box = (number: number) => ({ id: String(number), number, member: `Member ${number}`, deliveredAt: null });
@@ -41,7 +42,7 @@ test("nothing to do gives an empty list, also when boxes are only on their way",
 
 test("the work is sorted by urgency, and each line leads to its own page", () => {
   const all = tasksFor(waiting(
-    { ready: 9, priority: 1, packed: 1, singleRequests: 2, failedEmails: 1, failedFees: 1, returning: 3, arriving: 2, pendingFees: 1, missing: 4, job: { last: null, late: true } },
+    { ready: 9, priority: 1, packed: 1, singleRequests: 2, failedEmails: 1, failedFees: 1, returning: 3, arriving: 2, pendingFees: 1, missing: 4, job: { last: null, due: NOW, late: true } },
     {
       first: { ready: 1044, packed: 1050 }, newLabels: [box(7)], lost: [box(8)], stuck: [{ ...box(9), memberId: "m", openedAt: NOW, plan: "paused" }],
       renewals: [{ memberId: "m1", member: "Ben", tries: 3, givenUp: true }, { memberId: "m2", member: "Ada", tries: 1, givenUp: false }],
@@ -63,7 +64,7 @@ test("the work is sorted by urgency, and each line leads to its own page", () =>
     ["lost", "Look for 1 return that never arrived", "/staff/boxes/8"],
     ["stuck", "1 first order cannot get an order 2", "/staff/boxes/9"],
   ]);
-  assert.match(all[0]!.why, /^It has not run yet\./);
+  assert.match(all[0]!.why, /^Its first run was due on Mar 20, 2027, 11:00\sAM\./);
   assert.equal(all.find(({ key }) => key === "failed-fees")!.why, "Try again, or waive it.");
   assert.deepEqual(all.find(({ key }) => key === "renewals")!.about!.map(({ label }) => label), ["Ben, 3 tries, no more", "Ada, 1 try"]);
 });
@@ -183,7 +184,25 @@ test("the latest activity names each box once, not each disc", async () => {
   assert.deepEqual((await latestLog(8)).map(({ link, box: number }) => [link, number]), [[null, String(made.number)]]);
 });
 
+test("a new shop is only late when its first daily run was due and did not come", async () => {
+  const state = (at: string) => dailyIsLate(new Date(at));
+  assert.deepEqual(await state("2027-03-20T16:00:00Z"), { last: null, due: null, late: false }, "a shop without anybody waits for nothing");
+  const first = await person("admin");
+  const opened = (at: string) => db().update(users).set({ createdAt: new Date(at) }).where(eq(users.id, first.id));
+  const due = new Date("2027-03-20T15:00:00Z"); // 10:00 a.m. in summer time.
+  for (const at of ["2027-03-20T14:59:00Z", "2027-03-19T15:01:00Z", "2027-03-20T04:30:00Z"]) {
+    await opened(at);
+    assert.deepEqual(await state("2027-03-20T17:00:00Z"), { last: null, due, late: false }, at);
+    assert.equal((await state("2027-03-20T17:00:01Z")).late, true, at);
+  }
+  await opened("2027-03-13T17:00:00Z"); // The night in between, the clocks change.
+  assert.deepEqual((await state("2027-03-13T18:00:00Z")).due, new Date("2027-03-14T15:00:00Z"));
+  await db().insert(jobRuns).values({ job: "daily", forDay: "2027-03-14", startedAt: due });
+  assert.equal((await state("2027-03-14T18:00:00Z")).late, true, "a run that never finished does not count");
+});
+
 test("a run of the daily job takes its line away", async () => {
+  await person("admin"); // Made long before the day of this test.
   const jobs = async () => tasksFor(waiting({ job: (await readToday()).job })).length;
   assert.equal(await jobs(), 1);
   await db().insert(jobRuns).values({ job: "daily", forDay: "2027-03-20", startedAt: NOW, finishedAt: NOW });

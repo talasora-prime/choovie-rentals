@@ -8,7 +8,7 @@ import { planBySlug } from "@/lib/plans";
 import { lastArrival, partlyBack } from "@/lib/rentals/arrivals";
 import { normalizeDiscCode } from "@/lib/rentals/codes";
 import { normalizeTracking } from "@/lib/rentals/fulfilment";
-import { dailyIsLate, RENEWAL_TRIES } from "@/lib/rentals/jobs";
+import { dailyIsLate, RENEWAL_TRIES, type DailyState } from "@/lib/rentals/jobs";
 import { LABEL_FEE_DAY, PURCHASE_DAY, RETURN_DAY, RETURN_WINDOW_STARTS, returnView, type ReturnView } from "@/lib/rentals/rules";
 import { readRentalState } from "@/lib/rentals/state";
 import { boxItems, isId, replacementsDue, type BoxItem, type ReplacementDue } from "./box-tx";
@@ -112,7 +112,7 @@ export type Today = Record<
   | "singleRequests" | "ready" | "priority" | "packed" | "arriving" | "newLabels" | "lostReturns" | "overdue" | "missing" | "returning" | "waiting" | "out"
   | "pendingFees" | "failedFees" | "failedEmails" | "openIssues",
   number
-> & { job: { last: Date | null; late: boolean } };
+> & { job: DailyState };
 
 /** Everything that waits for a person. */
 export async function readToday(at: Date = now()): Promise<Today> {

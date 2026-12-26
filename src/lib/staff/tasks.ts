@@ -27,7 +27,7 @@ export function tasksFor({ today, first, newLabels, lost, stuck, renewals }: Wai
   // A lost return is on its way back for USPS, but nobody can check it in.
   const comingBack = returning - lost.length;
   const all: (Task | false)[] = [
-    job.late && { key: "job", sign: "job", tone: "bad", title: "The daily job is late", why: `${job.last ? `It last finished on ${timeText(job.last)}.` : "It has not run yet."} Reminders, renewals and fees wait for it.`, go: { label: "Open jobs", href: "/staff/jobs" } },
+    job.late && { key: "job", sign: "job", tone: "bad", title: "The daily job is late", why: `${job.last ? `It last finished on ${timeText(job.last)}.` : `Its first run was due${job.due ? ` on ${timeText(job.due)}` : ""}.`} Reminders, renewals and fees wait for it.`, go: { label: "Open jobs", href: "/staff/jobs" } },
     ready > 0 && { key: "ready", sign: "ready", tone: "plain", title: `Pack ${count(ready, "box", "boxes")}`, why: priority ? `${priority} by Priority Mail: ${priority === 1 ? "it comes" : "they come"} first. Then the longest wait.` : "The longest wait comes first.", go: { label: "Start packing", href: boxPage(first.ready, "/staff/orders") } },
     packed > 0 && { key: "packed", sign: "packed", tone: "plain", title: `Ship ${count(packed, "box", "boxes")}`, why: "Packed, waiting for a USPS label.", go: { label: "Start shipping", href: boxPage(first.packed, "/staff/orders?view=packed") } },
     singleRequests > 0 && { key: "single", sign: "waiting", tone: "plain", title: `Answer ${count(singleRequests, "member")} who ${singleRequests === 1 ? "wants" : "want"} order 1 shipped alone`, why: "They don't want to wait for order 2.", go: { label: "Open requests", href: "/staff/orders?view=waiting" } },
