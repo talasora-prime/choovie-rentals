@@ -1,4 +1,4 @@
-// Every staff page and every staff action, found on disk: signed out and members get the normal 404, staff get in.
+// Every staff page and every staff action, found on disk: signed-out visitors are sent to the login, members get the normal 404, staff get in.
 import assert from "node:assert/strict";
 import { readdir } from "node:fs/promises";
 import { registerHooks } from "node:module";
@@ -7,6 +7,7 @@ import { after, before, beforeEach, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { setClockForTests } from "../../src/lib/clock";
 import { requireStaff, setStaffSessionForTests } from "../../src/lib/staff/access";
+import { setActionHeadersForTests } from "../../src/lib/staff/guard";
 import { boxFor, disc, emptyEverything, finish, migrateTestDatabase, person } from "./fixtures";
 
 // Node cannot read style sheets. They do not matter here.
@@ -24,17 +25,19 @@ let setup: Setup;
 before(migrateTestDatabase);
 beforeEach(async () => {
   await emptyEverything();
+  setActionHeadersForTests(new Headers({ origin: "http://localhost", host: "localhost" }));
   setClockForTests("2027-02-01T16:00:00Z");
   const member = await person();
   const film = await disc("Alien", { copies: 2 });
   const box = await boxFor(member.id, [[film]]);
   setup = {
-    params: { number: String(box.number), slug: film.slug, id: member.id },
+    params: { number: String(box.number), slug: film.slug, id: member.id, code: "20OFF" },
     people: { signedOut: null, member: member.id, gone: "00000000-0000-4000-8000-000000000000", staff: (await person("staff")).id, admin: (await person("admin")).id },
   };
 });
 after(async () => {
   setStaffSessionForTests(undefined);
+  setActionHeadersForTests(undefined);
   await finish();
 });
 
@@ -45,10 +48,22 @@ const outcome = async (run: () => unknown) => {
   } catch (error) {
     if (is404(error)) return "404";
     // A redirect after the check is fine, a crash is not.
-    if (String((error as { digest?: string }).digest ?? "").startsWith("NEXT_REDIRECT")) return "in";
+    const digest = String((error as { digest?: string }).digest ?? "");
+    if (digest.includes(";/my-account?next=")) return `login ${digest.split(";")[2]}`;
+    if (digest.startsWith("NEXT_REDIRECT")) return "in";
     throw error;
   }
 };
+
+/** What an action gives back when the login has ended: a message with a link, never a lost form. */
+const ENDED = { ok: false, message: "Your login has ended.", link: { href: "/my-account?next=%2Fstaff%2Fboxes%2F1042", label: "Log in again", newTab: true } };
+
+test("the way back after the login is always a staff page of this site", async () => {
+  for (const page of ["https://evil.example/staff", "//evil.example/staff", "/\\evil.example", "/my-account/orders", "/staffing", "javascript:alert(1)", ""]) {
+    setStaffSessionForTests(null, page);
+    assert.equal(await outcome(() => requireStaff()), "login /my-account?next=%2Fstaff", page);
+  }
+});
 
 test("every staff page and the layout", async () => {
   const pages = await files(/^(page|layout)\.tsx$/);
@@ -57,13 +72,15 @@ test("every staff page and the layout", async () => {
     const page = (await load(file)).default as (props: object) => unknown;
     const props = { params: Promise.resolve(setup.params), searchParams: Promise.resolve({}), children: null };
     const name = relative(STAFF, file);
-    for (const who of ["signedOut", "member", "gone"] as const) {
+    setStaffSessionForTests(null, "/staff/orders?view=out");
+    assert.equal(await outcome(() => page(props)), "login /my-account?next=%2Fstaff%2Forders%3Fview%3Dout", `${name} signed out`);
+    for (const who of ["member", "gone"] as const) {
       setStaffSessionForTests(setup.people[who]);
       assert.equal(await outcome(() => page(props)), "404", `${name} as ${who}`);
     }
     // An id in the address can be of another kind than the one in the test, so "not found" is also right for detail pages.
     setStaffSessionForTests(setup.people.staff);
-    if (!name.includes("[id]")) assert.equal(await outcome(() => page(props)), "in", `${name} as staff`);
+    if (!/\[(id|code)\]/.test(name)) assert.equal(await outcome(() => page(props)), "in", `${name} as staff`);
   }
 });
 
@@ -77,7 +94,9 @@ test("every staff action", async () => {
       const what = `${relative(STAFF, file).split(sep).join("/")} ${name}`;
       const isScan = action.length === 2 && (name === "packAction" || name === "checkInAction");
       const call = () => (isScan ? action("CH-22222", "ok") : action(null, new FormData()));
-      for (const who of ["signedOut", "member", "gone"] as const) {
+      setStaffSessionForTests(null, "/staff/boxes/1042");
+      assert.deepEqual(await call(), ENDED, `${what} signed out`);
+      for (const who of ["member", "gone"] as const) {
         setStaffSessionForTests(setup.people[who]);
         assert.equal(await outcome(call), "404", `${what} as ${who}`);
       }

@@ -31,7 +31,7 @@ const WHERE: Record<BoxListView, (at: Date) => SQL> = {
   out: () => inArray(boxes.status, ["shipped", "delivered"]),
   overdue,
   returning: () => eq(boxes.status, "returning"),
-  closed: () => eq(boxes.status, "closed"),
+  closed: () => inArray(boxes.status, ["closed", "cancelled"]),
 };
 const ORDER: Record<BoxListView, SQL[]> = {
   // Paid Priority Mail first, then the longest wait.
@@ -160,7 +160,7 @@ export async function findBox(typed: string): Promise<{ number: number } | { cod
     .from(rentalOrderLines)
     .innerJoin(rentalOrders, eq(rentalOrders.id, rentalOrderLines.orderId))
     .innerJoin(boxes, eq(boxes.id, rentalOrders.boxId))
-    .where(and(eq(rentalOrderLines.copyId, copy.id), isNull(rentalOrderLines.condition)))
+    .where(and(eq(rentalOrderLines.copyId, copy.id), isNull(rentalOrderLines.condition), eq(rentalOrders.status, "placed")))
     .orderBy(desc(boxes.openedAt))
     .limit(1);
   const [extra] = ordered ? [] : await db().select({ number: boxes.number }).from(discIssues).innerJoin(boxes, eq(boxes.id, discIssues.replacementBoxId)).where(and(eq(discIssues.replacementCopyId, copy.id), eq(discIssues.status, "replacing"))).limit(1);

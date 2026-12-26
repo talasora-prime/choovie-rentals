@@ -1,24 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { ActionForm } from "@/components/staff/ActionForm";
 import { BoxStatus, doneText, FeeState, returnText, SERVICE } from "@/components/staff/labels";
 import { Facts, StaffHead, Status, Table } from "@/components/staff/parts";
 import { ScanForm } from "@/components/staff/ScanForm";
 import { ButtonLink } from "@/components/ui/Button";
-import { TextField } from "@/components/ui/Field";
+import { Choice, TextField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { FORMAT_LABEL } from "@/lib/catalog/types";
 import { now, shopDay } from "@/lib/clock";
 import { dollars } from "@/lib/plans";
+import { paidNote } from "@/lib/rentals/cancel";
 import { LABEL_FEE_DAY, PURCHASE_DAY } from "@/lib/rentals/rules";
 import { requireStaff } from "@/lib/staff/access";
 import { nextBox, readBox, type BoxDetail } from "@/lib/staff/boxes";
 import type { BoxItem } from "@/lib/staff/box-tx";
 import { dayText, timeText } from "@/lib/staff/format";
 import {
-  acceptSingleAction, chargeMissingAction, checkInAction, correctTrackingAction, deliveredAction, finishPackingAction, markLostAction, newLabelAction, packAction, reportIssueAction, returnScannedAction, shipAction, unpackAction,
+  acceptSingleAction, cancelAction, chargeMissingAction, checkInAction, correctTrackingAction, deliveredAction, finishPackingAction, markLostAction, newLabelAction, packAction, reportIssueAction, returnScannedAction, shipAction, unpackAction,
 } from "../../_actions/boxes";
 
 type Props = { params: Promise<{ number: string }> };
@@ -79,12 +80,13 @@ export default async function BoxPage({ params }: Props) {
             ]}
           />
           <Corrections box={box} />
+          <Cancel box={box} />
         </aside>
       </div>
       <h2 className="st-h2">History</h2>
       <Table label="History" head={["When", "What", "Who"]}>
         {box.history.map((entry) => (
-          <tr key={entry.id}><td className="st-num">{timeText(entry.at)}</td><td>{doneText(entry.action)}{typeof entry.data.code === "string" ? <> <span className="st-code">{entry.data.code}</span></> : null}{typeof entry.data.condition === "string" ? `, ${(CONDITION[entry.data.condition] ?? "").toLowerCase()}` : ""}{typeof entry.data.pauseOverruled === "string" ? `, although paused: ${entry.data.pauseOverruled}` : ""}</td><td>{entry.who ?? "Daily job"}</td></tr>
+          <tr key={entry.id}><td className="st-num">{timeText(entry.at)}</td><td>{doneText(entry.action)}{typeof entry.data.order === "number" ? ` (order ${entry.data.order})` : ""}{typeof entry.data.code === "string" ? <> <span className="st-code">{entry.data.code}</span></> : null}{typeof entry.data.condition === "string" ? `, ${(CONDITION[entry.data.condition] ?? "").toLowerCase()}` : ""}{typeof entry.data.pauseOverruled === "string" ? `, although paused: ${entry.data.pauseOverruled}` : ""}{typeof entry.data.note === "string" && entry.data.note ? `: ${entry.data.note}` : ""}</td><td>{entry.who ?? "Daily job"}</td></tr>
         ))}
         <tr><td className="st-num">{timeText(box.openedAt)}</td><td>Box opened with order 1</td><td>{box.member.name}</td></tr>
       </Table>
@@ -137,6 +139,7 @@ async function Step({ box }: { box: BoxDetail }) {
     );
   }
   if (box.status === "closed") return <Notice tone="good" title="This box is finished">Every disc is back, lost or purchased.</Notice>;
+  if (box.status === "cancelled") return <Cancelled box={box} />;
   if (!AWAY.includes(box.status)) return null;
   const late = box.status === "delivered" && (box.returns.daysOut ?? 0) >= LABEL_FEE_DAY && box.returns.hasWindow;
   const missing = box.status === "returning" && box.returns.hasWindow && (box.returns.daysOut ?? 0) >= PURCHASE_DAY;
@@ -224,5 +227,39 @@ function Corrections({ box }: { box: BoxDetail }) {
         <TextField label="USPS tracking number" name="tracking" defaultValue={box.trackingNumber} autoComplete="off" spellCheck={false} maxLength={60} required />
       </ActionForm>
     </details>
+  );
+}
+
+/** Only before the box ships. The answer stays here when one order remains. */
+function Cancel({ box }: { box: BoxDetail }) {
+  if (box.status !== "open" && box.status !== "ready" && box.status !== "packed") return null;
+  const two = box.orders.length > 1;
+  return (
+    <details className="st-more">
+      <summary>{two ? "Cancel an order or the box" : "Cancel this order"}</summary>
+      <ActionForm action={cancelAction} values={{ boxId: box.id }} button="Cancel it" look="danger" confirm="The discs go back to the shelf and to the top of the member's queue. The member gets no email, so tell them. This cannot be undone.">
+        {two ? (
+          <fieldset className="st-stack">
+            <legend>What is cancelled?</legend>
+            {box.orders.map((order) => <Choice key={order.id} type="radio" name="order" value={order.id} label={`Order ${order.slot}`} required />)}
+            <Choice type="radio" name="order" value="" label="Both orders" required />
+          </fieldset>
+        ) : null}
+        <TextField label="Why?" name="reason" placeholder="Asked by email on January 12" autoComplete="off" maxLength={300} required />
+      </ActionForm>
+    </details>
+  );
+}
+
+/** What is left to do by hand, read from the log, so it is still here after the page was closed. */
+function Cancelled({ box }: { box: BoxDetail }) {
+  const data = box.history.find((entry) => entry.action === "box.cancelled")?.data ?? {};
+  const codes = Array.isArray(data.codes) ? data.codes.filter((code) => typeof code === "string") : [];
+  return (
+    <Notice tone="good" title="This box is cancelled">
+      The titles are back at the top of the member's queue.
+      {codes.length ? <> These discs belong back on the shelf: {codes.map((code, i) => <Fragment key={code}>{i ? ", " : ""}<span className="st-code">{code}</span></Fragment>)}.</> : null}
+      {typeof data.paidCents === "number" ? ` ${paidNote(data.paidCents)}` : null}
+    </Notice>
   );
 }
