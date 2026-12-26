@@ -1,14 +1,13 @@
 // Shared by the staff actions and the scheduled jobs: transactions, refusals, and the discs inside a box.
 // Lock order everywhere: member (advisory), box, copy or line, fee. The box lock guards its lines and replacements.
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { db, type Tx } from "@/db";
 import { boxes, discCopies, discIssues, discs, rentalOrderLines, rentalOrders, users } from "@/db/schema";
 import type { DiscFormat } from "@/lib/catalog/types";
 import { queueEmail } from "@/lib/outbox";
 import type { BoxStatus, CopyStatus, DiscCondition } from "@/lib/rentals/types";
 
 export type Database = ReturnType<typeof db>;
-export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export type Box = typeof boxes.$inferSelect;
 
 /** Who does it. Null for the scheduled jobs. */
@@ -42,11 +41,6 @@ export async function lockBox(tx: Tx, boxId: string): Promise<Box> {
   const [box] = isId(boxId) ? await tx.select().from(boxes).where(eq(boxes.id, boxId)).for("update") : [];
   if (!box) throw new Refused("This box does not exist.");
   return box;
-}
-
-/** The same lock an order placement takes, so both cannot change a member's boxes at once. */
-export async function lockMember(tx: Tx, memberId: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${memberId}), 0)`);
 }
 
 export async function emailOf(tx: Pick<Tx, "select">, memberId: string): Promise<string> {

@@ -1,7 +1,7 @@
 // Label, replacement and damage fees. The member always gets an email first, and the money moves NOTICE_HOURS later at the earliest.
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { db, type Tx } from "@/db";
 import { discIssues, emailOutbox, fees, rentalOrderLines } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { FORMAT_LABEL } from "@/lib/catalog/types";
@@ -10,7 +10,7 @@ import { deliveryIsLive } from "@/lib/mail/delivery";
 import { queueEmail } from "@/lib/outbox";
 import { chargeMember } from "@/lib/payments";
 import { dollars } from "@/lib/plans";
-import { boxItems, change, closeBoxIfDone, emailDiscs, emailOf, isId, lockBox, Refused, setCopyStatus, type Actor, type Box, type BoxItem, type Database, type Done, type No, type Tx } from "@/lib/staff/box-tx";
+import { boxItems, change, closeBoxIfDone, emailDiscs, emailOf, isId, lockBox, Refused, setCopyStatus, type Actor, type Box, type BoxItem, type Database, type Done, type No } from "@/lib/staff/box-tx";
 import { LABEL_FEE_CENTS, NOTICE_HOURS } from "./rules";
 import type { EmailKind } from "./types";
 

@@ -1,16 +1,17 @@
 // What staff do with a box: accept a single order, pack by scanning, ship, deliver, record the return, check discs in.
 // Every step is one transaction that locks the box first. Repeating a scan changes nothing and says so.
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { db, type Tx } from "@/db";
 import { boxes, discCopies, discIssues, discs, rentalOrderLines, rentalOrders, titles } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { FORMAT_LABEL, type DiscFormat } from "@/lib/catalog/types";
 import { now, shopDay } from "@/lib/clock";
 import { queueEmail } from "@/lib/outbox";
 import { dayText } from "@/lib/staff/format";
-import { boxItems, change, closeBoxIfDone, emailDiscs, emailOf, isId, lockBox, lockMember, Refused, replacementsDue, setCopyStatus, type Actor, type Box, type BoxItem, type Database, type Done, type No, type Tx } from "@/lib/staff/box-tx";
+import { boxItems, change, closeBoxIfDone, emailDiscs, emailOf, isId, lockBox, Refused, replacementsDue, setCopyStatus, type Actor, type Box, type BoxItem, type Database, type Done, type No } from "@/lib/staff/box-tx";
 import { normalizeDiscCode } from "./codes";
 import { openReplacementFees, proposeDamageFee, waiveForReturn } from "./fees";
+import { lockMember } from "./lock";
 import { PURCHASE_DAY, RETURN_WINDOW_STARTS, returnView } from "./rules";
 import { readRentalState } from "./state";
 import type { CopyStatus, DiscCondition } from "./types";

@@ -143,7 +143,7 @@ export function addFormat(actor: Actor, input: { titleId: string; format: string
 }
 
 function cost(cents: number): number {
-  if (!Number.isInteger(cents) || cents < 1 || cents > 100_000) throw new Refused("Enter a replacement cost between $0.01 and $1,000.00.");
+  if (!Number.isInteger(cents) || cents < 1 || cents > 100_000) throw new Refused("Enter a replacement cost above zero, up to $1,000.00.");
   return cents;
 }
 
