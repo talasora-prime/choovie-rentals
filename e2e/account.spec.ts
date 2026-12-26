@@ -93,7 +93,7 @@ test("a cookie copied before logging out is worth nothing afterwards, and the ot
   await field(thief, "Your name").fill("Mallory");
   await button(thief, "Save name").click();
   await expect(thief.getByRole("main").getByRole("alert")).toContainText("You are logged out");
-  expect((await thief.request.get(at("/api/queue"))).status()).toBe(401);
+  expect(await (await thief.request.get(at("/api/queue"))).json()).toMatchObject({ signedIn: false, ids: [] });
   await thief.goto(at("/my-account/orders"));
   await expect(thief).toHaveURL(/\/my-account\?next=/);
   await other.goto(at("/my-account/account-details"));

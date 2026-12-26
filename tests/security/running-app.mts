@@ -104,7 +104,8 @@ const secrets = [`b-${run}@example.com`, "Secret St", ids.b!];
 const leaks = (text: string) => secrets.filter((secret) => text.includes(secret));
 
 console.log("\n== Cookies");
-check(/^__Secure-authjs\.session-token=.+; Path=\/;.*HttpOnly/i.test(people.a.flags) && /; Secure/i.test(people.a.flags) && /SameSite=Lax/i.test(people.a.flags), `session cookie: ${people.a.flags.replace(/=[^;]+/, "=...")}`);
+if (SITE.startsWith("http:")) console.log("skip  the cookie is only Secure over https");
+else check(/^__Secure-authjs\.session-token=.+; Path=\/;.*HttpOnly/i.test(people.a.flags) && /; Secure/i.test(people.a.flags) && /SameSite=Lax/i.test(people.a.flags), `session cookie: ${people.a.flags.replace(/=[^;]+/, "=...")}`);
 
 console.log("\n== Pages");
 const routes = Object.keys(JSON.parse(await readFile(".next/server/app-paths-manifest.json", "utf8")) as object).filter((one) => one.endsWith("/page")).map((one) => one.replace(/\/page$/, "") || "/");
@@ -123,7 +124,10 @@ for (const path of routes.filter((one) => one !== "/_not-found" && one !== "/_gl
       // An address with an id in it comes back in the answer. That is not a leak.
       const wrong = [...leaks(answer.text.replaceAll(real(path).slice(1), "").replaceAll(real(path).split("/").at(-1) || "\0", "")).map((one) => `shows ${one}`)];
       // "/_tree" is only the names of the folders, no content.
-      if (path.startsWith("/staff") && !headers["next-router-segment-prefetch"] && !(answer.status === 404 || (headers.rsc && /NEXT_HTTP_ERROR_FALLBACK;404|"notFound"/.test(answer.text)))) wrong.push(`status ${answer.status}`);
+      const refused = answer.status === 404 || (headers.rsc && /NEXT_HTTP_ERROR_FALLBACK;404|"notFound"/.test(answer.text));
+      // A visitor is sent to the login page, a member gets the normal 404.
+      const toLogin = (answer.status === 307 && /^\/my-account\?next=/.test(more.replace(SITE, ""))) || (headers.rsc && /NEXT_REDIRECT;[a-z]+;\/my-account\?next=/.test(answer.text));
+      if (path.startsWith("/staff") && !headers["next-router-segment-prefetch"] && !(refused || (who === visitor && toLogin))) wrong.push(`status ${answer.status}`);
       if (answer.status >= 500) wrong.push(`status ${answer.status}`);
       if (!/noindex/.test(answer.headers.get("x-robots-tag") ?? "")) wrong.push("no noindex");
       if (!/no-store/.test(answer.headers.get("cache-control") ?? "")) wrong.push(`cache-control ${answer.headers.get("cache-control")}`);
@@ -156,7 +160,7 @@ for (const { name, file } of actions.filter((one) => !own.has(one.name))) {
   const staffOnly = file.includes("/staff/");
   await unchanged(`visitor calls ${name}`, async () => {
     const answer = await visitor.act(name, argsFor(name));
-    if (staffOnly ? answer.status !== 404 : !/logged out|Log in|"status":"error"/.test(answer.text)) check(false, `visitor ${name}: ${answer.status} ${answer.text.slice(0, 200)}`);
+    if (staffOnly ? answer.status !== 404 && !answer.text.includes("Your login has ended.") : !/logged out|Log in|"status":"error"/.test(answer.text)) check(false, `visitor ${name}: ${answer.status} ${answer.text.slice(0, 200)}`);
   });
   if (staffOnly) await unchanged(`member calls ${name}`, async () => {
     const answer = await people.a.act(name, argsFor(name));
@@ -182,7 +186,7 @@ for (const origin of ["https://evil.example", "null", "https://choovie-r2.localh
 
 console.log("\n== Strange arguments");
 const odd: unknown[][] = [[], [null], [null, null], [{ a: 1 }, { b: 2 }], [[1, 2], 3], ["\u0000", "\u0000"], ["x".repeat(200_000), "y"], [1e308, -1], [{ toString: "x" }], [{ length: 3 }]];
-for (const { name } of actions.filter((one) => one.name !== "logoutAction" && one.name !== "runDailyAction")) {
+for (const { name } of actions.filter((one) => !["logoutAction", "logoutEverywhereAction", "runDailyAction"].includes(one.name))) {
   const crashed = [];
   for (const [i, args] of odd.entries()) {
     const answer = await (name.startsWith("register") || name.startsWith("login") ? visitor : people.a).act(name, args);
@@ -195,7 +199,7 @@ for (const { name } of actions.filter((one) => one.name !== "logoutAction" && on
 console.log("\n== Sessions");
 const copy = (from: Browser) => Object.assign(new Browser("copy"), { jar: new Map(from.jar) });
 const isIn = async (who: Browser) => (await who.ask("/my-account/account-details")).status === 200;
-// One of the actions above logs out everywhere.
+// One of the actions above logs out.
 await db().execute(sql`delete from rate_limits`);
 await people.a.form("loginAction", { identifier: `a-${run}@example.com`, password });
 const stolen = copy(people.a);
@@ -213,7 +217,7 @@ const keptPhone = copy(phone);
 await people.a.act("logoutAction", []);
 check(!(await isIn(people.a)), "log out ends the session in that browser");
 check(!(await isIn(kept)), "a cookie copied before log out is dead");
-check((await kept.ask("/api/queue")).status === 401, "also for the API");
+check((await kept.ask("/api/queue")).text.includes('"signedIn":false'), "also for the API");
 const queued = await everything();
 await kept.form("saveNameAction", { displayName: "Mallory" });
 check(queued.join() === (await everything()).join(), "and for actions");

@@ -28,9 +28,11 @@ export default async function Page() {
         <section aria-labelledby="details-devices">
           <div><h2 id="details-devices" className="ui-h3">Devices</h2><p className="acc-muted">Lost a phone, or logged in on a computer that isn&apos;t yours?</p></div>
           <div>
-            <ActionDialog label="Log out on all devices" look="secondary" title="Log out on all devices?" confirm="Log out on all devices" action={logoutEverywhereAction}>
-              <p>This logs you out everywhere, also here. Your password stays the same.</p>
-            </ActionDialog>
+            <div>
+              <ActionDialog label="Log out on all devices" look="secondary" title="Log out on all devices?" confirm="Log out on all devices" action={logoutEverywhereAction}>
+                <p>This logs you out everywhere, also here. Your password stays the same.</p>
+              </ActionDialog>
+            </div>
           </div>
         </section>
       </div>
