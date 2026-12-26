@@ -1,6 +1,6 @@
 // Taking money. Stripe test mode when its test keys are set, otherwise the built-in preview gateway, which moves no money.
 import { eq } from "drizzle-orm";
-import { db } from "@/db";
+import { db, type DbOrTx } from "@/db";
 import { payments } from "@/db/schema";
 import { stripeTestConfigured } from "@/lib/stripe";
 
@@ -14,34 +14,57 @@ export type Charge = {
   /** The same key never charges twice, also when a job or a click repeats. */
   idempotencyKey: string;
 };
-export type ChargeResult = { ok: true; paymentId: string; replayed: boolean } | { ok: false; paymentId: string | null; error: string };
+export type ChargeResult =
+  | { ok: true; paymentId: string; replayed: boolean; reference: string | null }
+  | { ok: false; paymentId: string | null; error: string };
+
+/** What the gateway said. Throwing means "unknown": nothing is recorded and the same key may be tried again. */
+export type StripeCharger = (charge: Charge, reader: DbOrTx) => Promise<{ ok: boolean; reference: string | null; error?: string }>;
 
 export function gatewayName(): GatewayName {
   return stripeTestConfigured() ? "stripe" : "preview";
 }
 
-type StripeCharger = (charge: Charge) => Promise<{ ok: boolean; reference: string | null; error?: string }>;
-let stripeCharger: StripeCharger | null = null;
-/** src/lib/payments/stripe-charge.ts registers the off-session charge. Tests register a double. */
+let testCharger: StripeCharger | null = null;
+/** Tests only: stand in for Stripe. */
 export function setStripeCharger(charger: StripeCharger | null): void {
-  stripeCharger = charger;
+  testCharger = charger;
 }
 
-/** Charge the member's saved payment method. Used for renewals and fees, never for a card typed right now. */
-export async function chargeMember(charge: Charge): Promise<ChargeResult> {
+async function chargeWithStripe(charge: Charge, reader: DbOrTx) {
+  const charger = testCharger ?? (await import("./stripe-charge")).chargeSavedCard;
+  return charger(charge, reader);
+}
+
+/**
+ * Charge the member's saved payment method: renewals, fees, Priority Mail. Pass the open transaction when the payment
+ * belongs to a change that may still be rolled back; Stripe's own key then keeps a second try from paying twice.
+ */
+export async function chargeMember(charge: Charge, database: DbOrTx = db()): Promise<ChargeResult> {
   if (!Number.isInteger(charge.amountCents) || charge.amountCents <= 0) return { ok: false, paymentId: null, error: "The amount is not valid." };
-  const [before] = await db().select().from(payments).where(eq(payments.idempotencyKey, charge.idempotencyKey)).limit(1);
-  if (before) return before.status === "succeeded" ? { ok: true, paymentId: before.id, replayed: true } : { ok: false, paymentId: before.id, error: "This payment failed before." };
-  const gateway = gatewayName();
-  let outcome: { ok: boolean; reference: string | null; error?: string } = { ok: true, reference: null };
-  if (gateway === "stripe") {
-    outcome = stripeCharger ? await stripeCharger(charge) : { ok: false, reference: null, error: "Stripe charging is not ready." };
+  const [before] = await database.select().from(payments).where(eq(payments.idempotencyKey, charge.idempotencyKey)).limit(1);
+  if (before) {
+    return before.status === "succeeded"
+      ? { ok: true, paymentId: before.id, replayed: true, reference: before.reference }
+      : { ok: false, paymentId: before.id, error: "This payment failed before." };
   }
-  const [row] = await db()
+  const gateway = gatewayName();
+  let outcome: Awaited<ReturnType<StripeCharger>> = { ok: true, reference: null };
+  if (gateway === "stripe") {
+    try {
+      outcome = await chargeWithStripe(charge, database);
+    } catch (error) {
+      console.error(`Charge ${charge.idempotencyKey} got no answer: ${error instanceof Error ? error.name : "unknown error"}`);
+      return { ok: false, paymentId: null, error: "The payment service didn't answer. Try again in a minute." };
+    }
+  }
+  const [row] = await database
     .insert(payments)
     .values({ ...charge, gateway, status: outcome.ok ? "succeeded" : "failed", reference: outcome.reference })
     .onConflictDoNothing({ target: payments.idempotencyKey })
     .returning({ id: payments.id });
-  if (!row) return chargeMember(charge);
-  return outcome.ok ? { ok: true, paymentId: row.id, replayed: false } : { ok: false, paymentId: row.id, error: outcome.error ?? "The payment failed." };
+  if (!row) return chargeMember(charge, database);
+  return outcome.ok
+    ? { ok: true, paymentId: row.id, replayed: false, reference: outcome.reference }
+    : { ok: false, paymentId: row.id, error: outcome.error ?? "The payment failed." };
 }
