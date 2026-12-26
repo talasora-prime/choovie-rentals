@@ -31,7 +31,8 @@ several on the staff's phone pages; they are fixed here. "Best of all shops" can
 | 9 | Staff read "CH-… is marked as lost" before they had confirmed it | should | Fixed |
 | 10 | Queue: "Season 1, disc 1" stood under the format button, away from its title | should | Fixed |
 | 11 | "Add all 4 discs" in two lines on a phone; one lone poster in the last row; damage form narrower than its pop-up; "Facts from: repo" | should | Fixed |
-| 12 | The footer had no way to write to us | should | In `lead/popups`, not here |
+| 12 | With the keyboard, about once in ten times the focus fell back to the top of the page after "Add all discs" or Undo (slow computer) | should | Fixed |
+| 13 | The footer had no way to write to us | should | In `lead/popups`, not here |
 
 ![Welcome page after paying, before and after](final-look/welcome-before-after.webp)
 ![Staff on a phone, before, after, and with Log out](final-look/staff-phone-before-after.webp)
