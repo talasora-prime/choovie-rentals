@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ActionForm } from "@/components/staff/ActionForm";
 import { BoxStatus, returnText } from "@/components/staff/labels";
 import { Pager, SearchForm, StaffHead, Status, Table, Tabs } from "@/components/staff/parts";
+import { TickAll } from "@/components/staff/TickAll";
 import { ButtonLink } from "@/components/ui/Button";
+import { TextField } from "@/components/ui/Field";
 import { EmptyState } from "@/components/ui/Notice";
+import { now, shopDay } from "@/lib/clock";
 import { requireStaff } from "@/lib/staff/access";
 import { BOX_VIEWS, countBoxes, listBoxes, type BoxListView, type BoxRow } from "@/lib/staff/boxes";
 import { dayText, timeText } from "@/lib/staff/format";
 import { one, pageOf, pick, type Search } from "@/lib/staff/paging";
+import { manyDeliveredAction } from "../_actions/boxes";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -17,11 +22,15 @@ const VIEWS: Record<BoxListView, { tab: string; when: string; empty: string }> =
   waiting: { tab: "Waiting for order 2", when: "Opened", empty: "No box waits for a second order." },
   out: { tab: "With members", when: "Shipped", empty: "No box is out." },
   overdue: { tab: "Overdue", when: "Delivered", empty: "Nobody is past the return date." },
+  missing: { tab: "Discs missing", when: "Delivered", empty: "Every return is complete." },
   returning: { tab: "Coming back", when: "Scanned", empty: "No return is on its way." },
   closed: { tab: "Closed", when: "Closed", empty: "No box is closed yet." },
 };
 const WHEN = (row: BoxRow, view: BoxListView) =>
-  ({ ready: row.readyAt, packed: row.packedAt, waiting: row.openedAt, out: row.shippedAt, overdue: row.deliveredAt, returning: row.returnScannedAt, closed: row.closedAt })[view];
+  ({ ready: row.readyAt, packed: row.packedAt, waiting: row.openedAt, out: row.shippedAt, overdue: row.deliveredAt, missing: row.deliveredAt, returning: row.returnScannedAt, closed: row.closedAt })[view];
+
+/** The id of the form that the ticked boxes belong to. */
+const DELIVERED = "delivered";
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Search> }) {
   await requireStaff();
@@ -31,6 +40,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const [list, counts] = await Promise.all([listBoxes(view, q, pageOf(search)), countBoxes()]);
   const { when, empty } = VIEWS[view];
   const packing = view === "ready" || view === "packed";
+  const onTheWay = view === "out" ? list.rows.filter((row) => row.status === "shipped") : [];
   const first = list.rows.find((row) => !row.paused) ?? list.rows[0];
   return (
     <>
@@ -47,9 +57,18 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <SearchForm path="/staff/orders" search={search} label="Box number, name or email" keep={["view"]} />
       {list.rows.length ? (
         <>
-          <Table label={VIEWS[view].tab} head={["Box", "Member", { text: "Discs", className: "st-right" }, { text: when, className: "st-wide" }, "State"]}>
+          {onTheWay.length ? (
+            <section className="st-panel mb-4" aria-label="Mark boxes as delivered">
+              <ActionForm id={DELIVERED} action={manyDeliveredAction} button="Mark ticked boxes as delivered" row>
+                <TextField label="Delivered on" hint="Tick the boxes USPS delivered on this day. Their return date counts from it." name="day" type="date" defaultValue={shopDay(now())} max={shopDay(now())} required />
+                <TickAll form={DELIVERED} name="box" />
+              </ActionForm>
+            </section>
+          ) : null}
+          <Table label={VIEWS[view].tab} head={[...(onTheWay.length ? [{ text: "Arrived", className: "st-tick" }] : []), "Box", "Member", { text: "Discs", className: "st-right" }, { text: when, className: "st-wide" }, "State"]}>
             {list.rows.map((row) => (
               <tr key={row.id}>
+                {onTheWay.length ? <td className="st-tick">{row.status === "shipped" ? <label><input type="checkbox" form={DELIVERED} name="box" value={row.id} /><span className="sr-only">Box {row.number} has arrived</span></label> : null}</td> : null}
                 <td><Link className="st-link st-num" href={`/staff/boxes/${row.number}`} prefetch={false}>{row.number}</Link></td>
                 <td>{row.member}</td>
                 <td className="st-right st-num">{packing ? `${row.packed} of ${row.discs}` : row.settled && view !== "closed" ? `${row.discs - row.settled} of ${row.discs} out` : row.discs}</td>
@@ -78,6 +97,7 @@ function Note({ row, view }: { row: BoxRow; view: BoxListView }) {
       </span>
     );
   }
+  if (view === "missing") return <Status tone={row.returns.pausesShipping ? "bad" : "warn"}>{row.returns.daysOut === null ? "No delivery day" : `Day ${row.returns.daysOut}`}</Status>;
   // An overdue box already says its day.
   const returns = row.returns.pausesShipping && row.returns.dueDay ? `due ${dayText(row.returns.dueDay)}` : returnText(row.returns);
   return <><BoxStatus status={row.status} returns={row.returns} />{view === "out" || view === "overdue" ? <span className="st-dim st-wide"> {returns}</span> : null}</>;

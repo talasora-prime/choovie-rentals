@@ -70,6 +70,31 @@ export async function openReplacementFees(tx: Tx, actor: Actor, box: Box, at: Da
   return { opened: made.length, withoutCost: out.length - priced.length };
 }
 
+/**
+ * Day 60, and the box came back without these discs. The rules only speak of whole boxes, so nobody is emailed or charged until staff
+ * approve it. A fee that ended by itself when the return arrived is opened again, one that staff waived stays waived.
+ */
+export async function proposeMissingFees(tx: Tx, box: Box, at: Date): Promise<number> {
+  const out = (await boxItems(tx, box.id)).filter((item) => !item.settled && item.replacementCents);
+  let opened = 0;
+  for (const item of out) {
+    const [fee] = await tx
+      .insert(fees)
+      .values({ memberId: box.memberId, boxId: box.id, kind: "replacement", subject: subjectOf(item), reason: `Missing from the return: ${discName(item)}`, amountCents: item.replacementCents!, createdAt: at })
+      .onConflictDoUpdate({
+        target: [fees.kind, fees.subject],
+        set: { amountCents: item.replacementCents!, reason: `Missing from the return: ${discName(item)}`, createdAt: at, status: "pending", notifiedAt: null, paymentId: null },
+        // Only waiveFee, a person's decision, writes down what the fee was before.
+        setWhere: sql`${fees.status} = 'waived' and not exists (select 1 from audit_log a where a.entity = 'fee' and a.entity_id = ${fees.id}::text and a.action = 'fee.waived' and a.data ? 'was')`,
+      })
+      .returning();
+    if (!fee) continue;
+    opened += 1;
+    await audit(tx, { actorId: null, action: "fee.proposed", entity: "fee", entityId: fee.id, data: { kind: "replacement", box: box.number, amountCents: fee.amountCents, reason: fee.reason } });
+  }
+  return opened;
+}
+
 /** New damage found at check-in. It only waits for a decision: no email and no charge until staff approve it. */
 export async function proposeDamageFee(tx: Tx, box: Box, item: BoxItem, at: Date): Promise<boolean> {
   if (!item.replacementCents) return false;
@@ -112,19 +137,21 @@ async function lockFee(tx: Tx, feeId: string): Promise<{ fee: Fee; box: Box | nu
   return { fee: fee!, box };
 }
 
-/** Staff agree to charge for new damage. This sends the email; the job charges it later. */
+/** Staff agree to charge for new damage, or for a disc that was missing from a return. This sends the email; the job charges it later. */
 export function approveFee(actor: Actor, input: { feeId: string; amountCents: number }, database: Database = db()): Promise<Done | No> {
   return change(database, async (tx) => {
     const at = now();
     const { fee, box } = await lockFee(tx, input.feeId);
     if (fee.status === "notified" || fee.status === "charged") return { ok: true, repeat: true, message: "This fee was approved before." };
-    if (fee.status !== "pending" || fee.kind !== "damage" || !box) throw new Refused("Only a new damage fee can be approved.");
+    if (fee.status !== "pending" || fee.kind === "label" || !box) throw new Refused("Only a fee that waits for a decision can be approved.");
     const item = (await boxItems(tx, box.id)).find((one) => subjectOf(one) === fee.subject);
     const most = item?.replacementCents ?? fee.amountCents;
     if (!Number.isInteger(input.amountCents) || input.amountCents < 1) throw new Refused("Enter an amount above $0.00.");
     if (input.amountCents > most) throw new Refused(`The most you can charge is the replacement cost, ${dollars(most)}.`);
     await tx.update(fees).set({ amountCents: input.amountCents }).where(eq(fees.id, fee.id));
-    await notify(tx, box, "damage_notice", [{ ...fee, amountCents: input.amountCents }], item ? [item] : [], at);
+    if (fee.kind === "replacement" && (await isBack(tx, fee, box))) throw new Refused("This disc is back or on its way.");
+    // Always a new email: this fee may have had one before the return arrived.
+    await notify(tx, box, fee.kind === "damage" ? "damage_notice" : "purchase_notice", [{ ...fee, amountCents: input.amountCents }], item ? [{ ...item, replacementCents: input.amountCents }] : [], at, fee.kind === "replacement");
     await audit(tx, { actorId: actor.id, action: "fee.approved", entity: "fee", entityId: fee.id, data: { amountCents: input.amountCents, box: box.number } });
     return { ok: true, message: `${dollars(input.amountCents)} approved. The member is emailed first, the charge follows after ${NOTICE_HOURS} hours.` };
   });
@@ -132,14 +159,15 @@ export function approveFee(actor: Actor, input: { feeId: string; amountCents: nu
 
 export function waiveFee(actor: Actor, input: { feeId: string; reason: string }, database: Database = db()): Promise<Done | No> {
   return change(database, async (tx) => {
-    const { fee } = await lockFee(tx, input.feeId);
+    const { fee, box } = await lockFee(tx, input.feeId);
     if (fee.status === "waived") return { ok: true, repeat: true, message: "This fee was waived before." };
     if (fee.status === "charged") throw new Refused("This fee is already charged. A refund is made in the payment system.");
     const reason = input.reason.trim();
     if (!reason) throw new Refused("Write a short reason.");
     await tx.update(fees).set({ status: "waived" }).where(eq(fees.id, fee.id));
     await audit(tx, { actorId: actor.id, action: "fee.waived", entity: "fee", entityId: fee.id, data: { why: reason.slice(0, 300), was: fee.status } });
-    return { ok: true, message: `${dollars(fee.amountCents)} waived.` };
+    const open = fee.kind === "replacement" && box && box.status !== "closed" ? ` Will the disc never come back? Mark it as lost on the page of box ${box.number}, so the box can close.` : "";
+    return { ok: true, message: `${dollars(fee.amountCents)} waived.${open}` };
   });
 }
 

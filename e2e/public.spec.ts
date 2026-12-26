@@ -153,12 +153,12 @@ test("on a phone the filters open in a sheet that says what you get", async ({ p
   await expect(sheet).toBeHidden();
 });
 
-test("search opens with /, answers while typing and follows the arrows", async ({ page }) => {
-  await page.goto("/");
-  await expect(async () => {
-    await page.keyboard.press("/");
-    await expect(page.getByRole("dialog", { name: "Search" })).toBeVisible({ timeout: 500 });
-  }).toPass();
+test("search answers while typing and follows the arrows", async ({ page }) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  // People who speak to their computer would open it by accident (WCAG 2.1.4).
+  await page.keyboard.press("/");
+  await expect(page.getByRole("dialog", { name: "Search" })).toHaveCount(0);
+  await page.getByRole("banner").getByRole("link", { name: "Search" }).click();
   const box = page.getByRole("combobox", { name: "Search movies and shows" });
   await expect(box).toBeFocused();
   await box.fill("interstellar");

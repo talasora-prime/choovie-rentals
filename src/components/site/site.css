@@ -21,14 +21,12 @@
   .site-tool { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 46px; min-height: 46px; padding-inline: 10px; border-radius: 6px; color: #fff; font-size: 17px; font-weight: 540; white-space: nowrap; cursor: pointer; }
   .site-tool svg { flex: none; }
   .site-count { display: grid; place-items: center; min-width: 22px; height: 22px; padding-inline: 6px; border-radius: 11px; background: #fff; color: #14102c; font-size: 14px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-  .site-search kbd { display: grid; place-items: center; width: 22px; height: 22px; margin-left: auto; border: 1px solid var(--color-edge); border-radius: 4px; color: var(--color-muted); font: 560 14px/1 var(--ff-text), sans-serif; }
   .site-account span { max-width: 15ch; overflow: hidden; text-overflow: ellipsis; }
   @media (hover: hover) {
     .site-nav a:hover { color: #fff; }
     .site-tool:hover { background: #ffffff14; }
   }
   @media (max-width: 1119px) {
-    .site-search kbd { display: none; }
     /* Only the icon is seen; the words still name the link. */
     .site-tool > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .site-tool .site-count { position: absolute; top: 2px; right: 1px; min-width: 19px; height: 19px; padding-inline: 5px; font-size: 13px; }
@@ -43,6 +41,17 @@
     .site-search:hover { border-color: var(--color-edge); background: transparent; }
   }
 
+  /* Room for four buttons beside the logo, which keeps its size. */
+  @media (max-width: 359px) {
+    .site-tools { gap: 0; margin-right: -14px; }
+    .site-tool { min-width: 42px; padding-inline: 8px; }
+  }
+  /* A low window, or a page at 400 %: bars that stick would take most of it. */
+  @media (max-height: 559px) {
+    html { scroll-padding-top: 16px; }
+    .site-head { position: static; }
+  }
+
   .site-sheet a { display: flex; align-items: center; min-height: 58px; border-top: 1px solid var(--color-line); font: 660 26px/1.1 var(--ff-title), sans-serif; }
   .site-sheet li:first-child a { border-top: 0; }
   .site-sheet a[aria-current] { color: var(--color-gold-soft); }
@@ -55,7 +64,7 @@
   .site-foot-brand img { width: 164px; height: auto; }
   .site-foot-brand p { max-width: 30ch; margin-top: 18px; color: var(--color-muted); }
   .site-foot h2 { margin-bottom: 6px; font: 660 21px/1.2 var(--ff-title), sans-serif; }
-  .site-foot li a { display: inline-flex; align-items: center; min-height: 38px; color: var(--color-soft); }
+  .site-foot li a { display: inline-flex; align-items: center; min-width: 44px; min-height: 38px; color: var(--color-soft); }
   .site-foot-end { display: flex; flex-wrap: wrap; gap: 6px 28px; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--color-line); font-size: 15px; color: var(--color-muted); }
   .site-preview { margin-left: auto; }
   @media (hover: hover) { .site-foot li a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; } }
@@ -64,5 +73,13 @@
     .site-foot-brand { grid-column: 1 / -1; }
     .site-foot li a { min-height: 44px; }
     .site-preview { margin-left: 0; }
+  }
+
+  @media (forced-colors: active) {
+    /* The logo is drawn for a dark ground, so it brings its own. */
+    .site-logo img, .site-foot-brand img { forced-color-adjust: none; background: #020017; box-shadow: 0 0 0 5px #020017; }
+    .site-nav a[aria-current]::after { height: 3px; background: Highlight; }
+    .site-sheet a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }
+    .site-count { outline: 1px solid; }
   }
 }

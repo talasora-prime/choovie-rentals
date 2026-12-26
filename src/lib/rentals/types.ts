@@ -31,6 +31,8 @@ export const EMAIL_KINDS = [
   "payment_failed",
   "order_preparing",
   "order_waiting",
+  "single_declined",
+  "disc_left_out",
   "box_shipped",
   "return_reminder",
   "return_overdue",
