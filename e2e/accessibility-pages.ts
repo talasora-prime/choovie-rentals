@@ -1,12 +1,15 @@
 // Every page of the site, for the accessibility checks. A page.tsx that is missing here fails "every page is in the table".
 import type { Page } from "@playwright/test";
 
+/** The tests have their own members, so nobody's changes by hand get in the way. */
+export const E2E = "e2e-";
+
 export type Entry = {
   /** The folder in src/app, as Next writes it. */
   route: string;
   /** The address to open. */
   path: string;
-  /** Log in as this member of scripts/dev/account-states.ts. */
+  /** Log in as a member in this state, from scripts/dev/account-states.ts. */
   as?: string;
   /** What is on the screen, when it is not the page as it arrives. */
   state?: string;
@@ -26,6 +29,7 @@ const link = (name: string | RegExp) => async (page: Page) => {
   const from = page.url();
   await main(page).getByRole("link", { name }).first().click();
   await page.waitForURL((url) => url.href !== from);
+  await main(page).getByRole("heading", { level: 1 }).first().waitFor();
 };
 const search = (words: string) => async (page: Page) => {
   await page.getByRole("banner").getByRole("link", { name: "Search" }).click();
@@ -128,15 +132,15 @@ export const ENTRIES: Entry[] = [
   { route: "/staff/orders", path: "/staff/orders?view=overdue", as: "staff", state: "overdue" },
   { route: "/staff/orders", path: "/staff/orders?q=qqqqzzzz", as: "staff", state: "nothing found" },
   { route: "/staff/orders/slips", path: "/staff/orders/slips", as: "staff" },
-  { route: "/staff/boxes/[number]", path: "/staff/orders?view=ready", as: "staff", state: "to pack", act: link("Start packing") },
-  { route: "/staff/boxes/[number]", path: "/staff/orders?view=packed", as: "staff", state: "to ship", act: link("Start shipping") },
-  { route: "/staff/boxes/[number]", path: "/staff/orders?view=waiting", as: "staff", state: "waiting, second question", act: steps(link(/^\d+$/), async (page) => {
+  { route: "/staff/boxes/[number]", path: `/staff/orders?view=ready&q=${E2E}box-ready`, as: "staff", state: "to pack", act: link(/^\d+$/) },
+  { route: "/staff/boxes/[number]", path: `/staff/orders?view=packed&q=${E2E}packed`, as: "staff", state: "to ship", act: link(/^\d+$/) },
+  { route: "/staff/boxes/[number]", path: `/staff/orders?view=waiting&q=${E2E}waiting`, as: "staff", state: "waiting, second question", act: steps(link(/^\d+$/), async (page) => {
     const why = main(page).getByLabel("How did they ask?");
     if (await why.count()) await why.fill("Email");
   }, press("Ship this order alone")) },
-  { route: "/staff/boxes/[number]", path: "/staff/orders?view=out", as: "staff", state: "with the member", act: link(/^\d+$/) },
-  { route: "/staff/boxes/[number]", path: "/staff/orders?view=returning", as: "staff", state: "coming back", act: link(/^\d+$/) },
-  { route: "/staff/boxes/[number]/slip", path: "/staff/orders?view=ready", as: "staff", act: steps(link("Start packing"), link("Packing slip")) },
+  { route: "/staff/boxes/[number]", path: `/staff/orders?view=out&q=${E2E}delivered`, as: "staff", state: "with the member", act: link(/^\d+$/) },
+  { route: "/staff/boxes/[number]", path: `/staff/orders?view=returning&q=${E2E}returning`, as: "staff", state: "coming back", act: link(/^\d+$/) },
+  { route: "/staff/boxes/[number]/slip", path: `/staff/orders?view=ready&q=${E2E}box-ready`, as: "staff", act: steps(link(/^\d+$/), link("Packing slip")) },
   { route: "/staff/check-in", path: "/staff/check-in", as: "staff" },
   { route: "/staff/check-in", path: "/staff/check-in", as: "staff", state: "code refused", act: async (page) => {
     await page.getByLabel("Scan a disc code").fill("CH-NOPE");
@@ -151,3 +155,9 @@ export const ENTRIES: Entry[] = [
 
 /** Pages that the member's journey at the end of accessibility.spec.ts reaches, because their address is made on the way. */
 export const JOURNEY = ["/checkout/placed/[id]"];
+
+/** Staff pages that e2e/staff-catalog.spec.ts opens and checks with the same rules. */
+export const STAFF_CATALOG = [
+  "/staff/titles", "/staff/titles/[slug]", "/staff/titles/[slug]/edit", "/staff/titles/[slug]/labels", "/staff/members", "/staff/members/[id]",
+  "/staff/codes", "/staff/codes/[code]", "/staff/emails", "/staff/emails/[id]", "/staff/jobs", "/staff/log",
+];

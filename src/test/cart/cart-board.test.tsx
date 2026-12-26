@@ -8,7 +8,7 @@ const { router, actions } = vi.hoisted(() => ({
   router: { push: vi.fn(), refresh: vi.fn() },
   actions: { fillOrderAction: vi.fn(), moveBackAction: vi.fn(), putBackAction: vi.fn() },
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => router }));
 vi.mock("@/lib/cart/actions", () => actions);
 
 const many = (count: number, more: Partial<DiscView> = {}): DiscView[] =>
@@ -51,6 +51,19 @@ describe("the cart", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     expect(actions.moveBackAction).toHaveBeenCalledWith("d2");
     await waitFor(() => expect(actions.putBackAction).toHaveBeenCalledWith("d2"));
+  });
+
+  it("gives the focus to the next disc when one goes back, and says the count when one comes in", async () => {
+    const { rerender } = show(many(6));
+    const now = (cart: DiscView[]) => rerender(<ToastProvider><CartBoard cart={cart} order={{ slot: 1, size: 6, fewest: 6 }} waiting={0} status={{ canOrder: true, notice: null }} shelf={[]} /></ToastProvider>);
+    const back = (n: number) => screen.getByRole("button", { name: `Back to queue: Film ${n}` });
+    router.refresh.mockImplementationOnce(() => now(many(6).filter((disc) => disc.discId !== "d2")));
+    back(2).focus();
+    fireEvent.click(back(2));
+    await waitFor(() => expect(back(3)).toHaveFocus());
+    router.refresh.mockImplementationOnce(() => now(many(6)));
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Film 2 is in your order again. Order 1 has 6 of 6 discs.")).toBeTruthy();
   });
 
   it("stops a disc that just went out of stock and names the way out", () => {

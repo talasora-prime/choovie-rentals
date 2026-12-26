@@ -4,6 +4,7 @@ import { AccountStep } from "@/components/plans/AccountStep";
 import { PayForm } from "@/components/plans/PayForm";
 import { CodeForm, quoteLines, Summary } from "@/components/plans/Summary";
 import { changeHref, longDate, perMonth } from "@/components/plans/words";
+import { ChangeNews } from "@/components/ui";
 import { shelf } from "@/lib/catalog/queries";
 import { gatewayName } from "@/lib/payments";
 import { listCards } from "@/lib/payments/cards";
@@ -41,8 +42,14 @@ export default async function StartPage({ searchParams }: { searchParams: Query 
       </div>
       <Summary plan={plan} discs={discs} lines={quoteLines(quote)}>
         <CodeForm quote={quote} tried={code} />
+        <ChangeNews
+          watch={`${code} ${good}`}
+          text={quote.codeError ? "" : quote.discount ? `${quote.discount.percentOff}% off with code ${good}. You pay ${today} today.` : `No discount code. You pay ${today} today.`}
+          focus={['.su-code [aria-invalid="true"]', ".su-code-on a", ".su-code summary"]}
+        />
       </Summary>
       <div className="su-steps">
+        <ChangeNews watch={member ? "pay" : "account"} text={member ? "You are logged in. Next: payment." : ""} focus={[member ? "#step-pay" : "#step-account"]} />
         <section aria-labelledby="step-account">
           <h2 id="step-account" className="ui-h2">1. Your account</h2>
           {member ? (

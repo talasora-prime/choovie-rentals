@@ -4,6 +4,7 @@ import Link from "next/link";
 import { startTransition, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Choice } from "@/components/ui/Field";
+import { useLastWord } from "./useLastWord";
 
 export type ScanAnswer = { ok: boolean; message: string; repeat?: boolean; box?: number };
 type Entry = ScanAnswer & { id: number; code: string };
@@ -36,7 +37,7 @@ function refuseSound(): void {
 export function ScanForm({ scan, label = "Scan a disc code", conditions, autoFocus = true }: {
   scan: (code: string, condition: string) => Promise<ScanAnswer>;
   label?: string;
-  /** Radio buttons that go back to the first one after every scan. */
+  /** Radio buttons that go back to the first one after every scan. A tap goes on to the scan field; the arrow keys stay, so every choice can be reached. */
   conditions?: { value: string; label: string }[];
   autoFocus?: boolean;
 }) {
@@ -47,6 +48,7 @@ export function ScanForm({ scan, label = "Scan a disc code", conditions, autoFoc
   const [condition, setCondition] = useState(conditions?.[0]?.value ?? "");
   const [waiting, setWaiting] = useState(0);
   const [log, setLog] = useState<Entry[]>([]);
+  const lastWord = useLastWord();
   // React sets focus before the page is ready to listen, so ask once more.
   useEffect(() => {
     if (autoFocus) input.current?.focus();
@@ -67,6 +69,7 @@ export function ScanForm({ scan, label = "Scan a disc code", conditions, autoFoc
       line.current = answer.then(() => undefined);
       const result = await answer;
       if (!result.ok) refuseSound();
+      lastWord(result);
       setWaiting((n) => n - 1);
       setLog((before) => [{ ...result, id: next.current++, code }, ...before].slice(0, 12));
     });
@@ -80,7 +83,7 @@ export function ScanForm({ scan, label = "Scan a disc code", conditions, autoFoc
           <fieldset className="st-conditions">
             <legend>Condition of the next disc</legend>
             {conditions.map((one) => (
-              <Choice key={one.value} type="radio" name="condition" label={one.label} checked={condition === one.value} onChange={() => { setCondition(one.value); input.current?.focus(); }} />
+              <Choice key={one.value} type="radio" name="condition" label={one.label} checked={condition === one.value} onChange={() => setCondition(one.value)} onClick={(event) => { if (event.detail > 0) input.current?.focus(); }} />
             ))}
           </fieldset>
         ) : null}

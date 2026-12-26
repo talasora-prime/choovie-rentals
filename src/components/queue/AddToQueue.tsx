@@ -8,7 +8,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { FormatMark } from "@/components/ui/FormatMark";
 import { useToast } from "@/components/ui/Toast";
 import { FORMAT_LABEL, type DiscFormat, type DiscOption, type TitleCard } from "@/lib/catalog/types";
-import { addAfterLogin, useQueue } from "./QueueProvider";
+import { addAfterLogin, useQueue, type QueueAnswer } from "./QueueProvider";
 import "./add-to-queue.css";
 
 /** The first format that is on the shelf now, in the order 4K, Blu-ray, 3D, DVD. All out: the first format. */
@@ -40,6 +40,11 @@ export function AddToQueue({ title, look = "icon", format, primary = false }: Pr
   const queued = discs.filter((disc) => queue.has(disc.discId));
   const inQueue = queued.length > 0;
 
+  async function undo(change: Promise<QueueAnswer>, text: string) {
+    const result = await change;
+    toast(result.ok ? { text } : { text: result.error, tone: "bad" });
+  }
+
   async function add(disc: DiscOption) {
     setBusy(true);
     const result = await queue.add(disc.discId);
@@ -51,7 +56,7 @@ export function AddToQueue({ title, look = "icon", format, primary = false }: Pr
     if (!result.ok) return toast({ text: result.error, tone: "bad" });
     if (result.added === false) return toast({ text: `${name} is already in your queue` });
     const out = !title.comingSoon && disc.available === 0 ? ". All copies are out right now" : "";
-    toast({ text: `${name} on ${FORMAT_LABEL[disc.format]} is in your queue${out}`, action: { label: "Undo", run: () => void queue.remove(disc.discId) } });
+    toast({ text: `${name} on ${FORMAT_LABEL[disc.format]} is in your queue${out}`, action: { label: "Undo", run: () => void undo(queue.remove(disc.discId), `${name} is out of your queue`) } });
   }
 
   async function remove(disc: DiscOption) {
@@ -60,7 +65,7 @@ export function AddToQueue({ title, look = "icon", format, primary = false }: Pr
     const result = await queue.remove(disc.discId);
     setBusy(false);
     if (!result.ok) return toast({ text: result.error, tone: "bad" });
-    toast({ text: `${name} is out of your queue`, action: { label: "Undo", run: () => void queue.add(disc.discId, place) } });
+    toast({ text: `${name} is out of your queue`, action: { label: "Undo", run: () => void undo(queue.add(disc.discId, place), `${name} is back in your queue`) } });
   }
 
   /** The other format takes the same place in the queue. */
@@ -76,6 +81,7 @@ export function AddToQueue({ title, look = "icon", format, primary = false }: Pr
   }
 
   function press() {
+    if (busy) return;
     if (!inQueue) return void add(best!);
     if (discs.length > 1) return setChoosing(true);
     void remove(queued[0]!);
@@ -85,7 +91,7 @@ export function AddToQueue({ title, look = "icon", format, primary = false }: Pr
   return (
     <>
       {look === "icon" ? (
-        <button type="button" className="q-add" data-queued={inQueue || undefined} aria-label={label} aria-busy={busy || undefined} disabled={busy} onClick={press}>
+        <button type="button" className="q-add" data-queued={inQueue || undefined} aria-label={label} aria-busy={busy || undefined} aria-disabled={busy || undefined} onClick={press}>
           {inQueue ? <Check aria-hidden="true" size={22} strokeWidth={2.6} /> : <Plus aria-hidden="true" size={24} strokeWidth={2.2} />}
         </button>
       ) : (

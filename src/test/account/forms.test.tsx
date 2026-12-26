@@ -59,11 +59,11 @@ describe("account forms", () => {
     const action = vi.fn<FormAction>(() => new Promise((resolve) => { answer = resolve; }));
     const { container } = login(action);
     press("Log in");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Log in" })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Log in" })).toHaveAttribute("aria-disabled", "true"));
     fireEvent.submit(container.querySelector("form")!);
     expect(action).toHaveBeenCalledTimes(1);
     await act(async () => answer(bad("No.")));
-    expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Log in" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("show the password on request", () => {
@@ -71,7 +71,7 @@ describe("account forms", () => {
     const show = screen.getByRole("button", { name: "Show password" });
     expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
     fireEvent.click(show);
-    expect(show).toHaveAttribute("aria-pressed", "true");
+    expect(show).toHaveAccessibleName("Hide password");
     expect(screen.getByLabelText("Password")).toHaveAttribute("type", "text");
   });
 
@@ -114,7 +114,7 @@ describe("a change that is confirmed first", () => {
   it("says what changed, also when the fresh page takes the button away", async () => {
     function Page() {
       const [there, setThere] = useState(true);
-      return <ToastProvider><main className="acc"><h1>Your plan</h1>{there ? <ActionDialog label="Cancel plan" title="Sure?" action={async () => { setThere(false); return done("Your plan ends March 26, 2027."); }} confirm="Yes, cancel"><p>…</p></ActionDialog> : null}</main></ToastProvider>;
+      return <ToastProvider><main id="main"><h1>Your plan</h1>{there ? <ActionDialog label="Cancel plan" title="Sure?" action={async () => { setThere(false); return done("Your plan ends March 26, 2027."); }} confirm="Yes, cancel"><p>…</p></ActionDialog> : null}</main></ToastProvider>;
     }
     render(<Page />);
     press("Cancel plan");

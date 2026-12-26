@@ -30,5 +30,5 @@
 
   .search-page-wrap { padding-top: clamp(14px, 1.8vw, 26px); }
   .search-page { display: flex; gap: 12px; max-width: 720px; }
-  .search-page input { min-width: 0; }
+  .search-page .ui-control { flex: 1; min-width: 0; }
 }

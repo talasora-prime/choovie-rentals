@@ -3,11 +3,11 @@
 import { Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { plural } from "@/components/account/format";
 import { OnTheShelf } from "@/components/queue/OnTheShelf";
 import { stateWords } from "@/components/queue/QueueItem";
-import { BoxMeter, Button, ButtonLink, EmptyState, FormatMark, Notice, Poster, useToast } from "@/components/ui";
+import { BoxMeter, Button, ButtonLink, catchFocus, EmptyState, FormatMark, Notice, Poster, useToast } from "@/components/ui";
 import type { OrderSize } from "@/lib/cart/service";
 import { fillOrderAction, moveBackAction, putBackAction, type CartAnswer } from "@/lib/cart/actions";
 import { discName, type DiscView } from "@/lib/queue/disc-view";
@@ -34,23 +34,37 @@ export function CartBoard({ cart, order, waiting, status, shelf }: Props) {
   const stuck = cart.filter((disc) => disc.state !== "ready");
   const enough = cart.length >= order.fewest && free >= 0;
   const canFill = Math.min(free, waiting);
+  const wait = busy !== null || refreshing;
 
-  async function run(name: string, action: () => Promise<CartAnswer>, done?: () => void) {
+  // The list comes back from the server without the pressed button: then the focus goes to the next one, and the change is said.
+  const after = useRef<{ focus: string[]; news?: string } | null>(null);
+  const [news, setNews] = useState("");
+  useEffect(() => {
+    if (wait || !after.current) return;
+    const { focus, news } = after.current;
+    after.current = null;
+    if (news !== undefined) setNews(`${news}Order ${order.slot} has ${cart.length} of ${order.size} discs.`);
+    catchFocus(...focus);
+  });
+
+  async function run(name: string, action: () => Promise<CartAnswer>, then: NonNullable<typeof after.current>, done?: () => void) {
     setBusy(name);
     const answer = await action().catch(() => null);
     setBusy(null);
+    after.current = answer?.ok ? then : { focus: then.focus };
     if (!answer?.ok) toast({ text: answer?.error ?? "We couldn't save that. Check your connection and try again.", tone: "bad" });
     else done?.();
     startRefresh(() => router.refresh());
   }
 
-  const moveBack = (disc: DiscView) =>
-    run(disc.discId, () => moveBackAction(disc.discId), () =>
-      toast({ text: `${discName(disc)} is back in your queue`, action: { label: "Undo", run: () => void run("undo", () => putBackAction(disc.discId)) } }));
+  const backButton = (disc: DiscView | undefined) => (disc ? [`[data-disc="${disc.discId}"] .od-back`] : []);
+  const moveBack = (disc: DiscView, index: number) =>
+    run(disc.discId, () => moveBackAction(disc.discId), { focus: backButton(cart[index + 1] ?? cart[index - 1]) }, () =>
+      toast({ text: `${discName(disc)} is back in your queue`, action: { label: "Undo", run: () => void run("undo", () => putBackAction(disc.discId), { focus: backButton(disc), news: `${discName(disc)} is in your order again. ` }) } }));
 
   const notice = status.notice && !status.canOrder ? status.notice : null;
   const fill = canFill > 0 ? (
-    <Button look={cart.length === 0 || !notice ? "primary" : "secondary"} busy={busy === "fill"} disabled={busy !== null || refreshing} onClick={() => void run("fill", fillOrderAction)}>
+    <Button look={cart.length === 0 || !notice ? "primary" : "secondary"} busy={busy === "fill"} aria-disabled={wait || undefined} onClick={() => { if (!wait) void run("fill", fillOrderAction, { focus: [".od-side .ui-btn-primary"], news: "" }); }}>
       {cart.length === 0 ? `Add ${canFill} from your queue` : "Fill the rest from my queue"}
     </Button>
   ) : null;
@@ -69,15 +83,15 @@ export function CartBoard({ cart, order, waiting, status, shelf }: Props) {
       ) : (
         <div className="od">
           <ul className="od-discs" aria-label={`Discs in order ${order.slot}`} aria-busy={refreshing}>
-            {cart.map((disc) => (
-              <li key={disc.discId} data-stuck={disc.state === "ready" ? undefined : ""}>
+            {cart.map((disc, index) => (
+              <li key={disc.discId} data-disc={disc.discId} data-stuck={disc.state === "ready" ? undefined : ""}>
                 <Poster posterKey={disc.posterKey} color={disc.posterColor} alt="" sizes="64px" />
                 <div>
                   <Link href={`/product/${disc.slug}`} prefetch={false}>{disc.name}</Link>
                   <p><FormatMark format={disc.format} />{disc.discLabel ? <span>{disc.discLabel}</span> : null}</p>
                   {disc.state === "ready" ? null : <p className="od-note">{disc.state === "out" ? "Just went out of stock. Swap it for another disc." : stateWords(disc)}</p>}
                 </div>
-                <button type="button" className="od-back" disabled={busy !== null} onClick={() => void moveBack(disc)}>
+                <button type="button" className="od-back" aria-disabled={wait || undefined} onClick={() => { if (!wait) void moveBack(disc, index); }}>
                   <Undo2 aria-hidden="true" size={19} /><span>Back to queue</span><span className="sr-only">: {discName(disc)}</span>
                 </button>
               </li>
@@ -98,7 +112,8 @@ export function CartBoard({ cart, order, waiting, status, shelf }: Props) {
           </aside>
         </div>
       )}
-      <OnTheShelf discs={shelf} where="order" busy={busy !== null || refreshing} onAdd={(disc) => void run(disc.discId, () => putBackAction(disc.discId))} />
+      <OnTheShelf discs={shelf} where="order" busy={wait} onAdd={(disc, next) => void run(disc.discId, () => putBackAction(disc.discId), { focus: [...next, ".od-side .ui-btn-primary"], news: `${discName(disc)} is in your order. ` })} />
+      <p className="sr-only" role="status">{news}</p>
     </>
   );
 }

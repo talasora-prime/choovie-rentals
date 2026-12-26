@@ -2,7 +2,7 @@
   .q-add { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #0b0828e0; color: #fff; cursor: pointer; transition: background-color var(--motion-fast), transform var(--motion-fast) var(--ease-press); }
   .q-add[data-queued] { background: var(--color-gold); color: var(--color-ink); }
   .q-add:active { transform: scale(0.92); }
-  .q-add:disabled { cursor: progress; }
+  .q-add[aria-disabled="true"] { cursor: progress; }
   @media (hover: hover) { .q-add:not([data-queued]):hover { background: #fff; color: #0b0828; } }
 
   .q-formats { display: grid; margin: 0; padding: 0; list-style: none; }

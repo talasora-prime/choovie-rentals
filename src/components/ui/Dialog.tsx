@@ -30,14 +30,14 @@ export function Dialog({ open, onClose, title, children, footer, look = "dialog"
     >
       {open ? (
         <div className="ui-dialog-body">
-          <header>
+          <div className="ui-dialog-head">
             <h2 id={heading}>{title}</h2>
             <button type="button" className="ui-icon-btn" onClick={onClose} aria-label="Close">
               <X aria-hidden="true" size={22} />
             </button>
-          </header>
+          </div>
           <div className="ui-dialog-content">{children}</div>
-          {footer ? <footer>{footer}</footer> : null}
+          {footer ? <div className="ui-dialog-foot">{footer}</div> : null}
         </div>
       ) : null}
     </dialog>

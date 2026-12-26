@@ -1,9 +1,10 @@
 // Members in every state the account pages must show, for a lane's own dev database:
-//   npx tsx --env-file=.env scripts/dev/account-states.ts [2027-03-10]
+//   npx tsx --env-file=.env scripts/dev/account-states.ts [2027-03-10] [prefix] [state...]
+// A prefix makes a second set beside the first one, such as e2e-waiting@example.com. States after it: only these.
 // Log in as <state>@example.com with the password below. Late returns need a server with the same moved clock, because the
 // return rules start on January 1, 2027: NODE_OPTIONS="--require ./scripts/dev/moved-clock.cjs" MOVED_CLOCK=2027-03-10 npm run dev
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNotNull, like } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, like, or, sql } from "drizzle-orm";
 import { closeDb, db } from "../../src/db";
 import { addresses, boxes, discCopies, discIssues, discs, fees, paymentMethods, payments, plans, queueItems, rentalOrderLines, rentalOrders, subscriptions, titles, users } from "../../src/db/schema";
 import { hashPassword } from "../../src/lib/auth/password";
@@ -13,6 +14,8 @@ import type { BoxStatus, DiscCondition, FeeStatus } from "../../src/lib/rentals/
 export const PASSWORD = "shelf-and-box-7";
 const DAY = 86_400_000;
 const today = new Date(`${process.argv[2] ?? "2027-03-10"}T18:00:00Z`);
+const prefix = process.argv[3] ?? "";
+const only = process.argv.slice(4);
 const daysAgo = (days: number) => new Date(today.getTime() - days * DAY);
 const home = { line1: "2240 N Farwell Ave", city: "Milwaukee", region: "WI", postalCode: "53202", country: "US" };
 
@@ -72,8 +75,12 @@ async function main() {
   shelf = found.map(({ season, number, ...disc }) => ({ ...disc, name: season ? `${disc.name}, Season ${season}, disc ${number ?? 1}` : disc.name }));
   // One disc per title, and mixed, so a box looks like a box.
   shelf = shelf.filter((disc, index) => shelf.findIndex((other) => other.slug === disc.slug) === index).sort((a, b) => a.slug.slice(2).localeCompare(b.slug.slice(2)));
-  const emails = Object.keys(STATES).map((state) => `${state}@example.com`);
-  const old = await db().select({ id: users.id }).from(users).where(inArray(users.email, emails));
+  const missing = only.filter((state) => !STATES[state]);
+  if (missing.length > 0 || !/^[a-z0-9-]*$/.test(prefix)) throw new Error(`No such state or prefix: ${missing.join(", ") || prefix}`);
+  const states = Object.entries(STATES).filter(([state]) => only.length === 0 || only.includes(state));
+  const emails = states.map(([state]) => `${prefix}${state}@example.com`);
+  // new-...@example.com are the members that signed up on the page, by hand or in a browser test.
+  const old = await db().select({ id: users.id }).from(users).where(only.length === 0 ? or(inArray(users.email, emails), like(users.email, "new-%@example.com")) : inArray(users.email, emails));
   if (old.length > 0) {
     const ids = old.map((row) => row.id);
     const used = await db().select({ id: rentalOrderLines.copyId }).from(rentalOrderLines).innerJoin(rentalOrders, eq(rentalOrders.id, rentalOrderLines.orderId)).where(and(inArray(rentalOrders.memberId, ids), isNotNull(rentalOrderLines.copyId)));
@@ -84,9 +91,8 @@ async function main() {
     await db().delete(users).where(inArray(users.id, ids));
     if (used.length > 0) await db().update(discCopies).set({ status: "available" }).where(inArray(discCopies.id, used.map((row) => row.id!)));
   }
-  await db().delete(users).where(like(users.email, "new-%@example.com"));
   const passwordHash = await hashPassword(PASSWORD);
-  for (const [state, setup] of Object.entries(STATES)) await addMember(state, setup, passwordHash);
+  for (const [state, setup] of states) await addMember(`${prefix}${state}`, setup, passwordHash);
   console.log(`${emails.length} members ready. Password: ${PASSWORD}`);
 }
 
@@ -137,12 +143,14 @@ async function addBox(memberId: string, member: MemberSetup, setup: BoxSetup, tu
     returnTrackingNumber: setup.scanned === undefined ? null : "9202090153540071649801", closedAt: at(setup.closed), singleRequestedAt: setup.asked ? daysAgo(1) : null,
   }).returning({ id: boxes.id, number: boxes.number });
   const lines: string[] = [];
+  // Boxes with real copies hold discs that have a few to spare, so many of them can stand side by side.
+  const from = setup.copies ? await wellStocked() : shelf.slice(20 + turn * 5);
   for (let slot = 1; slot <= orders; slot += 1) {
     const [order] = await db().insert(rentalOrders).values({
       memberId, idempotencyKey: randomUUID(), boxId: box!.id, slot, billing: home, delivery: home,
       createdAt: daysAgo(Math.max(setup.opened - (slot - 1), 0)),
     }).returning({ id: rentalOrders.id });
-    const picked = Array.from({ length: size }, (_, index) => shelf[(20 + turn * 5 + (slot - 1) * size + index) % shelf.length]!);
+    const picked = Array.from({ length: size }, (_, index) => from[(slot - 1) * size + index]!);
     const rows = picked.map((disc, index) => ({
       orderId: order!.id, lineId: randomUUID(), slug: disc.slug, title: setup.longNames && index < 2 ? LONG : disc.name, format: disc.format, discId: disc.id,
       ...(setup.status === "closed" ? { checkedInAt: at(setup.closed), condition: setup.condition ?? ("ok" as const) } : {}),
@@ -155,16 +163,29 @@ async function addBox(memberId: string, member: MemberSetup, setup: BoxSetup, tu
   if (member.feeOn && setup.status === "delivered") {
     const charged = member.feeOn === "charged";
     await db().insert(fees).values({
-      memberId, boxId: box!.id, kind: "label", subject: `box:${box!.id}`, reason: `New return label for box ${box!.number}`, amountCents: 700, status: member.feeOn,
+      memberId, boxId: box!.id, amountCents: 700, status: member.feeOn,
+      ...(member.feeOn === "pending"
+        ? { kind: "damage" as const, subject: `line:${lines[0]!}`, reason: `Came back damaged: ${shelf[20]!.name}` }
+        : { kind: "label" as const, subject: `box:${box!.id}`, reason: `New return label for box ${box!.number}` }),
       createdAt: daysAgo(3), notifiedAt: daysAgo(3), chargedAt: charged ? daysAgo(1) : null,
     });
   }
 }
 
+async function wellStocked(): Promise<Disc[]> {
+  const rows = await db().select({ id: discCopies.discId }).from(discCopies).where(eq(discCopies.status, "available")).groupBy(discCopies.discId).having(sql`count(*) > 2`);
+  const ids = new Set(rows.map((row) => row.id));
+  return shelf.filter((disc) => ids.has(disc.id));
+}
+
 async function giveCopy(lineId: string, discId: string, inHouse: boolean, packed: boolean) {
-  const [copy] = await db().select({ id: discCopies.id }).from(discCopies).where(and(eq(discCopies.discId, discId), eq(discCopies.status, "available"))).limit(1);
-  if (!copy) return;
-  await db().update(discCopies).set({ status: inHouse ? "reserved" : "out" }).where(eq(discCopies.id, copy.id));
+  // Two of these scripts at the same time never give out the same copy.
+  const copy = await db().transaction(async (tx) => {
+    const [free] = await tx.select({ id: discCopies.id }).from(discCopies).where(and(eq(discCopies.discId, discId), eq(discCopies.status, "available"))).limit(1).for("update", { skipLocked: true });
+    if (free) await tx.update(discCopies).set({ status: inHouse ? "reserved" : "out" }).where(eq(discCopies.id, free.id));
+    return free;
+  });
+  if (!copy) throw new Error("No copy of a disc is left for this box. Run the script again for the members who have them.");
   await db().update(rentalOrderLines).set({ copyId: copy.id, ...(packed ? { packedAt: today } : {}) }).where(eq(rentalOrderLines.lineId, lineId));
 }
 

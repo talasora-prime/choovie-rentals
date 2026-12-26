@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Styleguide", robots: { index: false 
 
 function Part({ name, children }: { name: string; children: React.ReactNode }) {
   return (
-    <section className="ui-wrap grid gap-6 py-10">
+    <section className="ui-wrap grid grid-cols-[minmax(0,1fr)] gap-6 py-10">
       <h2 className="ui-h2">{name}</h2>
       {children}
     </section>

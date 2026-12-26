@@ -62,7 +62,7 @@ export function FaqBrowser({ initialQuery = "" }: { initialQuery?: string }) {
       </form>
       <p className="faq-count" role="status">{searching ? `${count} ${count === 1 ? "answer" : "answers"} for "${query.trim()}"` : ""}</p>
       {count === 0 ? (
-        <EmptyState title="No answer with those words" action={<Button onClick={() => setQuery("")}>Show all questions</Button>}>
+        <EmptyState title="No answer with those words" action={<Button onClick={() => { setQuery(""); list.current?.querySelector("input")?.focus(); }}>Show all questions</Button>}>
           Try fewer or other words, such as &quot;return&quot; or &quot;cancel&quot;. You can also ask us below.
         </EmptyState>
       ) : null}
