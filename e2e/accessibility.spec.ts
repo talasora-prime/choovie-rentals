@@ -460,7 +460,7 @@ test.describe("the staff menu", () => {
     await expect(bar.getByRole("link", { name: /^Fees/ })).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: "Menu" }).click();
     const menu = page.getByRole("dialog", { name: "Menu" });
-    await expect(menu.getByRole("link")).toHaveText([/^Today/, /^Orders/, /^Check in/, /^Fees/, "Titles and stock", "Discount codes", "Members", "Emails", "Jobs", "Activity", "Go to the shop"]);
+    await expect(menu.getByRole("link")).toHaveText([/^Today/, /^Orders/, /^Check in/, /^Fees/, "Titles and stock", "Discount codes", "Members", "Emails", "Jobs", "Activity", "My login", "Go to the shop"]);
     await menu.getByRole("link", { name: "Members" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Members" })).toBeVisible();
     await expect(menu).toHaveCount(0);
