@@ -1,13 +1,12 @@
 // Makes our own sized AVIF and WebP posters and backdrops: npm run posters
 // Reads data/catalog/titles.json, takes each picture from data/posters and data/backdrops, writes MEDIA_DIR/p and MEDIA_DIR/b
 // and records the file keys and spine colour in data/catalog/posters.json. Existing files are kept, so a rerun is quick. No network.
-import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import path from "node:path";
-import sharp from "sharp";
 import { BACKDROP_WIDTHS, POSTER_WIDTHS } from "../src/lib/media";
+import { pictureKey as keyFor, sizedPicture, spineColor } from "../src/lib/pictures";
 import { catalogDir, repoImage, type PosterRecord, type SourceImage, type SourceTitle } from "./catalog-source";
 
 const media = path.resolve(process.env.MEDIA_DIR ?? "media");
@@ -19,7 +18,6 @@ async function original(source: SourceImage, kind: "poster" | "backdrop"): Promi
   });
 }
 
-const keyFor = (stem: string, image: Buffer) => `${stem}-${createHash("sha256").update(image).digest("hex").slice(0, 8)}`;
 const busy = new Map<string, Promise<number>>();
 
 /** Writes the missing sizes of one picture. Discs of one season share a file, so the same key is only made once. */
@@ -32,8 +30,7 @@ function writeSizes(folder: "p" | "b", key: string, image: Buffer, widths: reado
       for (const type of ["avif", "webp"] as const) {
         const file = path.join(media, folder, `${key}-${width}.${type}`);
         if (existsSync(file)) continue;
-        const sized = sharp(image).resize(width, Math.round(width * ratio), { fit: "cover", position: "centre" });
-        await writeFile(`${file}.part`, await (type === "avif" ? sized.avif({ quality: 52, effort: 2 }) : sized.webp({ quality: 78 })).toBuffer());
+        await writeFile(`${file}.part`, await sizedPicture(image, width, ratio, type));
         await rename(`${file}.part`, file);
         made += 1;
       }
@@ -42,32 +39,6 @@ function writeSizes(folder: "p" | "b", key: string, image: Buffer, widths: reado
   })();
   busy.set(key, work);
   return work;
-}
-
-/** The poster's strongest colour, darkened until white text on it passes AA (relative luminance 0.12 or less). */
-async function spineColor(image: Buffer): Promise<string> {
-  const { data, info } = await sharp(image).resize(48, 72, { fit: "cover" }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  const buckets = new Map<string, { weight: number; r: number; g: number; b: number }>();
-  for (let i = 0; i < data.length; i += info.channels) {
-    const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
-    const max = Math.max(r, g, b);
-    const chroma = max - Math.min(r, g, b);
-    if (max < 36) continue;
-    const weight = 0.15 + (chroma / 255) * 2;
-    const key = `${r >> 5}${g >> 5}${b >> 5}`;
-    const bucket = buckets.get(key) ?? { weight: 0, r: 0, g: 0, b: 0 };
-    bucket.weight += weight;
-    bucket.r += r * weight;
-    bucket.g += g * weight;
-    bucket.b += b * weight;
-    buckets.set(key, bucket);
-  }
-  const best = [...buckets.values()].sort((a, b) => b.weight - a.weight)[0];
-  let rgb = best ? [best.r / best.weight, best.g / best.weight, best.b / best.weight] : [26, 24, 40];
-  const linear = (value: number) => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4);
-  const luminance = () => 0.2126 * linear(rgb[0]!) + 0.7152 * linear(rgb[1]!) + 0.0722 * linear(rgb[2]!);
-  while (luminance() > 0.12) rgb = rgb.map((value) => value * 0.94);
-  return `#${rgb.map((value) => Math.round(value).toString(16).padStart(2, "0")).join("")}`;
 }
 
 async function main() {

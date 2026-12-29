@@ -5,6 +5,7 @@ import { Pager, SearchForm, StaffHead, Status, Table, Tabs } from "@/components/
 import { FocusSearch } from "@/components/staff/titles/FocusSearch";
 import { partOf, StockLine } from "@/components/staff/titles/Stock";
 import "@/components/staff/titles/titles.css";
+import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/Notice";
 import { Poster } from "@/components/ui/Poster";
 import { FORMAT_LABEL, FORMATS } from "@/lib/catalog/types";
@@ -36,7 +37,7 @@ export default async function TitlesPage({ searchParams }: { searchParams: Promi
   const list = await searchTitles(q, show, pageOf(search), { format, lowFirst });
   return (
     <>
-      <StaffHead title="Titles and stock">Scan a disc code to open its copy, or search by name.</StaffHead>
+      <StaffHead title="Titles and stock" action={<ButtonLink size="sm" look="primary" href="/staff/titles/new">Add a title</ButtonLink>}>Scan a disc code to open its copy, or search by name.</StaffHead>
       <SearchForm path={PATH} search={search} label="Name or disc code" keep={["show", "format", "sort"]} />
       <FocusSearch />
       <Tabs path={PATH} search={search} name="show" current={show} tabs={(Object.keys(TABS) as TitleFilter[]).map((value) => ({ value, label: TABS[value] }))} />
