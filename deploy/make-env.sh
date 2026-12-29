@@ -28,6 +28,7 @@ if [ "${1:-}" = set ]; then
   [[ $value != *_live_* ]] || die "live payment keys are not allowed here"
   [[ $name != STRIPE_SECRET_KEY || -z $value || $value =~ ^(sk|rk|rkcs)_test_[A-Za-z0-9_]{12,}$ ]] || die "this is not a complete Stripe test key"
   [[ $name != PAYMENTS_MODE || $value =~ ^(stripe|preview)$ ]] || die "PAYMENTS_MODE is stripe or preview"
+  [[ $name != ALERT_URL || -z $value || $value =~ ^https:// ]] || die "ALERT_URL starts with https://"
   [[ $value != *[\'\"\$\`\\#]* ]] || die "the value may not contain quotes, \$, \\ or #"
   put "$name" "$value"
   echo "$name saved. Restart to use it: sudo /opt/choovie/current/deploy/compose.sh up -d app"

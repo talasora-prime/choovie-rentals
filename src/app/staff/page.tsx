@@ -13,6 +13,7 @@ import { readFacts, RENEWAL_DAYS } from "@/lib/staff/facts";
 import { dayText, shortTime } from "@/lib/staff/format";
 import { latestLog, type LogRow } from "@/lib/staff/log";
 import { logSentence } from "@/lib/staff/log-words";
+import { readServerState } from "@/lib/staff/server-check";
 import { tasksFor, type Task, type TaskSign } from "@/lib/staff/tasks";
 
 export const metadata: Metadata = { title: "Today" };
@@ -27,10 +28,10 @@ const NAMED = 4;
 export default async function TodayPage() {
   await requireStaff();
   const at = now();
-  const [today, ready, packed, newLabels, lost, stuck, renewals, facts, latest] = await Promise.all([
-    readToday(at), firstBox("ready", at), firstBox("packed", at), boxesFor("newLabels", at), boxesFor("lostReturns", at), ordersWithoutPlan(), failedRenewals(at), readFacts(at), latestLog(8),
+  const [today, ready, packed, newLabels, lost, stuck, renewals, facts, latest, server] = await Promise.all([
+    readToday(at), firstBox("ready", at), firstBox("packed", at), boxesFor("newLabels", at), boxesFor("lostReturns", at), ordersWithoutPlan(), failedRenewals(at), readFacts(at), latestLog(8), readServerState(at),
   ]);
-  const tasks = tasksFor({ today, first: { ready, packed }, newLabels, lost, stuck, renewals });
+  const tasks = tasksFor({ today, first: { ready, packed }, newLabels, lost, stuck, renewals, server });
   const { orders, members, discs } = facts;
   const placed = (days: number) => orders.slice(-days).reduce((sum, { n }) => sum + n, 0);
   return (

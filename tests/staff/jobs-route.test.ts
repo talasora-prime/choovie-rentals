@@ -8,11 +8,13 @@ import { promisify } from "node:util";
 import { eq } from "drizzle-orm";
 import { POST as daily } from "../../src/app/api/jobs/daily/route";
 import { POST as emails } from "../../src/app/api/jobs/emails/route";
+import { POST as server } from "../../src/app/api/jobs/server/route";
 import { db } from "../../src/db";
 import { emailOutbox, jobRuns, users } from "../../src/db/schema";
 import { authenticate } from "../../src/lib/auth/users";
 import { setClockForTests } from "../../src/lib/clock";
 import { queueEmail } from "../../src/lib/outbox";
+import { readServerState } from "../../src/lib/staff/server-check";
 import { audits, emptyEverything, finish, migrateTestDatabase, person } from "./fixtures";
 
 const run = promisify(execFile);
@@ -31,7 +33,7 @@ afterEach(() => {
 after(finish);
 
 test("the job routes answer 404 without the right secret, and always when no secret is set", async () => {
-  for (const route of [daily, emails]) {
+  for (const route of [daily, emails, server]) {
     for (const header of [undefined, "", "Bearer", "Bearer ", `Bearer ${SECRET}x`, `Bearer ${SECRET.slice(1)}`, `Basic ${SECRET}`, SECRET, "Bearer undefined"]) {
       const answer = await route(call(header));
       assert.equal(answer.status, 404, String(header));
@@ -59,6 +61,23 @@ test("with the secret they run, save the run and answer with counts only", async
   assert.match(body, /"reminders":0/);
   assert.doesNotMatch(body, /@|Person/);
   assert.equal((await db().select().from(emailOutbox))[0]!.status, "held");
+});
+
+test("the server check keeps one row a day, and staff see when it stops", async () => {
+  const send = (body: string) => server(new Request("http://localhost/api/jobs/server", { method: "POST", headers: { authorization: `Bearer ${SECRET}` }, body }));
+  assert.deepEqual(await readServerState(), { problems: [], silent: false, at: null });
+  assert.deepEqual(await (await send('{"problems":["the disk is 91% full","  "]}')).json(), { ran: true, result: { problems: 1 } });
+  assert.deepEqual((await readServerState()).problems, ["the disk is 91% full"]);
+  setClockForTests("2027-02-01T16:10:00Z");
+  for (const body of ['{"problems":[]}', '{"problems":"x"}', "not json", "null"]) assert.equal((await send(body)).status, 200);
+  assert.deepEqual(await readServerState(), { problems: [], silent: false, at: new Date("2027-02-01T16:10:00Z") });
+  assert.equal((await db().select().from(jobRuns)).length, 1);
+  setClockForTests("2027-02-01T17:11:00Z");
+  assert.equal((await readServerState()).silent, true);
+  setClockForTests("2027-02-02T17:11:00Z");
+  await send('{"problems":[]}');
+  assert.equal((await db().select().from(jobRuns)).length, 2);
+  assert.equal((await readServerState()).silent, false);
 });
 
 const script = (name: string, ...args: string[]) => run(process.execPath, ["--import", "tsx", `scripts/${name}.ts`, ...args], { env: process.env });

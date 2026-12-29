@@ -1,0 +1,8 @@
+[Unit]
+Description=Choovie: look for problems and tell somebody
+[Timer]
+OnCalendar=*:7/10
+Persistent=false
+AccuracySec=10s
+[Install]
+WantedBy=timers.target

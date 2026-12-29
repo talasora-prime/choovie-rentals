@@ -24,12 +24,15 @@ function counts(result: Counts): string[] {
 
 export function runSentence(run: Pick<RunRow, "finishedAt" | "result">): string {
   if (!run.finishedAt) return "No result was saved.";
+  const { problems } = (run.result ?? {}) as { problems?: unknown };
+  if (Array.isArray(problems)) return problems.length ? problems.join(". ") : "Everything was fine at the last look.";
   return counts((run.result ?? {}) as Counts).join(", ") || "Nothing was due.";
 }
 
 export function runState(run: Pick<RunRow, "startedAt" | "finishedAt" | "result">, at: Date): { label: string; tone: "good" | "warn" | "bad" | "plain" } {
   if (!run.finishedAt) return at.getTime() - run.startedAt.getTime() > LONGEST_RUN_MS ? { label: "Stopped before the end", tone: "bad" } : { label: "Running", tone: "plain" };
   const result = (run.result ?? {}) as Counts;
+  if (Array.isArray(result.problems) && result.problems.length) return { label: "Look at this", tone: "bad" };
   if (Number(result.errors)) return { label: "With errors", tone: "bad" };
   const mail = (result.emails && typeof result.emails === "object" ? result.emails : result) as Counts;
   return [result.renewalsFailed, result.chargesFailed, result.unanswered, mail.failed].some((n) => Number(n)) ? { label: "Look at this", tone: "warn" } : { label: "Done", tone: "good" };

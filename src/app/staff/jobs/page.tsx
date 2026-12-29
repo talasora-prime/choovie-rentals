@@ -10,17 +10,18 @@ import { requireStaff } from "@/lib/staff/access";
 import { dailyPreview, type DailyPreview } from "@/lib/staff/daily-preview";
 import { timeText } from "@/lib/staff/format";
 import { runSentence, runState } from "@/lib/staff/job-words";
+import { readServerState } from "@/lib/staff/server-check";
 import { emailsLeaveTheSite, listRuns } from "@/lib/staff/people";
 
 export const metadata: Metadata = { title: "Jobs" };
 
-const NAMES: Record<string, string> = { daily: "Daily job", emails: "Emails and search" };
+const NAMES: Record<string, string> = { daily: "Daily job", emails: "Emails and search", server: "Server check" };
 const some = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 
 export default async function JobsPage() {
   const staff = await requireStaff();
   const at = now();
-  const [runs, daily, preview] = await Promise.all([listRuns(), dailyIsLate(at), dailyPreview(at)]);
+  const [runs, daily, preview, server] = await Promise.all([listRuns(), dailyIsLate(at), dailyPreview(at), readServerState(at)]);
   return (
     <>
       <StaffHead
@@ -34,6 +35,9 @@ export default async function JobsPage() {
         The daily job runs by itself at 10:00 a.m. Milwaukee time. It renews plans, sends return reminders and charges fees that are due.
       </StaffHead>
       <div className="cat-notes">
+        {server.problems.length ? <Notice tone="bad" title="The server needs a look"><ul className="list-disc pl-5">{server.problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>Tell whoever looks after the server.</Notice>
+          : server.silent ? <Notice tone="warn" title="The server check has stopped">It last ran on {timeText(server.at!)}. It looks at the site, the backups and the disk every 10 minutes. Tell whoever looks after the server.</Notice>
+          : server.at ? <Notice tone="good" title="The server is fine">Site, backups and disk were checked on {timeText(server.at)}.</Notice> : null}
         {daily.late ? <Notice tone="bad" title="The daily job is late">{daily.last ? `It last finished on ${timeText(daily.last)}.` : `Its first run was due${daily.due ? ` on ${timeText(daily.due)}` : ""}.`} Reminders, renewals and fees wait until it runs. Tell whoever looks after the server.</Notice>
           : daily.last ? <Notice tone="good" title="Running on time">The daily job last finished on {timeText(daily.last)}.</Notice>
           : <Notice title={daily.due ? `First run: ${shopDay(daily.due) === shopDay(at) ? "today" : "tomorrow"} at 10:00 a.m.` : "The daily job has not run yet"}>Reminders, renewals and fees start with it.</Notice>}

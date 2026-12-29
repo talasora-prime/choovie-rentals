@@ -33,11 +33,18 @@ const NOTHING: Today = {
   singleRequests: 0, ready: 0, priority: 0, packed: 0, arriving: 0, newLabels: 0, lostReturns: 0, overdue: 0, missing: 0, returning: 0, waiting: 0, out: 0,
   pendingFees: 0, failedFees: 0, failedEmails: 0, openIssues: 0, job: { last: NOW, due: null, late: false },
 };
-const waiting = (today: Partial<Today>, more: Partial<Waiting> = {}): Waiting => ({ today: { ...NOTHING, ...today }, first: { ready: null, packed: null }, newLabels: [], lost: [], stuck: [], renewals: [], ...more });
+const waiting = (today: Partial<Today>, more: Partial<Waiting> = {}): Waiting => ({ today: { ...NOTHING, ...today }, first: { ready: null, packed: null }, newLabels: [], lost: [], stuck: [], renewals: [], server: { problems: [], silent: false, at: null }, ...more });
 const box = (number: number) => ({ id: String(number), number, member: `Member ${number}`, deliveredAt: null });
 
 test("nothing to do gives an empty list, also when boxes are only on their way", () => {
   assert.deepEqual(tasksFor(waiting({ waiting: 4, out: 12, overdue: 2, openIssues: 1 })), []);
+});
+
+test("a problem on the server comes first, and so does a check that has stopped", () => {
+  const server = (problems: string[], silent = false) => tasksFor(waiting({ ready: 1 }, { server: { problems, silent, at: NOW } })).map(({ key, tone }) => [key, tone]);
+  assert.deepEqual(server(["the disk is 91% full"]), [["server", "bad"], ["ready", "plain"]]);
+  assert.deepEqual(server([], true), [["server-silent", "warn"], ["ready", "plain"]]);
+  assert.deepEqual(server([]), [["ready", "plain"]]);
 });
 
 test("the work is sorted by urgency, and each line leads to its own page", () => {

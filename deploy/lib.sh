@@ -2,12 +2,13 @@
 # Shared by the scripts that run on the VM. Source it, don't run it.
 set -euo pipefail
 
-export ROOT=/opt/choovie
+# CHOOVIE_ROOT: only for deploy/test/watch.sh, which tries a script in a folder of its own.
+export ROOT=${CHOOVIE_ROOT:-/opt/choovie}
 export BACKUPS=$ROOT/backups
 
 say() { printf '%s  %s\n' "$(date '+%H:%M:%S')" "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
-need_root() { [ "$(id -u)" = 0 ] || die "run this with sudo"; }
+need_root() { [ "$(id -u)" = 0 ] || [ -n "${CHOOVIE_ROOT:-}" ] || die "run this with sudo"; }
 
 current_commit() { [ ! -L "$ROOT/current" ] || basename "$(readlink "$ROOT/current")"; }
 previous_commit() { [ ! -L "$ROOT/previous" ] || basename "$(readlink "$ROOT/previous")"; }
