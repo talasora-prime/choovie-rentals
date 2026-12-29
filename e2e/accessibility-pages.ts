@@ -169,6 +169,6 @@ export const JOURNEY = ["/checkout/placed/[id]"];
 
 /** Staff pages that e2e/staff-catalog.spec.ts opens and checks with the same rules. */
 export const STAFF_CATALOG = [
-  "/staff/titles", "/staff/titles/[slug]", "/staff/titles/[slug]/edit", "/staff/titles/[slug]/labels", "/staff/members", "/staff/members/[id]",
+  "/staff/titles", "/staff/titles/new", "/staff/titles/[slug]", "/staff/titles/[slug]/edit", "/staff/titles/[slug]/labels", "/staff/members", "/staff/members/[id]",
   "/staff/codes", "/staff/codes/[code]", "/staff/emails", "/staff/emails/[id]", "/staff/jobs", "/staff/log",
 ];
