@@ -30,12 +30,13 @@ export async function startPlan(memberId: string, planSlug: unknown, code: strin
   const plan = planBySlug(planSlug);
   if (!plan) return no("Choose one of the three plans.");
   return attempt(async () => {
+    // Counted before the look for a running plan. The other way around, a plan that a double click starts in between would be counted, and this click would pay with a new key.
+    const [plansBefore] = await db().select({ n: count() }).from(subscriptions).where(eq(subscriptions.userId, memberId));
     const live = await livePlan(db(), memberId);
     if (live) return live.plan.slug === plan.slug ? yes(`${plan.name} is active.`) : no(`You are on ${live.plan.name}. Change your plan in My Account.`);
     const checked = code ? await checkDiscount(code, memberId) : null;
     if (checked && !checked.ok) return no(checked.error);
     const amountCents = firstMonthCents(plan, checked?.discount ?? null);
-    const [plansBefore] = await db().select({ n: count() }).from(subscriptions).where(eq(subscriptions.userId, memberId));
     return payForPlan({
       memberId,
       amountCents,
