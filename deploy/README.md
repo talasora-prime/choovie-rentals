@@ -13,6 +13,7 @@ Give SSH its key once: `export SSH_OPTS="-i ~/.ssh/id_ed25519_servers"`. `VM=tal
 | Load the catalog again (a deploy does it when `data/catalog` changed) | `sudo catalog.sh` |
 | Change a setting | `sudo make-env.sh set STRIPE_WEBHOOK_SECRET` asks for the value without showing it, then `sudo compose.sh up -d --wait app` |
 | The only admin lost the phone of the two-step login | `sudo compose.sh run --rm tools scripts/make-staff.mjs <email> --reset-two-step` |
+| Bring members of the old shop over (accounts and addresses) | `ssh $VM sudo /opt/choovie/current/deploy/compose.sh run --rm -T tools scripts/import-members.mjs - < members.csv` looks only. Make a backup, then the same with `--save` |
 | Backup, prove it, put it back | `sudo backup.sh`, `sudo restore-test.sh`, `sudo restore.sh <file in /opt/choovie/backups>` |
 | Get a message when something is wrong | `sudo make-env.sh set ALERT_URL` (a webhook of Slack, Discord or ntfy), then `sudo watch.sh test` |
 | Try all of this without a server | `deploy/test/full-flow.sh` (a container that acts as the VM, about 4 minutes) |

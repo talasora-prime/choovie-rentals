@@ -15,3 +15,5 @@ test-results/
 /media/
 .env.test-dbs
 /docs/evidence/compare/shots/new/
+# Exports of real members never belong in Git
+*.csv

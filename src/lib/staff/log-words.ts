@@ -38,6 +38,7 @@ const WORDS: Record<string, (data: Data) => string> = {
   "code.on": (d) => `Switched ${word(d.code)} on`,
   "code.off": (d) => `Switched ${word(d.code)} off`,
   "email.sent_again": () => "Put a failed email back in line",
+  "members.imported": (d) => `Brought ${word(d.count)} members over from the old shop`,
   "job.started": () => "Ran the daily job by hand",
   "staff.removed": (d) => `Took away the role ${word(d.was)}`,
   "staff.link_made": () => "Made a link to choose a new password",
