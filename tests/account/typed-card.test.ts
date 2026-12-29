@@ -102,6 +102,18 @@ test("a double click and a second tab, each with its own card token: one plan, o
   assert.equal((await paymentsOf(ada)).length, 1);
 });
 
+test("clicks a few milliseconds apart never make a second payment, not even one that is sent back", async () => {
+  for (let round = 0; round < 25; round += 1) {
+    await emptyShop();
+    cards = useFakeCards();
+    cards.mood = "ok";
+    ada = await addMember("ada");
+    const answers = await Promise.all([1, 2, 3, 4, 5, 6].map(async (n) => { await new Promise((go) => setTimeout(go, n * 4)); return start(`ctoken_${n}`); }));
+    assert.ok(answers.every((answer) => answer.ok), JSON.stringify(answers));
+    assert.deepEqual([cards.intents.size, cards.refunds], [1, 0]);
+  }
+});
+
 test("paid, but the answer got lost: trying again with a new token takes nothing and keeps the card that paid", async () => {
   cards.mood = "pays, then silence";
   const lost = await start("ctoken_1");
