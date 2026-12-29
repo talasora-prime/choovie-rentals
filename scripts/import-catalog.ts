@@ -1,7 +1,8 @@
 // Loads plans, the 20OFF code and data/catalog into Postgres: npm run db:seed
 // Safe to repeat: it updates titles by slug, adds missing discs and copies, and never touches copies that exist.
 // deploy.sh runs it when the catalog files changed, so what staff changed always wins: a hidden title stays hidden, a fact somebody edited
-// stays as it is (read from the audit log), and a disc whose facts are confirmed (previewData = false) keeps its facts and its copies.
+// or a poster somebody uploaded stays as it is (read from the audit log), a title staff added is left alone, and a disc whose facts are
+// confirmed (previewData = false) keeps its facts and its copies.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { and, eq, sql } from "drizzle-orm";
@@ -55,6 +56,7 @@ async function main() {
       };
       const addedAt = item.addedAt ? new Date(item.addedAt) : new Date(start - index * 3_600_000);
       const old = present.get(item.slug);
+      if (old?.source === "choovie") continue; // Staff added this title themselves, so it is theirs, with its discs and copies.
       let id = old?.id;
       if (!old) [id] = (await tx.insert(titles).values({ slug: item.slug, addedAt, ...values }).returning({ id: titles.id })).map((row) => row.id);
       else {

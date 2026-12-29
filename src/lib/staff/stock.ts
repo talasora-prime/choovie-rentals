@@ -124,28 +124,33 @@ const whole = (value: number | null, min: number, max: number, what: string) => 
   return value;
 };
 
+/** The facts as they are saved. Refuses what cannot be right. */
+export function factValues(facts: TitleFacts) {
+  const name = line(facts.name, 200, "The name");
+  if (!name) throw new Refused("Enter a name.");
+  const trailerUrl = line(facts.trailerUrl, 500, "The trailer link");
+  if (trailerUrl && !(URL.canParse(trailerUrl) && new URL(trailerUrl).protocol === "https:")) throw new Refused("The trailer link must start with https://.");
+  const releaseDate = facts.releaseDate ? new Date(`${facts.releaseDate}T00:00:00Z`) : null;
+  if (releaseDate && Number.isNaN(releaseDate.getTime())) throw new Refused("Enter the release day as year-month-day.");
+  const list = (items: string[]) => [...new Set(items.map((item) => item.trim()).filter(Boolean))].slice(0, 40);
+  return {
+    name, sortName: name.toLowerCase().replace(/^(the|a|an) /, ""), year: whole(facts.year, 1880, 2100, "The year"), rating: line(facts.rating, 20, "The rating"),
+    runtimeMinutes: whole(facts.runtimeMinutes, 1, 2000, "The runtime"), director: line(facts.director, 200, "The director"), cast: list(facts.cast), genres: list(facts.genres),
+    label: line(facts.label, 100, "The label"), synopsis: line(facts.synopsis, 4000, "The synopsis"), trailerUrl, releaseDate, comingSoon: facts.comingSoon,
+  };
+}
+
 /** `seen` is the updatedAt the form was made from, so two people cannot undo each other without noticing. */
 export async function updateTitle(actor: Actor, titleId: string, facts: TitleFacts, seen: string, database: Database = db()): Promise<Done | No> {
   const result = await change(database, async (tx): Promise<Done> => {
     const [before] = isId(titleId) ? await tx.select().from(titles).where(eq(titles.id, titleId)).for("update") : [];
     if (!before) throw new Refused("This title does not exist.");
     if (seen !== before.updatedAt.toISOString()) throw new Refused("Someone else changed this title while you were typing. Copy what you need, load the page again and save then.");
-    const name = line(facts.name, 200, "The name");
-    if (!name) throw new Refused("Enter a name.");
-    const trailerUrl = line(facts.trailerUrl, 500, "The trailer link");
-    if (trailerUrl && !(URL.canParse(trailerUrl) && new URL(trailerUrl).protocol === "https:")) throw new Refused("The trailer link must start with https://.");
-    const releaseDate = facts.releaseDate ? new Date(`${facts.releaseDate}T00:00:00Z`) : null;
-    if (releaseDate && Number.isNaN(releaseDate.getTime())) throw new Refused("Enter the release day as year-month-day.");
-    const list = (items: string[]) => [...new Set(items.map((item) => item.trim()).filter(Boolean))].slice(0, 40);
-    const values = {
-      name, sortName: name.toLowerCase().replace(/^(the|a|an) /, ""), year: whole(facts.year, 1880, 2100, "The year"), rating: line(facts.rating, 20, "The rating"),
-      runtimeMinutes: whole(facts.runtimeMinutes, 1, 2000, "The runtime"), director: line(facts.director, 200, "The director"), cast: list(facts.cast), genres: list(facts.genres),
-      label: line(facts.label, 100, "The label"), synopsis: line(facts.synopsis, 4000, "The synopsis"), trailerUrl, releaseDate, comingSoon: facts.comingSoon,
-    };
+    const values = factValues(facts);
     const changed = (Object.keys(values) as (keyof typeof values)[]).filter((key) => JSON.stringify(values[key]) !== JSON.stringify(before[key]));
     if (changed.length === 0) return { ok: true, repeat: true, message: "Nothing changed." };
     await tx.update(titles).set({ ...values, updatedAt: now() }).where(eq(titles.id, titleId));
-    await audit(tx, { actorId: actor.id, action: "title.edited", entity: "title", entityId: titleId, data: { title: name, changed } });
+    await audit(tx, { actorId: actor.id, action: "title.edited", entity: "title", entityId: titleId, data: { title: values.name, changed } });
     return { ok: true, message: "Saved." };
   });
   if (result.ok) await titleChanged(titleId);
@@ -164,7 +169,7 @@ export function addFormat(actor: Actor, input: { titleId: string; format: string
   });
 }
 
-function cost(cents: number): number {
+export function cost(cents: number): number {
   if (!Number.isInteger(cents) || cents < 1 || cents > 100_000) throw new Refused("Enter a replacement cost above zero, up to $1,000.00.");
   return cents;
 }
@@ -189,19 +194,25 @@ export function updateDisc(actor: Actor, input: { discId: string; replacementCen
 
 export const MOST_NEW_COPIES = 50;
 
+/** New copies on the shelf, each with a code of its own. */
+export async function makeCopies(tx: Tx, discId: string, count: number): Promise<string[]> {
+  const codes: string[] = [];
+  // Codes are random, so one may be taken. Then the next round makes up for it.
+  for (let round = 0; codes.length < count; round += 1) {
+    if (round > 20) throw new Error("No free disc codes.");
+    const batch = Array.from({ length: count - codes.length }, () => ({ discId, code: newDiscCode(), previewData: false }));
+    const rows = await tx.insert(discCopies).values(batch).onConflictDoNothing({ target: discCopies.code }).returning({ code: discCopies.code });
+    codes.push(...rows.map((row) => row.code));
+  }
+  return codes;
+}
+
 export async function addCopies(actor: Actor, input: { discId: string; count: number }, database: Database = db()): Promise<(Done & { codes: string[] }) | No> {
   return change(database, async (tx) => {
     const [disc] = isId(input.discId) ? await tx.select({ id: discs.id, format: discs.format }).from(discs).where(eq(discs.id, input.discId)) : [];
     if (!disc) throw new Refused("This disc does not exist.");
     if (!Number.isInteger(input.count) || input.count < 1 || input.count > MOST_NEW_COPIES) throw new Refused(`Add between 1 and ${MOST_NEW_COPIES} copies at a time.`);
-    const codes: string[] = [];
-    // Codes are random, so one may be taken. Then the next round makes up for it.
-    for (let round = 0; codes.length < input.count; round += 1) {
-      if (round > 20) throw new Error("No free disc codes.");
-      const batch = Array.from({ length: input.count - codes.length }, () => ({ discId: disc.id, code: newDiscCode(), previewData: false }));
-      const rows = await tx.insert(discCopies).values(batch).onConflictDoNothing({ target: discCopies.code }).returning({ code: discCopies.code });
-      codes.push(...rows.map((row) => row.code));
-    }
+    const codes = await makeCopies(tx, disc.id, input.count);
     await audit(tx, { actorId: actor.id, action: "copies.added", entity: "disc", entityId: disc.id, data: { count: codes.length, codes } });
     return { ok: true, message: `${codes.length} ${codes.length === 1 ? "copy" : "copies"} added. Print the codes and stick them on the sleeves.`, codes };
   });

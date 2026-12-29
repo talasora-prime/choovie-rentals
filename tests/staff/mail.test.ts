@@ -42,6 +42,7 @@ const DATA: Record<EmailKind, Record<string, unknown>> = {
   subscription_changed: { planName: "Cinematic Gold", amountCents: 4999, periodEnd: "2027-03-01T12:00:00.000Z" },
   subscription_ending: { planName: "Cinematic Gold", amountCents: 4999, periodEnd: "2027-03-01T12:00:00.000Z" },
   payment_failed: { planName: "Cinematic Gold", amountCents: 4999, due: "2027-03-01T12:00:00.000Z", reason: "Your card was declined. Check the details or use another card.", nextTry: "2027-03-02" },
+  payment_refunded: { amountCents: 1000, paidCents: 4999, description: "Cinematic Gold, monthly plan" },
   order_waiting: { boxNumber: 12, orderId: "x", discs },
   order_preparing: { boxNumber: 12, orderId: "x", discs },
   single_declined: { boxNumber: 12, reason: "The box leaves tomorrow <b>anyway</b>" },

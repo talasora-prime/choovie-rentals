@@ -2,7 +2,7 @@
 import {
   addDiscs, address, answerBank, bankAsks, boxNumber, codesOf, fillBox, finishCheckout, join, logIn, markDelivered, openCheckout, packBox, pay, payByCard, placeOrder, planOf, queueOf, scan, searchFor, shipBox, signUpFor, useCode, welcome,
 } from "./people";
-import { look } from "./helpers";
+import { expectAccessible, expectNoSidewaysScroll, look } from "./helpers";
 import { expect, test } from "./site";
 
 const TRACKING = "9400 1000 0000 0000 0000 01";
@@ -372,6 +372,34 @@ test.describe("with Stripe test keys", () => {
     await payByCard(page, first, "4242 4242 4242 4242", welcome(page));
     expect(await site.sql`select amount_cents, status from payments where status = 'succeeded'`).toEqual([{ amount_cents: 3999, status: "succeeded" }]);
     expect(await site.sql`select last4, is_default from payment_methods`, "only the card that paid is kept").toEqual([{ last4: "4242", is_default: true }]);
+  });
+
+  test("staff send a part of the money back, and the member sees it", async ({ page, site }) => {
+    const { price } = planOf("Cinematic Gold");
+    await signUpFor(page, "Cinematic Gold", address("refund"));
+    await payByCard(page, price, "4242 4242 4242 4242", welcome(page));
+    const [member] = await site.sql`select id from users where email = ${address("refund")}`;
+    const memberLogin = await page.context().cookies();
+    await page.context().clearCookies();
+    const staff = await site.makeStaff(address("refund-staff"));
+    await logIn(page, staff.email, staff.password, `/staff/members/${member!.id}`);
+    await page.getByText("Refund", { exact: true }).click();
+    await expect(page.getByLabel("Amount")).toHaveValue(price);
+    await page.getByLabel("Amount").fill("$10.00");
+    await page.getByLabel("Why?").fill("First box came late");
+    await page.getByRole("button", { name: "Send the money back" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: /can't be undone/ })).toBeVisible();
+    expect(await site.sql`select refunded_cents from payments`, "nothing before the second yes").toEqual([{ refunded_cents: 0 }]);
+    await page.getByRole("button", { name: "Yes, send the money back" }).click();
+    await expect(page.getByText("$10.00 went back")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/Sent back \$10\.00: "First box came late"/)).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectAccessible(page);
+    expect(await site.sql`select refunded_cents, status from payments`).toEqual([{ refunded_cents: 1000, status: "succeeded" }]);
+    await page.context().clearCookies();
+    await page.context().addCookies(memberLogin);
+    await page.goto("/my-account/subscriptions");
+    await expect(page.getByText("Paid, $10.00 sent back").filter({ visible: true })).toBeVisible();
   });
 
   test("a card whose bank asks: one confirmation pays the month and keeps the card", async ({ page, site }) => {

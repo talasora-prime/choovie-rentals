@@ -45,7 +45,7 @@ async function settle({ id, memberId }: Pick<PaymentRow, "id" | "memberId">): Pr
       await ask((cards) => cards.refund(reference));
     }
     if (seen.state === "paid" || seen.state === "refunded") {
-      await tx.update(payments).set({ status: "refunded", idempotencyKey: refundedKey(row.idempotencyKey, reference) }).where(eq(payments.id, id));
+      await tx.update(payments).set({ status: "refunded", refundedCents: row.amountCents, idempotencyKey: refundedKey(row.idempotencyKey, reference) }).where(eq(payments.id, id));
       await audit(tx, { actorId: null, action: "payment.refunded", entity: "payment", entityId: id, data: { amountCents: row.amountCents, why: "Paid, but the change could not be made" } });
       return "refunded";
     }

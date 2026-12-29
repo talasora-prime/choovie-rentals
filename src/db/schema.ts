@@ -1,10 +1,12 @@
 // Postgres tables for titles, discs, plans, queues and shipments (the Framework and theme card's data list).
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, serial, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, customType, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, serial, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { BoxStatus, CopyStatus, DiscCondition, EmailKind, FeeKind, FeeStatus, UserRole } from "@/lib/rentals/types";
 
 /** Every moment in the rental rules is stored with a time zone. */
 const moment = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
+
+const bytes = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 export const titleKind = pgEnum("title_kind", ["movie", "show"]);
 export const discFormat = pgEnum("disc_format", ["4K UHD", "Blu-Ray", "Blu-Ray + Blu-Ray 3D", "DVD"]);
@@ -93,6 +95,23 @@ export const titles = pgTable(
     index("titles_sort_name_idx").on(t.sortName),
     index("titles_series_idx").on(t.seriesSlug, t.seasonNumber, t.discNumber),
   ],
+);
+
+/**
+ * Posters that staff uploaded, in every size and type /media/p serves. They live here and not on the disk, so the daily backup holds
+ * them and a new release cannot lose them. Posters of the catalog import stay files in MEDIA_DIR.
+ */
+export const uploadedPosters = pgTable(
+  "uploaded_posters",
+  {
+    /** titles.posterKey. The hash of the picture is part of it. */
+    key: text("key").notNull(),
+    width: integer("width").notNull(),
+    type: text("type").$type<"avif" | "webp">().notNull(),
+    body: bytes("body").notNull(),
+    createdAt: moment("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.width, t.type] }), check("uploaded_posters_type_check", sql`${t.type} in ('avif', 'webp')`)],
 );
 
 /** One rentable product: a title in one format. The physical copies are in disc_copies. */
@@ -497,6 +516,8 @@ export const payments = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     purpose: text("purpose").$type<"subscription" | "shipping" | "fee">().notNull(),
     amountCents: integer("amount_cents").notNull(),
+    /** What went back to the card so far. All of it: the status is "refunded". */
+    refundedCents: integer("refunded_cents").notNull().default(0),
     /** started: written before the gateway is asked, so a crash can neither charge twice nor lose a charge. */
     status: text("status").$type<"started" | "succeeded" | "failed" | "refunded">().notNull(),
     gateway: text("gateway").$type<"stripe" | "preview">().notNull(),
@@ -506,7 +527,11 @@ export const payments = pgTable(
     description: text("description").notNull(),
     createdAt: moment("created_at").notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("payments_key_idx").on(t.idempotencyKey), index("payments_member_idx").on(t.memberId, t.createdAt)],
+  (t) => [
+    uniqueIndex("payments_key_idx").on(t.idempotencyKey),
+    index("payments_member_idx").on(t.memberId, t.createdAt),
+    check("payments_refunded_check", sql`${t.refundedCents} between 0 and ${t.amountCents}`),
+  ],
 );
 
 /** Discount codes such as 20OFF, for the first month of a plan. Codes are stored in upper case. */

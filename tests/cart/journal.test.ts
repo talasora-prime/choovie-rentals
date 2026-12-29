@@ -5,7 +5,8 @@ import { test } from "node:test";
 test("cart migrations are ordered after the applied stripe events entry", () => {
   const journal = JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8"));
   const tags = journal.entries.map((entry: { tag: string }) => entry.tag);
-  assert.deepEqual(tags, [
+  // These are on every database already. New ones come after them, later than the last: drizzle skips an older time without a word.
+  assert.deepEqual(tags.slice(0, 10), [
     "0000_init",
     "0001_black_wrecker",
     "0002_rental_orders",
@@ -17,6 +18,8 @@ test("cart migrations are ordered after the applied stripe events entry", () => 
     "0008_rental_operations",
     "0009_ended_logins",
   ]);
+  const times: number[] = journal.entries.map((entry: { when: number }) => entry.when);
+  assert.deepEqual(times, [...new Set(times)].sort((a, b) => a - b));
   const when = Object.fromEntries(journal.entries.map((entry: { tag: string; when: number }) => [entry.tag, entry.when]));
   assert.equal(when["0000_init"], 1792436354506);
   assert.equal(when["0001_black_wrecker"], 1792576022608);

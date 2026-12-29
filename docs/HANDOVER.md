@@ -23,4 +23,3 @@ Real email, real USPS labels and scans, a hardware scanner, a label printer, a r
 
 - "The daily job is late" can show on a new shop if members are brought over with old join dates, until the first run.
 - Schema: check-in time and condition on `disc_issues`, billing day on subscriptions, next-attempt time on `email_outbox`, "label sent" on boxes.
-- Refunds are made in the Stripe Dashboard and noted by hand; a button in the staff area would be safer.

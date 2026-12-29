@@ -103,6 +103,16 @@ export const TEMPLATES: Record<EmailKind, (data: Data) => Letter> = {
     ],
   }),
 
+  payment_refunded: (data) => ({
+    subject: `We sent back ${money(data.amountCents)}`,
+    blocks: [
+      `We sent ${money(data.amountCents)} back to the card you paid with.`,
+      { facts: [["For", text(data.description)], ["You paid", money(data.paidCents)], ["Sent back", money(data.amountCents)]] },
+      "Your bank usually needs 5 to 10 business days to show it.",
+      ASK,
+    ],
+  }),
+
   order_waiting: (data) => ({
     subject: "Your discs are waiting for the second order",
     blocks: [

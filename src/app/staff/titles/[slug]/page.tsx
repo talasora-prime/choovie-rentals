@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addFormatAction, hideTitleAction } from "@/app/staff/_actions/stock";
+import { addFormatAction, hideTitleAction, posterAction } from "@/app/staff/_actions/stock";
 import { ActionForm } from "@/components/staff/ActionForm";
 import { Facts, StaffHead } from "@/components/staff/parts";
 import { DiscPanel } from "@/components/staff/titles/DiscPanel";
+import { PosterForm } from "@/components/staff/titles/PosterForm";
 import { QuickAction } from "@/components/staff/titles/StaffAction";
 import { partOf } from "@/components/staff/titles/Stock";
 import "@/components/staff/titles/titles.css";
@@ -26,7 +27,8 @@ export default async function TitlePage({ params, searchParams }: { params: Prom
   await requireStaff();
   const title = await readTitle((await params).slug);
   if (!title) notFound();
-  const found = normalizeDiscCode(one(await searchParams, "copy"));
+  const search = await searchParams;
+  const found = normalizeDiscCode(one(search, "copy"));
   const copy = found ? title.discs.flatMap((disc) => disc.copies).find((item) => item.code === found) : undefined;
   const missing = FORMATS.filter((format) => !title.discs.some((disc) => disc.format === format));
   const inShop = !title.hidden && Boolean(title.posterKey);
@@ -48,7 +50,8 @@ export default async function TitlePage({ params, searchParams }: { params: Prom
       <div className="cat-notes">
         {copy ? <Notice title={`${copy.code} is ${copy.status}${copy.box ? `, box ${copy.box}` : ""}`}>{copy.note ? `Reason: ${copy.note}` : "The copy you scanned is marked in the list."}</Notice> : null}
         {title.hidden ? <Notice tone="warn" title="Hidden from the shop">Visitors can&apos;t find or open this title. Orders and boxes that already have it stay as they are.</Notice> : null}
-        {!title.hidden && !title.posterKey ? <Notice tone="warn" title="Not in the shop: no poster">The shop lists a title only when it has a poster. Posters come with the catalog import.</Notice> : null}
+        {!title.hidden && !title.posterKey ? <Notice tone="warn" title="Not in the shop: no poster">The shop lists a title only when it has a poster. <a className="st-link" href="#poster-file">Add it here</a>.</Notice> : null}
+        {one(search, "added") ? <Notice title={`${title.name} is added`}><Link className="st-link" href={`/staff/titles/${title.slug}/labels`}>Print the labels</Link> for its copies{title.posterKey ? "." : ", then add its poster."}</Notice> : null}
       </div>
       <div className="st-split">
         <div>
@@ -66,10 +69,11 @@ export default async function TitlePage({ params, searchParams }: { params: Prom
         </div>
         <aside className="cat-side" aria-label="Facts">
           <Poster posterKey={title.posterKey} color={title.posterColor} alt={title.posterKey ? `Poster of ${title.name}` : title.name} sizes="150px" />
+          <PosterForm action={posterAction} titleId={title.id} has={Boolean(title.posterKey)} />
           <Facts
             rows={[
               ["Kind", title.kind === "show" ? "TV disc" : "Movie"], ["Label", title.label], ["Release day", day ? dayText(day) : null], ["Coming soon", isComingSoon(title) ? "Yes, not rentable yet" : null],
-              ["Director", title.director], ["Cast", title.cast.join(", ")], ["Genres", title.genres.join(", ")], ["Episodes", title.episodes], ["Facts from", title.source === "tmdb" ? "TMDB" : "Our own list"],
+              ["Director", title.director], ["Cast", title.cast.join(", ")], ["Genres", title.genres.join(", ")], ["Episodes", title.episodes], ["Facts from", title.source === "tmdb" ? "TMDB" : title.source === "choovie" ? "Choovie staff" : "Our own list"],
             ]}
           />
           <div>

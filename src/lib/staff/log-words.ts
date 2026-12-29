@@ -13,13 +13,14 @@ const copies = (data: Data) => (data.count === 1 ? "1 copy" : `${word(data.count
 const codes = (data: Data) => (Array.isArray(data.codes) ? ` (${data.codes.slice(0, 5).map(word).join(", ")}${data.codes.length > 5 ? " and more" : ""})` : "");
 
 const FACT_NAMES: Record<string, string> = {
-  name: "name", sortName: "", year: "year", rating: "rating", runtimeMinutes: "runtime", director: "director", cast: "cast", genres: "genres", label: "label", synopsis: "synopsis", trailerUrl: "trailer", releaseDate: "release date", comingSoon: "coming soon",
+  name: "name", sortName: "", year: "year", rating: "rating", runtimeMinutes: "runtime", director: "director", cast: "cast", genres: "genres", label: "label", synopsis: "synopsis", trailerUrl: "trailer", releaseDate: "release date", comingSoon: "coming soon", posterKey: "poster", posterColor: "",
 };
 const FEE_NAMES: Record<string, string> = { label: "label fee", replacement: "replacement cost", damage: "damage charge" };
 const CONDITIONS: Record<string, string> = { ok: "in good order", damaged: "damaged", damaged_reported: "damaged, reported before by the member", lost: "lost" };
 
 const WORDS: Record<string, (data: Data) => string> = {
   "title.edited": (d) => `Edited the facts: ${(Array.isArray(d.changed) ? d.changed : []).map((key) => FACT_NAMES[word(key)] ?? word(key)).filter(Boolean).join(", ")}`,
+  "title.added": (d) => `Added the title${d.format ? ` in ${format(d.format)}` : ""}${d.count ? ` with ${copies(d)}` : ""}`,
   "title.hidden": () => "Hid the title from the shop",
   "title.shown": () => "Put the title back in the shop",
   "disc.added": (d) => `Added ${format(d.format)}`,
@@ -30,6 +31,8 @@ const WORDS: Record<string, (data: Data) => string> = {
   "copy.changed": (d) => `${word(d.code)}: ${word(d.from)} to ${word(d.to)}${why(d.note)}`,
   "copy.undone": (d) => `${word(d.code)}: undone, ${word(d.to)} again`,
   "payment.noted": (d) => `Note on ${word(d.payment)}, ${money(d.amountCents)}${why(d.note)}`,
+  "payment.refunded": (d) => `Sent back ${money(d.amountCents)}${word(d.payment) ? ` of ${word(d.payment)}` : ""}${why(d.note ?? d.why)}`,
+  "payment.refund_seen": (d) => `Took over a refund of ${money(d.amountCents)} made in Stripe, ${word(d.payment)}`,
   "code.created": (d) => `Made discount code ${word(d.code)}, ${word(d.percentOff)}% off`,
   "code.edited": (d) => `Changed the limits of ${word(d.code)}`,
   "code.on": (d) => `Switched ${word(d.code)} on`,

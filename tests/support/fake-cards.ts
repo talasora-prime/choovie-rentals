@@ -81,9 +81,22 @@ export class FakeCards implements CardGateway {
     intent.cancelled = true;
   }
 
-  async refund(reference: string) {
+  /** Stripe refunds, and the answer gets lost on the way. */
+  refundAnswer: "ok" | "lost" = "ok";
+  readonly back = new Map<string, number>();
+  async refund(reference: string, part?: { amountCents: number; before: number }) {
+    if (this.mood === "silence" || this.mood === "unreachable") throw new Error("timeout");
+    const { charge } = this.intents.get(reference)!;
+    const [before, all] = [this.back.get(reference) ?? 0, charge.amountCents];
+    if (part && before === part.before) this.back.set(reference, before + part.amountCents);
+    if (!part) this.back.set(reference, all);
     this.refunds += 1;
-    this.intents.get(reference)!.refunded = true;
+    if (this.back.get(reference) === all) this.intents.get(reference)!.refunded = true;
+    if (this.refundAnswer === "lost") throw new Error("socket hang up");
+  }
+  async refunded(reference: string) {
+    if (this.mood === "silence" || this.mood === "unreachable") throw new Error("timeout");
+    return this.back.get(reference) ?? 0;
   }
 
   /** The member confirmed in the bank's window. */

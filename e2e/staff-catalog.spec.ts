@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Browser, Locator, Page } from "@playwright/test";
+import sharp from "sharp";
 import { expect, expectAccessible, expectNoSidewaysScroll, test as base } from "./helpers";
 
 type Login = Awaited<ReturnType<Awaited<ReturnType<Browser["newContext"]>>["storageState"]>>;
@@ -57,7 +58,7 @@ async function openTitle(page: Page, project: string, place = 0): Promise<void> 
 const expectWholeText = async (dialog: Locator) =>
   expect(await dialog.evaluate((box) => [...box.querySelectorAll("*")].filter((node) => { const r = node.getBoundingClientRect(); const b = box.getBoundingClientRect(); return r.right > b.right + 1 || r.left < b.left - 1; }).map((node) => node.outerHTML.slice(0, 80)))).toEqual([]);
 
-for (const path of ["/staff/titles", "/staff/titles?sort=low&show=low", "/staff/titles?q=zzzz", "/staff/members", "/staff/members?show=staff", "/staff/codes", "/staff/emails", "/staff/jobs", "/staff/log"]) {
+for (const path of ["/staff/titles", "/staff/titles/new", "/staff/titles?sort=low&show=low", "/staff/titles?q=zzzz", "/staff/members", "/staff/members?show=staff", "/staff/codes", "/staff/emails", "/staff/jobs", "/staff/log"]) {
   test(`${path} is accessible and fits on a phone, a tablet and a desk`, async ({ page, isMobile }) => {
     for (const width of isMobile || page.viewportSize()!.width < 800 ? [390] : [1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -135,6 +136,58 @@ test("copies added by mistake are taken back; a scanned code opens its copy", as
   await search.press("Enter"); // what a scanner sends
   await page.waitForURL(new RegExp(`copy=${code}`));
   await expect(page.getByRole("main").getByText(`${code} is available`)).toBeVisible();
+});
+
+test.describe("a new title", () => {
+  test.use({ allowErrors: [new RegExp(`${NOT_OURS}|404`, "i")] });
+  test("a new movie is added, gets its poster and is in the shop; then it is hidden again", async ({ page }, info) => {
+    const name = `Browser Test ${info.project.name} ${Date.now()}`;
+    await page.goto("/staff/titles");
+    await page.getByRole("link", { name: "Add a title" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Add a title" })).toBeVisible();
+    // The season fields are only there for a TV disc.
+    await expect(page.getByLabel("Season", { exact: true })).toBeHidden();
+    await page.getByRole("radio", { name: "One disc of a TV season" }).check();
+    await expect(page.getByLabel("Season", { exact: true })).toBeVisible();
+    await expectAccessible(page);
+    await page.getByRole("radio", { name: "Movie" }).check();
+    await page.getByLabel("Replacement cost").fill("zero");
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page.getByRole("button", { name: "Add title" }).click();
+    await expect(page.getByText(/Enter a replacement cost/)).toBeVisible();
+    await expect(page.getByLabel("Name", { exact: true })).toHaveValue(name); // Nothing typed is lost after a "no".
+    await page.getByLabel("Replacement cost").fill("$24.99");
+    await page.getByLabel("Copies you have").fill("2");
+    await page.getByRole("button", { name: "Add title" }).click();
+    await page.waitForURL(/\?added=1$/);
+    await expect(page.getByText(`${name} is added`)).toBeVisible();
+    await expect(page.getByText("Not in the shop: no poster")).toBeVisible();
+    const address = new URL(page.url()).pathname.replace("/staff/titles/", "/product/");
+    expect((await page.request.get(address)).status()).toBe(404);
+
+    await page.getByRole("button", { name: "Add the poster" }).click();
+    await expect(page.getByText("Choose a picture first.")).toBeVisible();
+    await page.getByLabel("Poster", { exact: true }).setInputFiles({ name: "notes.jpg", mimeType: "image/jpeg", buffer: Buffer.from("no picture") });
+    await page.getByRole("button", { name: "Add the poster" }).click();
+    await expect(page.getByText(/not a picture your browser can read/)).toBeVisible();
+    // As big as a scan: the browser makes it smaller before it is sent.
+    const scan = await sharp({ create: { width: 2400, height: 3600, channels: 3, background: "#7a2f8f", noise: { type: "gaussian", mean: 110, sigma: 40 } } }).png({ compressionLevel: 1 }).toBuffer();
+    expect(scan.length).toBeGreaterThan(5_000_000);
+    await page.getByLabel("Poster", { exact: true }).setInputFiles({ name: "scan.png", mimeType: "image/png", buffer: scan });
+    await page.getByRole("button", { name: "Add the poster" }).click();
+    await expect(page.getByRole("button", { name: "Change the poster" })).toBeVisible();
+    await expect(page.getByText(/Poster saved.*in the shop now/)).toBeVisible();
+    await expect(page.getByText("Not in the shop: no poster")).toBeHidden();
+    await expectNoSidewaysScroll(page);
+    await expectAccessible(page);
+
+    expect((await page.goto(address))?.status()).toBe(200);
+    const poster = page.getByRole("main").locator("img").first();
+    await expect.poll(() => poster.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+    await page.goBack();
+    await page.getByRole("button", { name: "Hide from the shop" }).click();
+    await expect(page.getByText("Hidden from the shop", { exact: true })).toBeVisible();
+  });
 });
 
 test.describe("hidden titles", () => {

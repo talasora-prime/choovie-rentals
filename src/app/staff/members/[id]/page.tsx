@@ -17,8 +17,9 @@ import { requireStaff } from "@/lib/staff/access";
 import { dayText } from "@/lib/staff/format";
 import { memberNotes } from "@/lib/staff/members";
 import { NOTE_LIMIT, readPaymentNotes } from "@/lib/staff/payment-notes";
+import { refundable } from "@/lib/staff/refunds";
 import { readMember } from "@/lib/staff/people";
-import { paymentNoteAction } from "../../_actions/office";
+import { paymentNoteAction, refundAction } from "../../_actions/office";
 
 export const metadata: Metadata = { title: "Member" };
 
@@ -83,7 +84,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
             </Table>
           </Part>
           <Part title="Payments" empty={member.payments.length ? null : "No payments."}>
-            <p className="st-dim">Refunds are made in the Stripe Dashboard, not here. Write each one on its payment, so the next person sees it.</p>
+            <p className="st-dim">A refund sends money back to the card. The plan, orders and fees stay as they are, so change those too if you need to.</p>
             <Table label="Payments" head={["For", "Amount", "State", { text: "Day", className: "st-wide" }]}>
               {member.payments.map((payment) => {
                 const state = PAYMENT_STATE[payment.status] ?? { label: payment.status, tone: "plain" as const };
@@ -91,16 +92,25 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
                   <tr key={payment.id}>
                     <td>{payment.description}{payment.gateway === "preview" ? <span className="st-dim"> (preview, no money moved)</span> : null}
                       {paid.get(payment.id)?.map((entry) => <p key={entry.id}>{entry.note} <span className="st-dim">{entry.who ?? "Someone who left"}, {dayText(entry.at)}</span></p>)}
+                      {refundable(payment) > 0 ? (
+                        <details className="st-more">
+                          <summary>Refund</summary>
+                          <ActionForm key={payment.refundedCents} action={refundAction} values={{ paymentId: payment.id, seen: String(payment.refundedCents) }} button="Send the money back" confirm="Send this money back to the member's card? It can't be undone, and the member gets an email.">
+                            <TextField label="Amount" hint={`Up to ${dollars(refundable(payment))}.`} name="amount" inputMode="decimal" defaultValue={dollars(refundable(payment))} autoComplete="off" required />
+                            <TextField label="Why?" name="reason" autoComplete="off" maxLength={NOTE_LIMIT} required />
+                          </ActionForm>
+                        </details>
+                      ) : null}
                       {payment.status === "started" ? null : (
                         <details className="st-more">
                           <summary>Add a note</summary>
                           <ActionForm action={paymentNoteAction} values={{ paymentId: payment.id }} button="Save note">
-                            <TextField label="What was done?" name="note" placeholder={`Refunded in Stripe on ${dayText(now())}`} autoComplete="off" maxLength={NOTE_LIMIT} required />
+                            <TextField label="What was done?" name="note" autoComplete="off" maxLength={NOTE_LIMIT} required />
                           </ActionForm>
                         </details>
                       )}
                     </td>
-                    <td className="st-num">{dollars(payment.amountCents)}</td><td><Status tone={state.tone}>{state.label}</Status></td><td className="st-wide st-dim">{dayText(payment.createdAt)}</td>
+                    <td className="st-num">{dollars(payment.amountCents)}</td><td><Status tone={state.tone}>{state.label}</Status>{payment.status === "succeeded" && payment.refundedCents > 0 ? <p className="st-dim">{dollars(payment.refundedCents)} went back</p> : null}</td><td className="st-wide st-dim">{dayText(payment.createdAt)}</td>
                   </tr>
                 );
               })}

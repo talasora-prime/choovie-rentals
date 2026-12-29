@@ -61,7 +61,10 @@ export type CardGateway = {
   /** The card that was typed in for this payment, once it is paid. Null when it was paid with a saved card. */
   usedCard(reference: string): Promise<StripeCard | null>;
   cancel(reference: string): Promise<void>;
-  refund(reference: string): Promise<void>;
+  /** Give back all of it, or `part`: `amountCents` on top of `before`, what went back earlier. The same question twice gives money back once. */
+  refund(reference: string, part?: { amountCents: number; before: number }): Promise<void>;
+  /** What went back so far, also when somebody did it in the Stripe Dashboard. */
+  refunded(reference: string): Promise<number>;
 };
 
 /** `token`: a card the member just typed, from Stripe's form in the browser. It pays, and one confirmation at the bank is enough to keep it. */
@@ -93,6 +96,7 @@ export function setStripeCharger(charger: StripeCharger | null): void {
     usedCard: async () => null,
     cancel: async () => {},
     refund: async () => {},
+    refunded: async () => 0,
   };
 }
 

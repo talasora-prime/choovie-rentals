@@ -50,6 +50,7 @@ export function stripeStandIn() {
     async usedCard(id) { wire(); const one = intents.get(id)!; return one.state === "paid" && one.token ? typedCard(one.memberId, one.token) : null; },
     async cancel(id) { wire(); const one = intents.get(id)!; if (one.state === "paid") throw new Error("payment_intent_unexpected_state"); one.state = "cancelled"; },
     async refund(id) { wire(); intents.get(id)!.refunded = true; },
+    async refunded(id) { wire(); const one = intents.get(id)!; return one.refunded ? one.cents : 0; },
   };
   setCardGateway(gateway);
   return stand;

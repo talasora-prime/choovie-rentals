@@ -1,8 +1,9 @@
-// Refunds are made in Stripe by hand. What was done is written on the payment here, so the next person sees it. No money moves.
+// What staff wrote on a payment, and the refunds they made (refunds.ts), so the next person sees it. No money moves here.
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, payments, users } from "@/db/schema";
 import { audit } from "@/lib/audit";
+import { logSentence } from "./log-words";
 import { change, isId, Refused, type Actor, type Database, type Done, type No } from "./box-tx";
 
 export const NOTE_LIMIT = 300;
@@ -29,10 +30,10 @@ export type PaymentNote = { id: string; note: string; at: Date; who: string | nu
 export async function readPaymentNotes(paymentIds: string[]): Promise<Map<string, PaymentNote[]>> {
   if (paymentIds.length === 0) return new Map();
   const rows = await db()
-    .select({ id: auditLog.id, paymentId: auditLog.entityId, data: auditLog.data, at: auditLog.at, name: users.name, username: users.username })
+    .select({ id: auditLog.id, paymentId: auditLog.entityId, action: auditLog.action, data: auditLog.data, at: auditLog.at, name: users.name, username: users.username })
     .from(auditLog)
     .leftJoin(users, eq(users.id, auditLog.actorId))
-    .where(and(eq(auditLog.entity, "payment"), eq(auditLog.action, NOTED), inArray(auditLog.entityId, paymentIds)))
+    .where(and(eq(auditLog.entity, "payment"), inArray(auditLog.action, [NOTED, "payment.refunded", "payment.refund_seen"]), inArray(auditLog.entityId, paymentIds)))
     .orderBy(asc(auditLog.at));
-  return new Map([...Map.groupBy(rows, (row) => row.paymentId)].map(([paymentId, list]) => [paymentId, list.map(({ id, data, at, name, username }) => ({ id, note: noteOf(data), at, who: name?.trim() || username }))]));
+  return new Map([...Map.groupBy(rows, (row) => row.paymentId)].map(([paymentId, list]) => [paymentId, list.map(({ id, action, data, at, name, username }) => ({ id, note: action === NOTED ? noteOf(data) : logSentence(action, { ...(data as object), payment: undefined }), at, who: name?.trim() || username }))]));
 }
