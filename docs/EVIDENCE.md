@@ -8,6 +8,7 @@ What was checked, how, and what came out. Failures and gaps are listed as they a
 | --- | --- | --- | --- |
 | VM 3002 `choovie-rentals` | Made on nypmox32389 as in DEPLOY.md; restarted once after the setup | 4 cores, 8 GB, 40 GB; app, database and search healthy | Dec 26 |
 | Closed doors | SSH with a password; the app port from another VM | Both refused. The app port answers only VM 216 | Dec 26 |
+| Deploy kit, new version, with the server check | `deploy/test/full-flow.sh` in a container that acts as the VM | 53 of 53. A failed unit reached the staff area and went away after the repair. The message to Slack, Discord and ntfy is only tested with a stand-in | Dec 29 |
 | Backup and restore | `deploy/backup.sh`, then `deploy/restore-test.sh` into an empty database | 27 tables, 449 rows, all equal | Dec 26 |
 | Rollback | On the live server: 41021d5, back to 143adfb, forward again, with 110 visits meanwhile | About 5 s each way; 2 of 110 visits got an error (502) | Dec 26 |
 | Live Stripe keys | `make-env.sh set` and the app's own check | A live key is refused in both places. Only test keys are on the server | Dec 26 |
@@ -28,6 +29,10 @@ What was checked, how, and what came out. Failures and gaps are listed as they a
 | Pages in three browsers, 63893f4 | As above | Chromium 101, Firefox 93, WebKit 91 passed, none failed | Dec 26 |
 | Whole journey, 63893f4 | As above | Passed on desktop (21.7 s) and phone size (20.8 s); all 24 discs back on the shelf | Dec 26 |
 | Whole journey, 642a03a (staff dashboard) | As above | Passed on desktop (17.4 s) and phone size (16.3 s); all discs back | Dec 26 |
+| Whole journey, 174ae80 | As above | Passed on desktop (19.4 s) and phone size (20.4 s); all 24 discs back on the shelf | Dec 29 |
+| Pages in Chromium, desktop and phone size, 174ae80 | As above | 109 passed, none failed | Dec 29 |
+| New staff functions, 174ae80 | As staff on the live site: a title with a poster, $1.00 of a Stripe test payment sent back, two-step login up to the QR code | All worked. The title is removed again | Dec 29 |
+| Server check | `watch.sh` on VM 3002, then the staff page Jobs | "All good" and "The server is fine" | Dec 29 |
 | Staff pages, 642a03a | All ten pages opened with the staff login, 1440 px | Every page answers 200, nothing too wide, no errors in the browser | Dec 26 |
 | Pages in three browsers, 642a03a | As above, with the new tests for Back and shared data | Chromium all passed. Firefox 100 passed, 1 failed: Back in a narrow window stood at the end of the list (fixed after this run, see below). WebKit 98 passed, 1 ran out of time; alone it passed in 17.5 s | Dec 26 |
 | Pop-ups, cart, staff login | Chromium with real scrollbars, window 1000 x 640 | Whole trailer, no scrollbar; cart in the header; staff login opens the staff area; no errors | Dec 26 |
