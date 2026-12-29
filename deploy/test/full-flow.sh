@@ -124,6 +124,20 @@ until_true vm "curl -sf http://$NET.81:3000/api/health" || fail "the site did no
 ok "the site came back by itself"
 blocked
 
+step "The check every 10 minutes"
+watch() { vm "sudo env WATCH_AGAIN=0 /opt/choovie/current/deploy/watch.sh"; }
+problems() { sql "select result->>'problems' from job_runs where job = 'server'"; }
+same "its timer is on" "$(vm "systemctl is-active choovie-watch.timer")" active
+vm sudo systemctl start choovie-backup.service
+watch; echo "  staff see: $(problems)"
+vm "sudo systemd-run -q --unit=choovie-breaks false" || true
+if [[ $(watch) == *"failed: choovie-breaks.service"* ]]; then ok "a failed unit is noticed"; else fail "a failed unit was not noticed"; fi
+case $(problems) in *choovie-breaks.service*) ok "a failed unit reaches the staff area" ;; *) fail "staff see '$(problems)'" ;; esac
+vm "sudo systemctl reset-failed choovie-breaks.service"
+watch >/dev/null
+case $(problems) in *choovie-breaks*) fail "it stays after the repair" ;; *) ok "and goes away after the repair" ;; esac
+same "one row a day" "$(sql "select count(*) from job_runs where job = 'server'")" 1
+
 step "A good release"
 secrets=$(vm "sudo sha256sum /opt/choovie/.env")
 sql "create table public.marker (n int); insert into marker select generate_series(1, 1000);"

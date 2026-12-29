@@ -1,0 +1,9 @@
+[Unit]
+Description=Choovie: look for problems and tell somebody
+After=docker.service network-online.target
+# The release before this one has no watch.sh.
+ConditionPathExists=/opt/choovie/current/deploy/watch.sh
+[Service]
+Type=oneshot
+ExecStart=/opt/choovie/current/deploy/watch.sh
+TimeoutStartSec=5min
