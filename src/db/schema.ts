@@ -516,6 +516,8 @@ export const payments = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     purpose: text("purpose").$type<"subscription" | "shipping" | "fee">().notNull(),
     amountCents: integer("amount_cents").notNull(),
+    /** What went back to the card so far. All of it: the status is "refunded". */
+    refundedCents: integer("refunded_cents").notNull().default(0),
     /** started: written before the gateway is asked, so a crash can neither charge twice nor lose a charge. */
     status: text("status").$type<"started" | "succeeded" | "failed" | "refunded">().notNull(),
     gateway: text("gateway").$type<"stripe" | "preview">().notNull(),
@@ -525,7 +527,11 @@ export const payments = pgTable(
     description: text("description").notNull(),
     createdAt: moment("created_at").notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("payments_key_idx").on(t.idempotencyKey), index("payments_member_idx").on(t.memberId, t.createdAt)],
+  (t) => [
+    uniqueIndex("payments_key_idx").on(t.idempotencyKey),
+    index("payments_member_idx").on(t.memberId, t.createdAt),
+    check("payments_refunded_check", sql`${t.refundedCents} between 0 and ${t.amountCents}`),
+  ],
 );
 
 /** Discount codes such as 20OFF, for the first month of a plan. Codes are stored in upper case. */

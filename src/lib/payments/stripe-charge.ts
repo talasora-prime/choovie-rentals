@@ -97,7 +97,16 @@ export const stripeCards: CardGateway = {
     await stripe().paymentIntents.cancel(reference);
   },
 
-  async refund(reference) {
-    await stripe().refunds.create({ payment_intent: reference }, { idempotencyKey: `choovie:refund:${reference}` });
+  async refund(reference, part) {
+    await stripe().refunds.create(
+      { payment_intent: reference, ...(part ? { amount: part.amountCents } : {}) },
+      { idempotencyKey: ["choovie:refund", reference, ...(part ? [part.before, part.amountCents] : [])].join(":") },
+    );
+  },
+
+  async refunded(reference) {
+    const intent = await stripe().paymentIntents.retrieve(reference, { expand: ["latest_charge"] });
+    if (intent.livemode) throw new Error("Live payments are not accepted.");
+    return intent.latest_charge && typeof intent.latest_charge === "object" ? intent.latest_charge.amount_refunded : 0;
   },
 };

@@ -11,7 +11,7 @@ type Row = { id: string; day: Date; what: string; amountCents: number; status: s
 /** Every payment, newest first. Each row reads as a sentence on a phone and as a table on a wide screen. */
 export function PaymentList({ payments }: { payments: PaymentRecord[] }) {
   if (payments.length === 0) return <p className="acc-muted">No payments yet.</p>;
-  return <MoneyTable caption="Payments" rows={payments.map((row) => ({ id: row.id, day: row.createdAt, what: row.description, amountCents: row.amountCents, status: PAYMENT[row.status], bad: row.status === "failed" }))} />;
+  return <MoneyTable caption="Payments" rows={payments.map((row) => ({ id: row.id, day: row.createdAt, what: row.description, amountCents: row.amountCents, status: row.status === "succeeded" && row.refundedCents > 0 ? `Paid, ${dollars(row.refundedCents)} sent back` : PAYMENT[row.status], bad: row.status === "failed" }))} />;
 }
 
 /** Fees with their reason. We always email before any charge, and the page says so. */

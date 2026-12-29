@@ -57,7 +57,8 @@ Count from the day USPS confirms delivery. Orders shipped earlier follow the old
 - No copy left: staff may ship without that disc. It goes to the top of the member's queue, the member gets an email with the reason, and nothing is
   charged. The order still counts as one order of the month.
 - Staff may say no to "ship order 1 alone". The member gets the reason by email, the box waits for order 2, and the member may ask again.
-- Refunds are made in the Stripe Dashboard. Staff write a note on the payment. The site moves no money back by itself, except when a charge was not owed any more.
+- Refunds: staff send all or a part of a payment back on the member's page, with a reason. The member gets an email. Plan, orders and fees stay as they are.
+  A refund made in the Stripe Dashboard is noticed the next time somebody refunds that payment. The site moves no money back by itself, except when a charge was not owed any more.
 
 ## Shipping facts
 

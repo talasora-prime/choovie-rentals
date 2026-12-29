@@ -31,6 +31,8 @@ const WORDS: Record<string, (data: Data) => string> = {
   "copy.changed": (d) => `${word(d.code)}: ${word(d.from)} to ${word(d.to)}${why(d.note)}`,
   "copy.undone": (d) => `${word(d.code)}: undone, ${word(d.to)} again`,
   "payment.noted": (d) => `Note on ${word(d.payment)}, ${money(d.amountCents)}${why(d.note)}`,
+  "payment.refunded": (d) => `Sent back ${money(d.amountCents)}${word(d.payment) ? ` of ${word(d.payment)}` : ""}${why(d.note ?? d.why)}`,
+  "payment.refund_seen": (d) => `Took over a refund of ${money(d.amountCents)} made in Stripe, ${word(d.payment)}`,
   "code.created": (d) => `Made discount code ${word(d.code)}, ${word(d.percentOff)}% off`,
   "code.edited": (d) => `Changed the limits of ${word(d.code)}`,
   "code.on": (d) => `Switched ${word(d.code)} on`,
