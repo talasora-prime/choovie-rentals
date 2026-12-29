@@ -47,6 +47,17 @@ export const TEMPLATES: Record<EmailKind, (data: Data) => Letter> = {
       `Hi${text(data.name) ? ` ${text(data.name)}` : ""}, your account is ready.`,
       "Choose a plan, then fill your Movie Queue. A box holds two orders and ships when both are placed. Shipping included both ways.",
       { button: "See the plans", path: "/subscribe/" },
+      "And please confirm that this address is yours, so we know our emails reach you.",
+      { button: "Confirm my email" },
+    ],
+  }),
+
+  confirm_email: () => ({
+    subject: "Confirm your email for Choovie Rentals",
+    blocks: [
+      "Shipping, return and fee emails go to this address. Please confirm that it is yours.",
+      { button: "Confirm my email" },
+      "The link works for 7 days. If you don't have an account with us, you can ignore this email.",
     ],
   }),
 

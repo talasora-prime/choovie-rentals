@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Browser, Locator, Page } from "@playwright/test";
 import sharp from "sharp";
+import { codeFor, stepAt } from "../src/lib/auth/totp";
 import { expect, expectAccessible, expectNoSidewaysScroll, test as base } from "./helpers";
 
 type Login = Awaited<ReturnType<Awaited<ReturnType<Browser["newContext"]>>["storageState"]>>;
@@ -42,7 +43,7 @@ test.skip(Boolean(process.env.E2E_BASE_URL), "needs the database");
 // Messages about the test tool, not about our pages: Firefox without a window skips page transitions, and the tool may not run
 // scripts in the mail frame either. One pattern, because Playwright reads a longer list as "value, settings".
 const NOT_OURS = "Skipped ViewTransition due to document being hidden|Blocked script execution in 'about:srcdoc'|post ?message.*(origin|recipient)";
-test.use({ allowErrors: [new RegExp(NOT_OURS, "i")] });
+test.use({ allowErrors: [new RegExp(`${NOT_OURS}|status of 404`, "i")] });
 
 const PROJECTS = ["chromium-desktop", "firefox-desktop", "webkit-desktop", "chromium-phone", "firefox-phone", "webkit-phone"];
 /** A title with a copy on the shelf. Each browser takes its own, so they do not meet. */
@@ -58,7 +59,7 @@ async function openTitle(page: Page, project: string, place = 0): Promise<void> 
 const expectWholeText = async (dialog: Locator) =>
   expect(await dialog.evaluate((box) => [...box.querySelectorAll("*")].filter((node) => { const r = node.getBoundingClientRect(); const b = box.getBoundingClientRect(); return r.right > b.right + 1 || r.left < b.left - 1; }).map((node) => node.outerHTML.slice(0, 80)))).toEqual([]);
 
-for (const path of ["/staff/titles", "/staff/titles/new", "/staff/titles?sort=low&show=low", "/staff/titles?q=zzzz", "/staff/members", "/staff/members?show=staff", "/staff/codes", "/staff/emails", "/staff/jobs", "/staff/log"]) {
+for (const path of ["/staff/titles", "/staff/titles/new", "/staff/titles?sort=low&show=low", "/staff/titles?q=zzzz", "/staff/members", "/staff/members?show=staff", "/staff/codes", "/staff/emails", "/staff/jobs", "/staff/log", "/staff/my-login", "/staff/team"]) {
   test(`${path} is accessible and fits on a phone, a tablet and a desk`, async ({ page, isMobile }) => {
     for (const width of isMobile || page.viewportSize()!.width < 800 ? [390] : [1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -240,4 +241,77 @@ test("a visitor is sent to the login, and back afterwards", async ({ browser, ba
     expect([answer.status(), answer.headers().location], path).toEqual([307, `/my-account?next=${encodeURIComponent(`/staff/${path}?page=2`)}`]);
   }
   await visitor.close();
+});
+
+test("a new staff person: added, own password, a code from the phone, and removed again", async ({ page, browser, baseURL }, info) => {
+  const email = `e2e-new-${info.project.name}-${Date.now()}@example.com`;
+  const name = `New ${info.project.name}`;
+  await page.goto("/staff/team");
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const link = await page.getByRole("status").locator("pre").innerText();
+  expect(new URL(link).pathname).toBe("/my-account/reset");
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+
+  const other = await browser.newContext({ baseURL, viewport: page.viewportSize()!, storageState: { cookies: [], origins: [] } });
+  const theirs = await other.newPage();
+  const logIn = async () => {
+    await theirs.goto("/my-account", { waitUntil: "networkidle" });
+    await theirs.getByLabel("Email or username").fill(email);
+    await theirs.getByLabel("Password", { exact: true }).fill("a good password");
+    await theirs.getByRole("main").getByRole("button", { name: "Log in" }).click();
+  };
+  await theirs.goto(new URL(link).pathname + new URL(link).search, { waitUntil: "networkidle" });
+  await theirs.getByLabel("New password", { exact: true }).fill("a good password");
+  await theirs.getByRole("button", { name: "Save new password" }).click();
+  await theirs.getByRole("link", { name: "Log in" }).last().waitFor();
+  await logIn();
+  await expect(theirs.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+  expect((await theirs.goto("/staff/team"))?.status(), "only an admin opens this page").toBe(404);
+
+  await theirs.goto("/staff/my-login", { waitUntil: "networkidle" });
+  await theirs.getByRole("button", { name: "Set it up" }).click();
+  const letters = (await theirs.locator("p .st-code").innerText()).replace(/\s/g, "");
+  const bits = [...letters].map((letter) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(letter).toString(2).padStart(5, "0")).join("");
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((byte) => parseInt(byte, 2)));
+  await expect(theirs.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
+  await expectNoSidewaysScroll(theirs);
+  await expectAccessible(theirs);
+  const first = stepAt(new Date());
+  await theirs.getByLabel("2. Type the code the app shows").fill(codeFor(key, first));
+  await theirs.getByRole("button", { name: "Switch it on" }).click();
+  const spare = (await theirs.getByRole("status").locator("pre").innerText()).trim().split("\n");
+  expect(spare).toHaveLength(8);
+  await expectAccessible(theirs);
+  await theirs.getByRole("link", { name: "I have them, go to Today" }).click();
+  await expect(theirs.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+
+  await other.clearCookies();
+  await logIn();
+  await expect(theirs.getByRole("heading", { level: 1, name: "Enter your code" })).toBeVisible();
+  await expectNoSidewaysScroll(theirs);
+  await expectAccessible(theirs);
+  await theirs.goto("/staff/members");
+  await expect(theirs).toHaveURL(/\/my-account\/staff-code\?next=%2Fstaff%2Fmembers$/);
+  await theirs.waitForLoadState("networkidle");
+  await theirs.getByLabel("Code").fill(codeFor(key, first));
+  await theirs.getByRole("button", { name: "Open the staff area" }).click();
+  await expect(theirs.getByText("That code was used already.")).toBeVisible();
+  await theirs.getByLabel("Code").fill(spare[0]!);
+  await theirs.getByRole("button", { name: "Open the staff area" }).click();
+  await expect(theirs.getByRole("heading", { level: 1, name: "Members" })).toBeVisible();
+
+  await page.reload({ waitUntil: "networkidle" });
+  const row = page.getByRole("main").getByRole("listitem").filter({ hasText: email });
+  await expect(row).toContainText("Two-step login on");
+  await row.getByText(`Change ${name}`).click();
+  await expectAccessible(page);
+  await row.getByRole("button", { name: "Remove from staff" }).click();
+  await row.getByRole("button", { name: "Yes, remove from staff" }).click();
+  await expect(row).toHaveCount(0);
+  await theirs.goto("/staff");
+  await expect(theirs).toHaveURL(/\/my-account\?next=%2Fstaff$/);
+  await other.close();
 });

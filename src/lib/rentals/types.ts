@@ -24,6 +24,7 @@ export type FeeStatus = "pending" | "notified" | "charged" | "waived" | "failed"
 
 export const EMAIL_KINDS = [
   "welcome",
+  "confirm_email",
   "password_reset",
   "subscription_started",
   "subscription_changed",

@@ -13,7 +13,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const { token } = await searchParams;
   if (typeof token !== "string" || !(await resetLinkWorks(token))) {
     return (
-      <AuthCase open={null} title="This link doesn't work anymore" lede={<p>Reset links work once, for 60 minutes. Ask for a new one.</p>}>
+      <AuthCase open={null} title="This link doesn't work anymore" lede={<p>A link works once and only for a while. Ask for a new one.</p>}>
         <ButtonLink href="/my-account/lost-password" look="primary" block>Get a new link</ButtonLink>
       </AuthCase>
     );

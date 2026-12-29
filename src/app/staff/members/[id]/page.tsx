@@ -39,7 +39,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
   const plan = subscription ? PLAN_STATE[subscription.status] : null;
   return (
     <>
-      <StaffHead title={member.name} trail={[{ href: "/staff/members", label: "Members" }]}>{member.email}{member.role === "member" ? "" : `, ${member.role}`}</StaffHead>
+      <StaffHead title={member.name} trail={[{ href: "/staff/members", label: "Members" }]}>{member.email}{member.emailConfirmedAt ? " (confirmed)" : " (not confirmed yet)"}{member.role === "member" ? "" : `, ${member.role}`}</StaffHead>
       {notes.length ? (
         <section className="cat-notes" aria-label="Needs attention">
           {notes.map((note) => (

@@ -1,8 +1,9 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
 import { passwordResetTokens, users } from "@/db/schema";
 import { now } from "@/lib/clock";
 import { cleanText } from "@/lib/text";
+import { queueConfirmLink } from "@/lib/auth/confirm-email";
 import { emailError, normalizeEmail, passwordError } from "@/lib/auth/identifiers";
 import { allowPasswordCheck, TOO_MANY } from "@/lib/auth/limits";
 import { logIn } from "@/lib/auth/login";
@@ -30,7 +31,9 @@ export async function changeEmail(memberId: string, input: { email: string; curr
   if (refused) return refused;
   try {
     await db().transaction(async (tx) => {
-      await tx.update(users).set({ email: normalizeEmail(input.email) }).where(eq(users.id, memberId));
+      const email = normalizeEmail(input.email);
+      const moved = await tx.update(users).set({ email, emailConfirmedAt: null }).where(and(eq(users.id, memberId), ne(users.email, email))).returning({ id: users.id });
+      if (moved.length) await queueConfirmLink(tx, memberId, email);
       await endResetLinks(tx, memberId);
     });
   } catch (error) {

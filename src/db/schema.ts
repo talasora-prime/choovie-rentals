@@ -30,6 +30,8 @@ export const users = pgTable(
     role: text("role").$type<UserRole>().notNull().default("member"),
     /** Raised to sign a member out everywhere, for example after a password change. */
     sessionVersion: integer("session_version").notNull().default(0),
+    /** When the member opened the link we sent to this address. A new address starts at null again. */
+    emailConfirmedAt: moment("email_confirmed_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
@@ -632,6 +634,26 @@ export const endedLogins = pgTable("ended_logins", {
   /** The id src/auth.ts gives every login. It is only in the signed cookie. */
   id: uuid("id").primaryKey(),
   /** When the cookie expires by itself. */
+  endsAt: moment("ends_at").notNull(),
+});
+
+/** Staff who type a code from their phone after the password. Without `confirmedAt` it is only being set up and asks for nothing. */
+export const staffTwoStep = pgTable("staff_two_step", {
+  memberId: uuid("member_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  /** The key of the phone app, encrypted with a key made from AUTH_SECRET. */
+  secret: text("secret").notNull(),
+  confirmedAt: moment("confirmed_at"),
+  /** The time step of the last code, so no code works twice. */
+  lastStep: integer("last_step").notNull().default(0),
+  /** Hashes of the spare codes that are left. */
+  spareCodes: text("spare_codes").array().notNull().default([]),
+});
+
+/** Logins that passed the second step. The daily job drops old rows. */
+export const staffSecondSteps = pgTable("staff_second_steps", {
+  loginId: uuid("login_id").primaryKey(),
+  memberId: uuid("member_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** When the cookie of this login expires by itself. */
   endsAt: moment("ends_at").notNull(),
 });
 

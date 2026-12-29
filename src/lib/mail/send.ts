@@ -3,6 +3,7 @@ import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { emailOutbox, passwordResetOutbox } from "@/db/schema";
 import { audit } from "@/lib/audit";
+import { confirmPath } from "@/lib/auth/confirm-email";
 import { now } from "@/lib/clock";
 import { appUrl, emailSender, type EmailSender } from "@/lib/email";
 import { refusedRecipient } from "@/lib/email/recipient";
@@ -57,6 +58,10 @@ async function sendOne(row: Row, sender: EmailSender | null, at: Date, database:
     }
     secretUrl = link.url;
   }
+  if ((row.kind === "welcome" || row.kind === "confirm_email") && row.memberId) {
+    const origin = appUrl();
+    if (origin) secretUrl = `${origin}${confirmPath(row.memberId, row.toAddress, at)}`;
+  }
   const attempts = row.attempts + 1;
   await save({ attempts });
   let error: string;
@@ -64,7 +69,7 @@ async function sendOne(row: Row, sender: EmailSender | null, at: Date, database:
     const result = await sender.send({ to: row.toAddress, ...renderEmail(row.kind, row.data as Record<string, unknown>, secretUrl) }, { idempotencyKey: `outbox/${row.id}` });
     if (result.ok) {
       await save({ status: "sent", sentAt: at, lastError: null });
-      if (secretUrl) await database.update(passwordResetOutbox).set({ sentAt: at }).where(eq(passwordResetOutbox.id, resetId(row)));
+      if (row.kind === "password_reset") await database.update(passwordResetOutbox).set({ sentAt: at }).where(eq(passwordResetOutbox.id, resetId(row)));
       return "sent";
     }
     error = result.error;

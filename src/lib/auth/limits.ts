@@ -78,6 +78,21 @@ export function allowPasswordCheck(memberId: string): Promise<boolean> {
   return allowed([[`password:${memberId}`, 10, 15 * MINUTE]]);
 }
 
+const secondStepTries = (memberId: string): Try[] => [[`second-step:${memberId}`, 10, 15 * MINUTE], [`second-step-day:${memberId}`, 60, DAY]];
+/** Guessing the six digits with a stolen password. A right code starts the count again. */
+export const allowSecondStep = (memberId: string): Promise<boolean> => allowed(secondStepTries(memberId));
+export async function forgetSecondStepTries(memberId: string): Promise<void> {
+  for (const [key] of secondStepTries(memberId)) await clearRateLimit(key);
+}
+
+/** The link to confirm an email address, sent once more. */
+export function allowConfirmLink(memberId: string): Promise<boolean> {
+  return allowed([
+    [`confirm:${memberId}`, 1, MINUTE],
+    [`confirm-day:${memberId}`, 5, DAY],
+  ]);
+}
+
 /** Card testing: many cards tried on one account. */
 export function allowCardTry(memberId: string): Promise<boolean> {
   return allowed([[`card:${memberId}`, 15, HOUR]]);

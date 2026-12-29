@@ -6,6 +6,7 @@ import { users } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { emailError, normalizeEmail, usernameFromEmail, usernameWithSuffix } from "@/lib/auth/identifiers";
 import { hashPassword } from "@/lib/auth/password";
+import { forgetTwoStep } from "./team";
 
 const LETTERS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -54,4 +55,15 @@ export async function makeStaff(input: { email: string; role: "staff" | "admin";
     await audit(tx, { actorId: null, action: "staff.made", entity: "user", entityId: id, data: { role: input.role, was: existing?.role ?? "new", from: "command line" } });
   });
   return { created: !existing, passwordWritten: Boolean(passwordHash) };
+}
+
+/** For the last admin with a lost phone. Everybody else is reset on the Staff page. */
+export async function resetTwoStepByEmail(input: string): Promise<boolean> {
+  const [user] = await db().select({ id: users.id }).from(users).where(eq(users.email, normalizeEmail(input)));
+  if (!user) throw new Error("There is no account with this email address.");
+  return db().transaction(async (tx) => {
+    const reset = await forgetTwoStep(tx, user.id);
+    if (reset) await audit(tx, { actorId: null, action: "staff.two_step_reset", entity: "user", entityId: user.id, data: { from: "command line" } });
+    return reset;
+  });
 }

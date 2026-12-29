@@ -129,6 +129,7 @@ export const ENTRIES: Entry[] = [
   { route: "/my-account/account-details", path: "/my-account/account-details", as: "long-names" },
   { route: "/my-account/account-details", path: "/my-account/account-details", as: "waiting", state: "password with errors", act: submit("Change password") },
   { route: "/my-account/account-details", path: "/my-account/account-details", as: "waiting", state: "log out everywhere dialog open", act: press("Log out on all devices") },
+  { route: "/my-account/confirm-email", path: "/my-account/confirm-email?token=old", state: "old link" },
   { route: "/my-account/log-out", path: "/my-account/log-out", as: "waiting" },
   // Staff
   { route: "/staff", path: "/staff", as: "staff" },
@@ -170,5 +171,5 @@ export const JOURNEY = ["/checkout/placed/[id]"];
 /** Staff pages that e2e/staff-catalog.spec.ts opens and checks with the same rules. */
 export const STAFF_CATALOG = [
   "/staff/titles", "/staff/titles/[slug]", "/staff/titles/[slug]/edit", "/staff/titles/[slug]/labels", "/staff/members", "/staff/members/[id]",
-  "/staff/codes", "/staff/codes/[code]", "/staff/emails", "/staff/emails/[id]", "/staff/jobs", "/staff/log",
+  "/staff/codes", "/staff/codes/[code]", "/staff/emails", "/staff/emails/[id]", "/staff/jobs", "/staff/log", "/staff/my-login", "/staff/team", "/my-account/staff-code",
 ];

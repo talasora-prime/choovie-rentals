@@ -37,6 +37,7 @@ after(finish);
 const discs = [{ name: "Mission: Impossible <b>&</b> \"Friends\"", format: "Blu-Ray" }];
 const DATA: Record<EmailKind, Record<string, unknown>> = {
   welcome: { name: "Ada" },
+  confirm_email: {},
   password_reset: { outboxId: "22222222-2222-4222-8222-222222222222" },
   subscription_started: { planName: "Cinematic Gold", amountCents: 3999, periodEnd: "2027-03-01T12:00:00.000Z" },
   subscription_changed: { planName: "Cinematic Gold", amountCents: 4999, periodEnd: "2027-03-01T12:00:00.000Z" },

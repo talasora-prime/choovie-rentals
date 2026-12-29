@@ -4,7 +4,8 @@ import { cleanText } from "@/lib/text";
 
 /** What a staff form shows after a click. */
 export type AnswerLink = { href: string; label: string; newTab?: boolean };
-export type FormAnswer = { ok: boolean; message: string; link?: AnswerLink } | null;
+/** `copy`: shown once, to copy: a link or spare codes. */
+export type FormAnswer = { ok: boolean; message: string; link?: AnswerLink; copy?: string } | null;
 /** `undo` holds the fields for the action that takes the change back. Missing when that would not be honest any more. */
 export type UndoAnswer = (NonNullable<FormAnswer> & { undo?: Record<string, string> }) | null;
 

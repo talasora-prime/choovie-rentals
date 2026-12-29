@@ -12,7 +12,7 @@ const escape = (value: string) =>
 const HIDDEN_LINK = "(the link is only in the email to the member)";
 
 /**
- * Subject, plain text and HTML of one email. `secretUrl` is the password reset link. Only the sender passes it, at the moment
+ * Subject, plain text and HTML of one email. `secretUrl` is the link to reset the password or to confirm the address. Only the sender passes it, at the moment
  * the email leaves, so a preview in the staff area cannot show it.
  */
 export function renderEmail(kind: string, data: Record<string, unknown>, secretUrl?: string): RenderedEmail {

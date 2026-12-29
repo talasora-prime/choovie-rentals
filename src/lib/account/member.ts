@@ -11,6 +11,7 @@ export type SessionMember = {
   username: string;
   /** Works here: may open the staff area. What they may do there is checked again on every page. */
   staff: boolean;
+  emailConfirmed: boolean;
 };
 
 let testMember: string | null | undefined;
@@ -45,12 +46,12 @@ export async function readSession() {
 export async function memberOfSession(id: string, login?: { version: number; loginId: string }): Promise<SessionMember | null> {
   if (login && !login.loginId) return null;
   const [row] = await db()
-    .select({ id: users.id, email: users.email, name: users.name, username: users.username, role: users.role, sessionVersion: users.sessionVersion, ended: login ? sql<boolean>`exists (select 1 from ${endedLogins} where ${endedLogins.id} = ${login.loginId})` : sql<boolean>`false` })
+    .select({ id: users.id, email: users.email, name: users.name, username: users.username, role: users.role, sessionVersion: users.sessionVersion, confirmedAt: users.emailConfirmedAt, ended: login ? sql<boolean>`exists (select 1 from ${endedLogins} where ${endedLogins.id} = ${login.loginId})` : sql<boolean>`false` })
     .from(users)
     .where(eq(users.id, id))
     .limit(1);
   if (!row || row.ended || (login && login.version !== row.sessionVersion)) return null;
-  return { id: row.id, email: row.email, name: row.name, username: row.username, staff: row.role !== "member" };
+  return { id: row.id, email: row.email, name: row.name, username: row.username, staff: row.role !== "member", emailConfirmed: row.confirmedAt !== null };
 }
 
 export async function requireMember(): Promise<SessionMember> {
