@@ -5,6 +5,8 @@ import { registerHooks } from "node:module";
 import { join, relative, sep } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { db } from "../../src/db";
+import { staffTwoStep } from "../../src/db/schema";
 import { setClockForTests } from "../../src/lib/clock";
 import { requireStaff, setStaffSessionForTests } from "../../src/lib/staff/access";
 import { setActionHeadersForTests } from "../../src/lib/staff/guard";
@@ -19,7 +21,7 @@ const files = async (name: RegExp) =>
 const load = async (file: string) => (await import(pathToFileURL(file).href)) as Record<string, unknown>;
 const is404 = (error: unknown) => (error as { digest?: string } | null)?.digest === "NEXT_HTTP_ERROR_FALLBACK;404";
 
-type Setup = { params: Record<string, string>; people: Record<"signedOut" | "member" | "gone" | "staff" | "admin", string | null> };
+type Setup = { params: Record<string, string>; people: Record<"signedOut" | "member" | "gone" | "staff" | "admin" | "noCode", string | null> };
 let setup: Setup;
 
 before(migrateTestDatabase);
@@ -30,9 +32,11 @@ beforeEach(async () => {
   const member = await person();
   const film = await disc("Alien", { copies: 2 });
   const box = await boxFor(member.id, [[film]]);
+  const noCode = await person("admin");
+  await db().insert(staffTwoStep).values({ memberId: noCode.id, secret: "", confirmedAt: new Date() });
   setup = {
     params: { number: String(box.number), slug: film.slug, id: member.id, code: "20OFF" },
-    people: { signedOut: null, member: member.id, gone: "00000000-0000-4000-8000-000000000000", staff: (await person("staff")).id, admin: (await person("admin")).id },
+    people: { signedOut: null, member: member.id, gone: "00000000-0000-4000-8000-000000000000", staff: (await person("staff")).id, admin: (await person("admin")).id, noCode: noCode.id },
   };
 });
 after(async () => {
@@ -50,11 +54,13 @@ const outcome = async (run: () => unknown) => {
     // A redirect after the check is fine, a crash is not.
     const digest = String((error as { digest?: string }).digest ?? "");
     if (digest.includes(";/my-account?next=")) return `login ${digest.split(";")[2]}`;
+    if (digest.includes(";/my-account/staff-code?next=")) return `code ${digest.split(";")[2]}`;
     if (digest.startsWith("NEXT_REDIRECT")) return "in";
     throw error;
   }
 };
 
+const NO_CODE = { ok: false, message: "Your login needs a code from your phone.", link: { href: "/my-account/staff-code?next=%2Fstaff%2Fboxes%2F1042", label: "Enter the code", newTab: true } };
 /** What an action gives back when the login has ended: a message with a link, never a lost form. */
 const ENDED = { ok: false, message: "Your login has ended.", link: { href: "/my-account?next=%2Fstaff%2Fboxes%2F1042", label: "Log in again", newTab: true } };
 
@@ -78,9 +84,14 @@ test("every staff page and the layout", async () => {
       setStaffSessionForTests(setup.people[who]);
       assert.equal(await outcome(() => page(props)), "404", `${name} as ${who}`);
     }
+    setStaffSessionForTests(setup.people.noCode, "/staff/orders");
+    assert.equal(await outcome(() => page(props)), "code /my-account/staff-code?next=%2Fstaff%2Forders", `${name} without the code of two-step login`);
     // An id in the address can be of another kind than the one in the test, so "not found" is also right for detail pages.
     setStaffSessionForTests(setup.people.staff);
-    if (!/\[(id|code)\]/.test(name)) assert.equal(await outcome(() => page(props)), "in", `${name} as staff`);
+    const forAdmins = name === join("team", "page.tsx");
+    if (!/\[(id|code)\]/.test(name)) assert.equal(await outcome(() => page(props)), forAdmins ? "404" : "in", `${name} as staff`);
+    setStaffSessionForTests(setup.people.admin);
+    if (forAdmins) assert.equal(await outcome(() => page(props)), "in", `${name} as admin`);
   }
 });
 
@@ -100,7 +111,9 @@ test("every staff action", async () => {
         setStaffSessionForTests(setup.people[who]);
         assert.equal(await outcome(call), "404", `${what} as ${who}`);
       }
-      const forAdmins = name === "runDailyAction";
+      setStaffSessionForTests(setup.people.noCode, "/staff/boxes/1042");
+      assert.deepEqual(await call(), NO_CODE, `${what} without the code of two-step login`);
+      const forAdmins = ["runDailyAction", "addStaffAction", "changeStaffAction"].includes(name);
       setStaffSessionForTests(setup.people.staff);
       assert.equal(await outcome(call), forAdmins ? "404" : "in", `${what} as staff`);
       setStaffSessionForTests(setup.people.admin);
@@ -111,7 +124,6 @@ test("every staff action", async () => {
 });
 
 test("the role is read from the database each time", async () => {
-  const { db } = await import("../../src/db");
   const { users } = await import("../../src/db/schema");
   const { eq } = await import("drizzle-orm");
   setStaffSessionForTests(setup.people.staff);

@@ -1,9 +1,9 @@
 // The pages of the staff area, in groups. The side menu, the phone bar and the menu sheet all read this list.
-import { DiscIcon, FeeIcon, HistoryIcon, JobsIcon, MailIcon, MembersIcon, PackageIcon, ScanIcon, TicketIcon, TodayIcon, type StaffIcon } from "./icons";
+import { DiscIcon, FeeIcon, HistoryIcon, JobsIcon, MailIcon, MembersIcon, PackageIcon, ScanIcon, StaffTeamIcon, TicketIcon, TodayIcon, type StaffIcon } from "./icons";
 import type { OpenWork } from "@/lib/staff/work";
 
-/** `also`: pages that belong to this one but have another address. `work`: the open work that is counted beside it. */
-export type StaffPage = { href: string; label: string; icon: StaffIcon; also?: string; work?: keyof OpenWork };
+/** `admin`: only an admin sees it. `also`: pages that belong to this one but have another address. `work`: the open work that is counted beside it. */
+export type StaffPage = { href: string; label: string; icon: StaffIcon; also?: string; admin?: boolean; work?: keyof OpenWork };
 
 export const DAILY: StaffPage[] = [
   { href: "/staff", label: "Today", icon: TodayIcon },
@@ -15,7 +15,7 @@ export const DAILY: StaffPage[] = [
 export const GROUPS: { name: string; pages: StaffPage[] }[] = [
   { name: "Daily work", pages: DAILY },
   { name: "Shop", pages: [{ href: "/staff/titles", label: "Titles and stock", icon: DiscIcon }, { href: "/staff/codes", label: "Discount codes", icon: TicketIcon }] },
-  { name: "People", pages: [{ href: "/staff/members", label: "Members", icon: MembersIcon }, { href: "/staff/emails", label: "Emails", icon: MailIcon }] },
+  { name: "People", pages: [{ href: "/staff/members", label: "Members", icon: MembersIcon }, { href: "/staff/emails", label: "Emails", icon: MailIcon }, { href: "/staff/team", label: "Staff", icon: StaffTeamIcon, admin: true }] },
   { name: "System", pages: [{ href: "/staff/jobs", label: "Jobs", icon: JobsIcon }, { href: "/staff/log", label: "Activity", icon: HistoryIcon }] },
 ];
 

@@ -60,6 +60,14 @@ Count from the day USPS confirms delivery. Orders shipped earlier follow the old
 - Refunds: staff send all or a part of a payment back on the member's page, with a reason. The member gets an email. Plan, orders and fees stay as they are.
   A refund made in the Stripe Dashboard is noticed the next time somebody refunds that payment. The site moves no money back by itself, except when a charge was not owed any more.
 
+## Accounts
+
+- New members get a link to confirm their email address. Nothing is blocked without it: they see it under Account details and staff see it on the
+  member's page. Whether an unconfirmed member may order is Choovie's choice.
+- Two roles: staff do the daily work, admins also decide who works here (Staff page) and start the daily job by hand. Nobody changes their own row.
+- A new staff person gets a link from the admin to choose a password. It works once, for 3 days.
+- Two-step login is each person's own choice (My login). With it the staff area asks for a code from a phone app after the password.
+
 ## Shipping facts
 
 Milwaukee, WI. Monday-Friday except postal holidays; orders after 8:00 a.m. Central may ship the next business day.

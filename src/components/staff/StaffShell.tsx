@@ -7,7 +7,7 @@ import { logoutAction } from "@/app/my-account/actions";
 import { Dialog } from "@/components/ui/Dialog";
 import type { OpenWork } from "@/lib/staff/work";
 import { FindField } from "./FindField";
-import { LogOutIcon, MenuIcon, SearchIcon, ShopIcon, SidebarIcon } from "./icons";
+import { KeyIcon, LogOutIcon, MenuIcon, SearchIcon, ShopIcon, SidebarIcon } from "./icons";
 import { DAILY, GROUPS, isOpen, SIDE_COOKIE, type Side, type StaffPage } from "./nav";
 
 type Person = { name: string; role: string };
@@ -76,9 +76,9 @@ export function StaffShell({ staff, side: remembered, work: first, children }: {
         <Link href="/staff" className="st-brand"><img className="st-logo" src="/choovie-logo.svg" alt="Choovie staff" width={708} height={136} /></Link>
         <FindField id="staff-find" />
         {findLink("st-item st-find-button")}
-        <nav aria-label="Staff" id="staff-menu" className="st-nav"><Groups path={path} work={work} id="side" /></nav>
+        <nav aria-label="Staff" id="staff-menu" className="st-nav"><Groups path={path} work={work} admin={staff.role === "admin"} id="side" /></nav>
         <div className="st-foot">
-          <Me staff={staff} />
+          <Me staff={staff} path={path} />
           <button type="button" className="st-item" aria-expanded={!folded} aria-controls="staff-menu" aria-keyshortcuts="Control+B Meta+B" onClick={toggle} data-tip="Open the menu (Ctrl+B)">
             <SidebarIcon /><span className="st-label">{folded ? "Open the menu" : "Fold the menu"}</span>
           </button>
@@ -100,8 +100,8 @@ export function StaffShell({ staff, side: remembered, work: first, children }: {
       <Dialog open={sheet === "menu"} onClose={() => setSheet(null)} title="Menu" look="sheet">
         {/* The page that is open leads nowhere new, so a tap on it only closes the menu. */}
         <nav aria-label="All staff pages" className="st-sheet" onClick={(event) => { if ((event.target as Element).closest("a")) setSheet(null); }}>
-          <Groups path={path} work={work} id="sheet" />
-          <div className="st-foot"><Me staff={staff} /></div>
+          <Groups path={path} work={work} admin={staff.role === "admin"} id="sheet" />
+          <div className="st-foot"><Me staff={staff} path={path} /></div>
         </nav>
       </Dialog>
       <Dialog open={sheet === "find"} onClose={() => setSheet(null)} title="Find a box"><FindField id="staff-find-large" large /></Dialog>
@@ -109,11 +109,11 @@ export function StaffShell({ staff, side: remembered, work: first, children }: {
   );
 }
 
-function Groups({ path, work, id }: { path: string; work: OpenWork; id: string }) {
+function Groups({ path, work, admin, id }: { path: string; work: OpenWork; admin: boolean; id: string }) {
   return GROUPS.map(({ name, pages }, index) => (
     <div key={name} className="st-group">
       <p id={`${id}-${index}`}><span className="st-label">{name}</span></p>
-      <ul aria-labelledby={`${id}-${index}`}>{pages.map((page) => <li key={page.href}><Item page={page} path={path} work={work} /></li>)}</ul>
+      <ul aria-labelledby={`${id}-${index}`}>{pages.filter((page) => admin || !page.admin).map((page) => <li key={page.href}><Item page={page} path={path} work={work} /></li>)}</ul>
     </div>
   ));
 }
@@ -130,10 +130,11 @@ function Item({ page, path, work }: { page: StaffPage; path: string; work: OpenW
   );
 }
 
-function Me({ staff }: { staff: Person }) {
+function Me({ staff, path }: { staff: Person; path: string }) {
   return (
     <>
       <p className="st-me"><span className="sr-only">Logged in as </span><strong>{staff.name}</strong> <span>{staff.role}</span></p>
+      <Link href="/staff/my-login" prefetch={false} className="st-item" aria-current={path.startsWith("/staff/my-login") ? "page" : undefined} data-tip="My login"><KeyIcon /><span className="st-label">My login</span></Link>
       <Link href="/" prefetch={false} className="st-item" data-tip="Go to the shop"><ShopIcon /><span className="st-label">Go to the shop</span></Link>
       <form action={logoutAction}>
         <button type="submit" className="st-item" data-tip={`Log out ${staff.name}`}><LogOutIcon /><span className="st-label">Log out</span></button>

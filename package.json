@@ -27,6 +27,7 @@
     "catalog:tmdb": "node --env-file-if-exists=.env --import tsx scripts/import-tmdb.ts",
     "catalog:images": "UV_THREADPOOL_SIZE=8 node --env-file-if-exists=.env --import tsx scripts/fetch-images.ts",
     "jobs": "node --env-file-if-exists=.env --import tsx scripts/jobs.ts",
+    "import-members": "node --env-file-if-exists=.env --import tsx scripts/import-members.ts",
     "make-staff": "node --env-file-if-exists=.env --import tsx scripts/make-staff.ts",
     "e2e": "playwright test",
     "speed": "node --import tsx e2e/speed.mts",
@@ -48,7 +49,8 @@
     "resend": "^6.34.1",
     "sharp": "^0.35.6",
     "stripe": "^23.0.0",
-    "typesense": "^3.3.0"
+    "typesense": "^3.3.0",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

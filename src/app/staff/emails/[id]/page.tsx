@@ -34,6 +34,7 @@ export default async function EmailPage({ params, searchParams }: { params: Prom
         ]}
       />
       {email.kind === "password_reset" ? <div className="cat-notes" style={{ marginTop: 14 }}><Notice title="The link is not shown">Only the member gets it. With it, anyone could take over the account.</Notice></div> : null}
+      {email.kind === "welcome" || email.kind === "confirm_email" ? <div className="cat-notes" style={{ marginTop: 14 }}><Notice title="The link to confirm is not shown">Only the member gets it. It proves that the address is theirs.</Notice></div> : null}
       <div style={{ marginTop: 18 }}>
         <Tabs path={`/staff/emails/${email.id}`} search={search} name="view" current={view} tabs={[{ value: "html", label: "As the reader sees it" }, { value: "text", label: "Text only" }]} />
       </div>

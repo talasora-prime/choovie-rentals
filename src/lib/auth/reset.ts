@@ -1,8 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { db, type Tx } from "@/db";
 import { passwordResetOutbox, passwordResetTokens, users } from "@/db/schema";
 import { now } from "@/lib/clock";
+import { appUrl } from "@/lib/email";
 import { queueEmail } from "@/lib/outbox";
 import { passwordError } from "./identifiers";
 import { allowResetFor, allowResetRequest, rememberHome } from "./limits";
@@ -55,6 +56,17 @@ export async function storeResetLink(user: { id: string; email: string }, token 
       .returning({ id: passwordResetOutbox.id });
     await queueEmail(tx, { kind: "password_reset", to: user.email, memberId: user.id, dedupeKey: `password_reset:${row!.id}`, data: { outboxId: row!.id }, at });
   });
+}
+
+const STAFF_LINK_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** A link for a new staff person, to choose a password. The admin who makes it passes it on, so it is shown once and stored only as a hash. Older links end. */
+export async function makeStaffLink(tx: Tx, memberId: string): Promise<string> {
+  const at = now();
+  const token = randomBytes(32).toString("base64url");
+  await tx.update(passwordResetTokens).set({ usedAt: at }).where(and(eq(passwordResetTokens.userId, memberId), isNull(passwordResetTokens.usedAt)));
+  await tx.insert(passwordResetTokens).values({ userId: memberId, tokenHash: hashToken(token), expiresAt: new Date(at.getTime() + STAFF_LINK_TTL_MS) });
+  return `${appUrl() ?? ""}/my-account/reset?token=${token}`;
 }
 
 /** So an old link says so before somebody types a new password. */

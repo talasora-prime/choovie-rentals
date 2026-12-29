@@ -16,6 +16,9 @@ import { logOut, logOutEverywhere } from "@/lib/auth/logout";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { completePasswordReset, requestPasswordReset, RESET_REQUEST_MESSAGE } from "@/lib/auth/reset";
 import { registerMember } from "@/lib/auth/users";
+import { confirmEmail, CONFIRM_LINK_DEAD, sendConfirmLink } from "@/lib/auth/confirm-email";
+import { staffLogin } from "@/lib/staff/access";
+import { passSecondStep } from "@/lib/staff/two-step";
 import { makeDefaultCard, removeCard } from "@/lib/payments/cards";
 
 const text = (form: FormData, name: string) => {
@@ -48,6 +51,29 @@ export async function loginAction(_before: FormState, form: FormData): Promise<F
   if (!result.ok) return bad(result.error);
   const next = safeNextPath(text(form, "next"));
   redirect(result.staff && next === "/my-account" ? "/staff" : next);
+}
+
+/** The second step of a staff login. */
+export async function staffCodeAction(_before: FormState, form: FormData): Promise<FormState> {
+  const code = text(form, "code").trim();
+  if (!code) return badFields({ code: "Enter the code." });
+  const found = await staffLogin();
+  if (!found) return bad("You are logged out. Log in again.");
+  if (found.codeNeeded) {
+    const result = await passSecondStep(found.login, code);
+    if (!result.ok) return badFields({ code: result.message });
+  }
+  redirect(safeNextPath(text(form, "next"), "/staff"));
+}
+
+export async function confirmEmailAction(_before: FormState, form: FormData): Promise<FormState> {
+  if (!(await confirmEmail(text(form, "token")))) return bad(CONFIRM_LINK_DEAD);
+  revalidatePath("/my-account", "layout");
+  return done("Your email address is confirmed.");
+}
+
+export async function sendConfirmLinkAction(): Promise<FormState> {
+  return forMember(async (memberId) => ((await sendConfirmLink(memberId)) ? done("We sent a new link.") : bad("We sent a link just now. Look for it, also in the spam folder. You can ask again later.")));
 }
 
 export async function registerAction(_before: FormState, form: FormData): Promise<FormState> {

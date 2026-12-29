@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState, useTransition, type ReactN
 import { Button, type ButtonLook } from "@/components/ui/Button";
 import type { FormAnswer } from "@/lib/staff/form";
 import { AnswerLinkText } from "./AnswerLink";
+import { CopyText } from "./CopyText";
 import { useLastWord } from "./useLastWord";
 
 type Action = (state: FormAnswer, form: FormData) => Promise<FormAnswer>;
@@ -12,9 +13,9 @@ type Action = (state: FormAnswer, form: FormData) => Promise<FormAnswer>;
  * A form for one staff action: button, waiting state and the answer below it. `values` are hidden fields.
  * `confirm` asks a second time inside the page before something that cannot be undone.
  */
-export function ActionForm({ action, values = {}, button, look = "secondary", size = "sm", row = false, confirm, clear = true, id, children }: {
+export function ActionForm({ action, values = {}, button, look = "secondary", size = "sm", row = false, confirm, clear = true, once = false, id, children }: {
   action: Action; /** For fields outside of the form that belong to it. */ id?: string; values?: Record<string, string>; button: string; look?: ButtonLook; size?: "md" | "sm"; row?: boolean; confirm?: string;
-  /** Empty the fields after a success. */ clear?: boolean; children?: ReactNode;
+  /** Empty the fields after a success. */ clear?: boolean; /** After a success only the answer stays. */ once?: boolean; children?: ReactNode;
 }) {
   const [posted, post] = useActionState(action, null);
   const [sent, setSent] = useState<FormAnswer>(null);
@@ -56,7 +57,7 @@ export function ActionForm({ action, values = {}, button, look = "secondary", si
       }}
     >
       {Object.entries(values).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-      <div className={row ? "st-row" : "st-stack"}>
+      <div className={row ? "st-row" : "st-stack"} hidden={once && answer?.ok}>
         {children}
         {asking ? (
           <div className="st-stack">
@@ -76,6 +77,7 @@ export function ActionForm({ action, values = {}, button, look = "secondary", si
             {answer.message} {answer.link ? <AnswerLinkText link={answer.link} /> : null}
           </p>
         ) : null}
+        {answer?.copy && !busy ? <CopyText text={answer.copy} /> : null}
       </div>
     </form>
   );

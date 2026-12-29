@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { ActionDialog } from "@/components/account/ActionDialog";
+import { NotConfirmed } from "@/components/account/ConfirmEmail";
 import { EmailForm, NameForm, PasswordForm } from "@/components/account/DetailsForms";
 import { accountMember } from "@/components/account/session";
+import { deliveryIsLive } from "@/lib/mail/delivery";
 import { pageMeta } from "@/lib/seo";
-import { changeEmailAction, changePasswordAction, logoutEverywhereAction, saveNameAction } from "../actions";
+import { changeEmailAction, changePasswordAction, logoutEverywhereAction, saveNameAction, sendConfirmLinkAction } from "../actions";
 
 export const metadata: Metadata = pageMeta({ title: "Account details", path: "/my-account/account-details", personal: true });
 
@@ -18,7 +20,7 @@ export default async function Page() {
           <NameForm action={saveNameAction} name={member.name ?? ""} />
         </section>
         <section aria-labelledby="details-email">
-          <div><h2 id="details-email" className="ui-h3">Email</h2><p className="acc-muted">Shipping, return and fee emails go here.</p></div>
+          <div><h2 id="details-email" className="ui-h3">Email</h2><p className="acc-muted">Shipping, return and fee emails go here.</p>{member.emailConfirmed ? null : <NotConfirmed action={sendConfirmLinkAction} live={deliveryIsLive()} />}</div>
           <EmailForm action={changeEmailAction} email={member.email} />
         </section>
         <section aria-labelledby="details-password">

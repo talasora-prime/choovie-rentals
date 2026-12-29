@@ -1,6 +1,6 @@
 import { lt } from "drizzle-orm";
 import { db, type DbOrTx } from "@/db";
-import { endedLogins } from "@/db/schema";
+import { endedLogins, staffSecondSteps } from "@/db/schema";
 
 const DAY = 86_400_000;
 
@@ -11,5 +11,7 @@ export async function endLogin(id: string, ends: number): Promise<void> {
 
 /** For the daily job. An expired cookie is refused by itself; the extra day is for clocks that differ. */
 export async function forgetEndedLogins(at: Date, database: DbOrTx = db()): Promise<void> {
-  await database.delete(endedLogins).where(lt(endedLogins.endsAt, new Date(at.getTime() - DAY)));
+  const before = new Date(at.getTime() - DAY);
+  await database.delete(endedLogins).where(lt(endedLogins.endsAt, before));
+  await database.delete(staffSecondSteps).where(lt(staffSecondSteps.endsAt, before));
 }

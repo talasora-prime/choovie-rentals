@@ -46,7 +46,7 @@ export async function listMembers(q: string, filter: MemberFilter, page: number,
 }
 
 export type MemberDetail = {
-  id: string; name: string; username: string; email: string; role: UserRole; createdAt: Date;
+  id: string; name: string; username: string; email: string; role: UserRole; createdAt: Date; emailConfirmedAt: Date | null;
   rentals: RentalState;
   boxes: { number: number; status: string; openedAt: Date; closedAt: Date | null }[];
   fees: (typeof fees.$inferSelect)[];
@@ -56,7 +56,7 @@ export type MemberDetail = {
 };
 
 export async function readMember(id: string): Promise<MemberDetail | null> {
-  const [user] = isId(id) ? await db().select({ id: users.id, name: personName, username: users.username, email: users.email, role: users.role, createdAt: users.createdAt }).from(users).where(eq(users.id, id)) : [];
+  const [user] = isId(id) ? await db().select({ id: users.id, name: personName, username: users.username, email: users.email, role: users.role, createdAt: users.createdAt, emailConfirmedAt: users.emailConfirmedAt }).from(users).where(eq(users.id, id)) : [];
   if (!user) return null;
   const [rentals, boxRows, feeRows, issues, paid, emails] = await Promise.all([
     readRentalState(id),
